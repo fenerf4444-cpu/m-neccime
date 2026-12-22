@@ -1,3 +1,3 @@
-import { createApiExpressApp } from '../server/apiApp.ts';
+import { createApiExpressApp } from '../server/expressApp.ts';
 
 export default createApiExpressApp();
