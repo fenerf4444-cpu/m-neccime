@@ -4,6 +4,15 @@
 // and dynamic Personal Year / Personal Month / Personal Day energies — all translated to everyday Turkish.
 
 export interface NumerologyDossier {
+  numbers: {
+    lifePath: number;
+    expression: number;
+    soulUrge: number;
+    personality: number;
+    personalYear: number;
+    personalMonth: number;
+    personalDay: number;
+  };
   lifePathArchetype: string;
   lifePathStory: string;
   nameExpressionStory: string;
@@ -315,7 +324,11 @@ const PERSONAL_DAY_THEMES: Record<number, { tag: string; story: string }> = {
   9: { tag: 'Bırakma ve Kapanış Günü', story: 'Bugün eski bir konuyu uzatmadan noktalayıp hafifleme günü.' },
 };
 
-export function buildNumerologyDossier(fullName: string, birthDate: string): NumerologyDossier {
+export function buildNumerologyDossier(
+  fullName: string,
+  birthDate: string,
+  now = new Date()
+): NumerologyDossier {
   const cleanLetters = Array.from(fullName || 'Misafir')
     .map(normalizeTurkishLetter)
     .filter((ch) => PYTHAGOREAN_MAP[ch] !== undefined);
@@ -380,7 +393,6 @@ export function buildNumerologyDossier(fullName: string, birthDate: string): Num
   const karmicDebts = Array.from(karmicDebtCodes).map((code) => KARMIC_DEBT_EXPLANATIONS[code]);
 
   // 4 Pinnacles & Challenges based on current age
-  const now = new Date();
   const nowYear = now.getFullYear();
   const nowMonth = now.getMonth() + 1;
   const nowDay = now.getDate();
@@ -460,9 +472,9 @@ export function buildNumerologyDossier(fullName: string, birthDate: string): Num
   const dayObj = PERSONAL_DAY_THEMES[curPersonalDay] || PERSONAL_DAY_THEMES[1];
 
   const promptSummary = `TAM KAPSAMLI PİSAGOR NUMEROLOJİ ANALİZİ (İsim + Doğum Tarihi):
-- Yaşam Yolu Karakteri: ${lpInfo.archetype} — ${lpInfo.story}
-- İsim Gücü: ${exprStory}
-- Kalbin Gizli Arzusu: ${soulStory}
+- Yaşam Yolu ${lifePathNum}: ${lpInfo.archetype} — ${lpInfo.story}
+- İsim Sayısı ${exprNum}: ${exprStory}
+- Ruh Arzusu ${soulNum}: ${soulStory}
 - Dışarıdan Nasıl Görünüyorsun: ${personalityStory}
 - Doğum Günü Hediyesi: ${birthDayGiftStory}
 - Olgunluk & İkinci Bahar Rotası: ${maturityStory}
@@ -471,12 +483,21 @@ export function buildNumerologyDossier(fullName: string, birthDate: string): Num
 - İsimdeki Eksik Titreşimler (Kör Noktalar): ${missingTraits.slice(0, 3).join(' | ') || 'İsmindeki harfler tüm ana dengeleri taşıyor.'}
 - Bu Yılın Gölge/Tuzak Riski: ${shadowWarn}
 - Geçen Yıl Döngüsü: ${pastYearStory}
-- Bu Yıl Döngüsü: ${curYearStory}
+- Bu Yıl Döngüsü (kişisel yıl ${curPersonalYear}): ${curYearStory}
 - Gelecek Yıl Döngüsü: ${futYearStory}
-- Bu Ayki Enerjin (${monthObj.tag}): ${monthObj.story}
-- Bugünkü Enerjin (${dayObj.tag}): ${dayObj.story}`;
+- Bu Ayki Enerjin (${curPersonalMonth} · ${monthObj.tag}): ${monthObj.story}
+- Bugünkü Enerjin (${curPersonalDay} · ${dayObj.tag}): ${dayObj.story}`;
 
   return {
+    numbers: {
+      lifePath: lifePathNum,
+      expression: exprNum,
+      soulUrge: soulNum,
+      personality: persNum,
+      personalYear: curPersonalYear,
+      personalMonth: curPersonalMonth,
+      personalDay: curPersonalDay,
+    },
     lifePathArchetype: lpInfo.archetype,
     lifePathStory: lpInfo.story,
     nameExpressionStory: exprStory,

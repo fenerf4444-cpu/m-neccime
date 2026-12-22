@@ -218,7 +218,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
   // Partner Synastry Inputs
   const [partnerName, setPartnerName] = useState('');
-  const [partnerDate, setPartnerDate] = useState('1994-06-15');
+  const [partnerDate, setPartnerDate] = useState('');
   const [partnerTime, setPartnerTime] = useState('12:00');
   const [partnerUnknownTime, setPartnerUnknownTime] = useState(true);
   const [partnerLocation, setPartnerLocation] = useState<LocationCoordinates>(PRESET_LOCATIONS[0]);
@@ -357,6 +357,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       location: partnerLocation,
       houseSystem: 'placidus',
       ayanamsa: 'lahiri',
+      timeUnknown: partnerUnknownTime,
     };
     const report = buildSynastryNarrative(birthInput, partnerInput);
     onSetSynastry(report);
@@ -440,9 +441,10 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
     setSavedOracleMsgIds((prev) => ({ ...prev, [msg.id]: true }));
   };
 
-  const yearDoorPlain =
-    YEAR_DOOR_PLAIN[dossier.hellenisticProfile.profection.profectedHouse] ||
-    YEAR_DOOR_PLAIN[10];
+  // The yearly house needs the ascendant; without a birth time the personal year number is used.
+  const yearDoorPlain = dossier.isTimeApproximate
+    ? dossier.signals.numerology[0].story
+    : YEAR_DOOR_PLAIN[dossier.hellenisticProfile.profection.profectedHouse];
 
   const renderPlainLifeLedger = () => (
     <div className="glass-panel rounded-2xl divide-y divide-[#D4AF37]/12 overflow-hidden">
@@ -512,7 +514,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </p>
 
         <div className="text-[11px] text-[#6EE7B7] font-medium flex flex-wrap gap-x-2">
-          <span>HD: {dossier.humanDesign.energyType}</span>
+          <span>HD: {dossier.isTimeApproximate ? 'Belirsiz' : dossier.humanDesign.energyType}</span>
           <span>·</span>
           <span>Tip {dossier.enneagram.type}w{dossier.enneagram.wing}</span>
           <span>·</span>
@@ -1154,6 +1156,19 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                           ))}
                         </div>
 
+                        {msg.basis && !msg.isStreaming && (
+                          <details className="mt-3 text-xs text-[#9AA2A5]">
+                            <summary className="cursor-pointer text-[#F2D680] font-semibold">
+                              Bu yorum neye dayanıyor?
+                            </summary>
+                            <ul className="mt-1.5 space-y-1 list-disc pl-4">
+                              {msg.basis.split(' | ').map((line) => (
+                                <li key={line}>{line}</li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+
                         {msg.isLocal && (
                           <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[#9AA2A5]">
                             <span>{msg.localNotice}</span>
@@ -1299,7 +1314,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setPartnerName(n.name);
                         setPartnerDate(n.input.birthDate);
                         setPartnerTime(n.input.birthTime);
-                        setPartnerUnknownTime(false);
+                        setPartnerUnknownTime(Boolean(n.input.timeUnknown));
                         setPartnerLocation(n.input.location);
                         setPartnerLocQuery(formatLocationDisplay(n.input.location));
                       }}
@@ -1376,6 +1391,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       value={partnerTime}
                       onChange={(e) => setPartnerTime(e.target.value)}
                       disabled={partnerUnknownTime}
+                      required={!partnerUnknownTime}
                       className="flex-1 bg-[#060B10] border border-[#D4AF37]/22 rounded-xl px-3 h-10 text-sm text-[#F4EFE0] disabled:opacity-40 focus:outline-none focus:border-[#D4AF37]"
                     />
                     <label className="inline-flex items-center gap-1.5 text-xs text-[#B9B2A0] whitespace-nowrap cursor-pointer">

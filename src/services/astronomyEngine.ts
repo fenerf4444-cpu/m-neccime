@@ -228,6 +228,18 @@ function calculateLongitudes(jd: number): Map<PlanetId, number> {
   return lon;
 }
 
+/** Apparent geocentric longitude of one body, for scans that do not need the whole sky. */
+export function getPlanetLongitude(
+  id: Exclude<PlanetId, 'rahu' | 'ketu' | 'chiron'>,
+  jd: number
+): number {
+  const time = new AstroTime(jd - J2000_JD);
+  if (id === 'sun') return normalizeDegrees(SunPosition(time).elon);
+  if (id === 'moon') return normalizeDegrees(EclipticGeoMoon(time).lon);
+  const body = PLANET_BODIES.find(([planetId]) => planetId === id)![1];
+  return normalizeDegrees(Ecliptic(GeoVector(body, time, true)).elon);
+}
+
 const TROPICAL_CACHE_LIMIT = 400;
 const tropicalCache = new Map<number, Map<PlanetId, { lon: number; speed: number }>>();
 
@@ -570,6 +582,8 @@ export function calculateAspects(planets: PlanetPosition[]): AspectData[] {
     for (let j = i + 1; j < planets.length; j++) {
       const p1 = planets[i];
       const p2 = planets[j];
+      // The lunar nodes are opposite each other in every chart, so that says nothing about a person.
+      if (p1.id === 'rahu' && p2.id === 'ketu') continue;
 
       let diff = Math.abs(p1.tropicalLongitude - p2.tropicalLongitude);
       if (diff > 180) diff = 360 - diff;

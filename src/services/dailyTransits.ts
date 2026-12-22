@@ -1,6 +1,5 @@
 import {
   DailyCosmicOverview,
-  DailySignHoroscope,
   PlanetPosition,
   PlanetId,
   PersonalTransitAspect,
@@ -146,16 +145,6 @@ export function getCosmicWeatherForDate(
     }
   }
 
-  const cosmicLuckyNumber = ((Math.floor(jd * 13) + Math.floor(moonPos.tropical * 7) + day * 3) % 99) + 1;
-
-  const colorMap: Record<string, string> = {
-    Ateş: 'Yakut Kırmızısı & Pirinç Altını',
-    Toprak: 'Zümrüt Yeşili & Bronz',
-    Hava: 'Safir Mavisi & Gümüş',
-    Su: 'Derin İndigo & İnci',
-  };
-  const cosmicEnergyColor = colorMap[dominantElement] || 'Altın & Obsidyen';
-
   const panchanga = calculatePanchanga(sunPos.sidereal, moonPos.sidereal, targetDate, lat, lon, tz);
   const { sunriseMin, sunsetMin } = calculateLocalSunTimes(targetDate, lat, lon, tz);
 
@@ -216,58 +205,6 @@ export function getCosmicWeatherForDate(
 
   const liveAspects = calculateAspects(dailyTransits);
 
-  const horoscopes: DailySignHoroscope[] = ZODIAC_SIGNS.map((sign) => {
-    const sunSignDiff = (sunSign.index - sign.index + 12) % 12;
-    const moonSignDiff = (moonSign.index - sign.index + 12) % 12;
-
-    let general = '';
-    let love = '';
-    let career = '';
-    let luckyTime = '13:00 - 15:00';
-
-    if (sunSignDiff === 0) {
-      general = `Güneş burcunuzda ilerlerken canlılık, görünürlük ve kişisel irade en üst düzeyde. Ay'ın ${moonSign.nameTr} konumu içsel sezginizi keskinleştiriyor.`;
-      love = `Doğrudan ve içten ifadeler ilişkide sıcaklığı artırıyor; inisiyatif almak için güçlü bir gün.`;
-      career = `Liderlik gerektiren kararları açıklamak ve yeni projeleri başlatmak için uygun gökyüzü.`;
-      luckyTime = '11:00 - 13:00';
-    } else if (sunSignDiff === 4 || sunSignDiff === 8) {
-      general = `Güneş ile ${sign.element} elementi üzerinden kurduğunuz üçgen uyum akışkanlık ve doğal destek getiriyor. Ay ${moonSign.nameTr} burcunda ritmi dengeliyor.`;
-      love = `Ortak hedefler ve sıcak paylaşımlar yakınlığı derinleştirir.`;
-      career = `Yaratıcı fikirleriniz ve uzun vadeli planlarınız kolayca karşılık buluyor.`;
-      luckyTime = '15:00 - 17:30';
-    } else if (sunSignDiff === 6) {
-      general = `Güneş karşıt burcunuzda ilerlerken ikili ilişkiler ve ortaklıklar odak noktanız. Empati ve denge kurmak günü kazandırır.`;
-      love = `Karşılıklı beklentileri açıkça dinlemek pürüzleri hızla çözer.`;
-      career = `İş birliklerinde diplomatik ve yapıcı tavrınız ortak zemini güçlendirir.`;
-      luckyTime = '17:00 - 19:00';
-    } else if (sunSignDiff === 3 || sunSignDiff === 9) {
-      general = `Kare açılar eski alışkanlıkları gözden geçirip somut adım atmanız için dinamik bir gerilim üretiyor. ${moonSign.nameTr} Ay'ı sağduyu çağırıyor.`;
-      love = `Ani tepkiler yerine sakin ve net sınırlar koymak ilişkiyi korur.`;
-      career = `Detayları iki kez kontrol ederek ilerlemek uzun vadeli sağlamlık getirir.`;
-      luckyTime = '09:30 - 11:30';
-    } else {
-      general = `Günlük düzeninizi sadeleştirmek, yarım işleri tamamlamak ve zihinsel berraklık kazanmak için verimli bir gökyüzü.`;
-      love = `Sakin ve samimi sohbetler duygusal güveni tazeler.`;
-      career = `Arka plandaki planlama ve teknik düzenlemeler yarınki atılımın temelini kurar.`;
-      luckyTime = moonSignDiff === 0 ? '10:00 - 12:30' : '13:30 - 15:30';
-    }
-
-    const signLuckyNum = ((cosmicLuckyNumber + sign.index * 7) % 99) + 1;
-
-    return {
-      signId: sign.id,
-      signNameTr: sign.nameTr,
-      symbol: sign.symbol,
-      element: sign.element,
-      general,
-      love,
-      career,
-      luckyNumber: signLuckyNum,
-      luckyTime,
-      energyColor: cosmicEnergyColor,
-    };
-  });
-
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const targetIsoDate = `${targetDate.getFullYear()}-${pad2(targetDate.getMonth() + 1)}-${pad2(targetDate.getDate())}`;
 
@@ -287,8 +224,6 @@ export function getCosmicWeatherForDate(
     moonPhaseAngle,
     moonIlluminationPercent: illumination,
     dominantElement,
-    cosmicLuckyNumber,
-    cosmicEnergyColor,
     retrogradePlanets,
     muhurtas: {
       sunrise: panchanga.sunrise,
@@ -303,7 +238,6 @@ export function getCosmicWeatherForDate(
     },
     dailyTransits,
     liveAspects,
-    horoscopes,
   };
 }
 

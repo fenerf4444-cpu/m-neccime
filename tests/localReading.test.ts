@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
 import { buildLocalReading } from '../src/services/localReadingEngine';
-import { DEFAULT_BIRTH_INPUT } from '../src/services/profileStorage';
+import { SAMPLE_INPUT } from './fixtures/person';
 
-const dossier = buildFortuneDossier(DEFAULT_BIRTH_INPUT, false);
+const dossier = buildFortuneDossier(SAMPLE_INPUT, false);
 
 describe('local reading', () => {
   it.each(['past', 'today', 'future', 'love', 'career', 'karma', undefined] as const)(
@@ -28,7 +28,7 @@ describe('local reading', () => {
   it('keeps AI prompts inside the server limits', () => {
     expect(dossier.promptDossierText.length).toBeLessThan(40_000);
     expect(
-      buildDeepSynthesis(DEFAULT_BIRTH_INPUT, dossier, undefined).promptExpertBlock.length
+      buildDeepSynthesis(SAMPLE_INPUT, dossier, undefined).promptExpertBlock.length
     ).toBeLessThan(24_000);
   });
 });

@@ -7,7 +7,8 @@ export interface UserPreferences {
   aiVoice: AiVoicePersonaId;
 }
 
-const DEFAULTS: UserPreferences = { voiceEnabled: true, aiVoice: 'Kore' };
+// Off at first: every spoken answer is a second, dearer AI request. "Dinle" still reads one aloud.
+const DEFAULTS: UserPreferences = { voiceEnabled: false, aiVoice: 'Kore' };
 
 export function loadPreferences(): UserPreferences {
   try {

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { formatUtcOffset, getBirthUtcOffset } from '../src/services/timezoneService';
 import { generateWesternChart } from '../src/services/astronomyEngine';
-import { DEFAULT_BIRTH_INPUT } from '../src/services/profileStorage';
+import { SAMPLE_INPUT } from './fixtures/person';
 import type { BirthInput } from '../src/types';
 
 const at = (birthDate: string, birthTime: string, location = {}): BirthInput => ({
-  ...DEFAULT_BIRTH_INPUT,
+  ...SAMPLE_INPUT,
   birthDate,
   birthTime,
-  location: { ...DEFAULT_BIRTH_INPUT.location, ...location },
+  location: { ...SAMPLE_INPUT.location, ...location },
 });
 
 describe('birth UTC offset', () => {

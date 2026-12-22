@@ -185,17 +185,6 @@ function reduceToSingleDigit(n: number): number {
   return val === 0 ? 9 : val;
 }
 
-function extractDigitFromTag(tag: string): number {
-  const m = tag.match(/\d+/);
-  return m ? reduceToSingleDigit(Number(m[0])) : 0;
-}
-
-function computeLifePathDigit(birthDate: string): number {
-  const digits = birthDate.replace(/\D/g, '').split('').map(Number);
-  if (digits.length === 0) return 0;
-  return reduceToSingleDigit(digits.reduce((a, b) => a + b, 0));
-}
-
 function findRulerPlanetId(sign: ZodiacSignInfo): string {
   const r = (sign.ruler || '').toLowerCase();
   if (r.includes('sun')) return 'sun';
@@ -217,15 +206,21 @@ function findAstroMatchForCard(
 ): { targetLabel: string; house?: number; houseDomain?: string; bonus: number } {
   const lowerAstro = card.astrology.toLocaleLowerCase('tr-TR');
   const planets = dossier.westernChart.planets;
+  // Houses are only known with a birth time.
+  const houseOf = (house: number | undefined) =>
+    house && !dossier.isTimeApproximate
+      ? { house, houseDomain: HOUSE_DOMAIN_TR[house] }
+      : { house: undefined, houseDomain: undefined };
 
   for (const pk of ASTRO_PLANET_KEYWORDS) {
     if (lowerAstro.includes(pk.key)) {
       const p: PlanetPosition | undefined = planets.find((pl) => pl.id === pk.id);
       if (p) {
         return {
-          targetLabel: `${p.nameTr} (${p.tropicalSign.nameTr}, ${p.house}. ev)`,
-          house: p.house,
-          houseDomain: HOUSE_DOMAIN_TR[p.house],
+          targetLabel: dossier.isTimeApproximate
+            ? `${p.nameTr} (${p.tropicalSign.nameTr})`
+            : `${p.nameTr} (${p.tropicalSign.nameTr}, ${p.house}. ev)`,
+          ...houseOf(p.house),
           bonus: p.dignity === 'Yönetici' || p.dignity === 'Yücelim' ? 22 : p.isRetrograde ? 18 : 14,
         };
       }
@@ -239,9 +234,10 @@ function findAstroMatchForCard(
       );
       if (houseCusp) {
         return {
-          targetLabel: `${sk.signTr} burcu (${houseCusp.house}. ev ekseni)`,
-          house: houseCusp.house,
-          houseDomain: HOUSE_DOMAIN_TR[houseCusp.house],
+          targetLabel: dossier.isTimeApproximate
+            ? `${sk.signTr} burcu`
+            : `${sk.signTr} burcu (${houseCusp.house}. ev ekseni)`,
+          ...houseOf(houseCusp.house),
           bonus: 15,
         };
       }
@@ -251,16 +247,14 @@ function findAstroMatchForCard(
   const sun = planets.find((pl) => pl.id === 'sun');
   return {
     targetLabel: sun ? `Güneş (${sun.tropicalSign.nameTr})` : dossier.sunSignTr,
-    house: sun?.house,
-    houseDomain: sun ? HOUSE_DOMAIN_TR[sun.house] : undefined,
+    ...houseOf(sun?.house),
     bonus: 6,
   };
 }
 
 export function analyzeTarotResonance(
   drawnCards: DrawnCardState[],
-  dossier: FortuneDossier,
-  birthDate: string
+  dossier: FortuneDossier
 ): TarotCrossAnalysis {
   const el = dossier.westernChart.elementDistribution;
   const elEntries: Array<[string, number]> = [
@@ -273,9 +267,9 @@ export function analyzeTarotResonance(
   const dominantEl = elEntries[0]?.[0] || 'Ateş';
   const missingEl = elEntries[elEntries.length - 1]?.[1] === 0 ? elEntries[elEntries.length - 1][0] : null;
 
-  const lifePathDigit = computeLifePathDigit(birthDate);
-  const personalYearDigit = extractDigitFromTag(dossier.numerology.personalYearTag);
-  const personalMonthDigit = extractDigitFromTag(dossier.numerology.personalMonthTag);
+  const lifePathDigit = reduceToSingleDigit(dossier.numerology.numbers.lifePath);
+  const personalYearDigit = dossier.numerology.numbers.personalYear;
+  const personalMonthDigit = dossier.numerology.numbers.personalMonth;
 
   const suitCounts: Record<string, number> = {};
   let majorArcanaCount = 0;
@@ -399,7 +393,12 @@ function sampleWindow(
     birthInput.location.timezone,
     birthInput.ayanamsa
   );
-  const hits = computePersonalTransits(dossier.westernChart.planets, weather.dailyTransits);
+  const hits = computePersonalTransits(
+    dossier.isTimeApproximate
+      ? dossier.westernChart.planets.filter((p) => p.id !== 'moon')
+      : dossier.westernChart.planets,
+    weather.dailyTransits
+  );
   const good = hits.filter((h) => h.nature === 'Uyumlu');
   const hard = hits.filter((h) => h.nature === 'Zorlayıcı');
   const tightestGood = good[0];
@@ -438,6 +437,7 @@ export function buildDeepSynthesis(
   drawnCards?: DrawnCardState[]
 ): DeepSynthesisReport {
   const w = dossier.westernChart;
+  const timeKnown = !dossier.isTimeApproximate;
   const el = w.elementDistribution;
   const elList: Array<[string, number]> = [
     ['Ateş', el.fire],
@@ -461,7 +461,7 @@ export function buildDeepSynthesis(
 
   // Angular planets (houses 1, 4, 7, 10) hold highest life visibility
   const angularPlanets = w.planets
-    .filter((p) => [1, 4, 7, 10].includes(p.house))
+    .filter((p) => timeKnown && [1, 4, 7, 10].includes(p.house))
     .map((p) => `${p.nameTr} (${p.house}. ev)`);
 
   // Detect real stelliums (3+ planets in same sign or house)
@@ -479,13 +479,14 @@ export function buildDeepSynthesis(
     .filter(([, arr]) => arr.length >= 3)
     .map(([sign, arr]) => `${sign} burcunda ${arr.length}'lü yığılma (${arr.join(', ')})`);
   const houseStelliums = Object.entries(houseCounts)
-    .filter(([, arr]) => arr.length >= 3)
+    .filter(([, arr]) => timeKnown && arr.length >= 3)
     .map(([h, arr]) => `${h}. evde ${arr.length}'lü yoğunluk (${arr.join(', ')})`);
   const stelliumSummary =
     [...signStelliums, ...houseStelliums].join(' | ') || 'Belirgin 3+ gezegen stelyumu yok; enerji dengeli dağılıyor';
 
   // Tightest aspects (orb <= 3.5°)
-  const tightestAspects = [...w.aspects]
+  const tightestAspects = w.aspects
+    .filter((a) => timeKnown || (a.planet1.id !== 'moon' && a.planet2.id !== 'moon'))
     .sort((a, b) => a.orb - b.orb)
     .slice(0, 5)
     .map(
@@ -495,12 +496,12 @@ export function buildDeepSynthesis(
 
   const retrogradePlanets = w.planets
     .filter((p) => p.isRetrograde && p.id !== 'rahu' && p.id !== 'ketu')
-    .map((p) => `${p.nameTr} (${p.house}. ev)`);
+    .map((p) => (timeKnown ? `${p.nameTr} (${p.house}. ev)` : p.nameTr));
 
   // Ascendant ruler placement
   const ascRulerId = findRulerPlanetId(w.ascendant.sign);
   const ascRuler = w.planets.find((p) => p.id === ascRulerId);
-  const ascRulerPlacement = ascRuler
+  const ascRulerPlacement = ascRuler && timeKnown
     ? `${ascRuler.nameTr} → ${ascRuler.tropicalSign.nameTr}, ${ascRuler.house}. ev (${HOUSE_DOMAIN_TR[ascRuler.house]})`
     : 'Bilinmiyor';
 
@@ -508,10 +509,10 @@ export function buildDeepSynthesis(
   const fragileHouse = dossier.houseStrengths.find((h) => h.band === 'Kırılgan');
 
   // Numerology bridge
-  const lifePathDigit = computeLifePathDigit(birthInput.birthDate);
-  const personalYearDigit = extractDigitFromTag(dossier.numerology.personalYearTag);
-  const personalMonthDigit = extractDigitFromTag(dossier.numerology.personalMonthTag);
-  const personalDayDigit = extractDigitFromTag(dossier.numerology.personalDayTag);
+  const lifePathDigit = reduceToSingleDigit(dossier.numerology.numbers.lifePath);
+  const personalYearDigit = dossier.numerology.numbers.personalYear;
+  const personalMonthDigit = dossier.numerology.numbers.personalMonth;
+  const personalDayDigit = dossier.numerology.numbers.personalDay;
 
   const tensionFlags: string[] = [];
   if (dossier.numerology.karmicDebts.length > 0) {
@@ -556,7 +557,7 @@ export function buildDeepSynthesis(
     conflicts.push(`Eksik element: Haritada ${missingElement} hiç yok — bu alandaki insanlara veya davranışlara kör nokta oluşturabilir.`);
   }
 
-  if (dossier.humanDesign.innerAuthorityTr.toLowerCase().includes('duygusal') && dominantElement === 'Ateş') {
+  if (timeKnown && dossier.humanDesign.innerAuthorityTr.toLowerCase().includes('duygusal') && dominantElement === 'Ateş') {
     conflicts.push('Karar çatışması: Ateş mizaç anında cevap vermek istiyor ama Human Design duygusal otoriten beklemeden karar verme diyor.');
   }
 
@@ -566,23 +567,25 @@ export function buildDeepSynthesis(
 
   const tarotAnalysis =
     drawnCards && drawnCards.length > 0
-      ? analyzeTarotResonance(drawnCards, dossier, birthInput.birthDate)
+      ? analyzeTarotResonance(drawnCards, dossier)
       : undefined;
 
   const promptExpertBlock = `=== DERİN ÇAPRAZ SENTEZ ALGORİTMASI (GERÇEK VERİ — SIFIR UYDURMA) ===
 NATAL İMZA & EVLER:
 - Baskın Element: ${dominantElement}${missingElement ? ` | EKSİK Element (Kör Nokta): ${missingElement}` : ' | Eksik element yok'} | Baskın Nitelik: ${dominantModality}
-- Yükselen Yöneticisi: ${ascRulerPlacement}
+${timeKnown ? `- Yükselen Yöneticisi: ${ascRulerPlacement}
 - Köşe (Angular) Gezegenler: ${angularPlanets.join(', ') || 'Yok'}
-- Stelyum / Yoğunlaşma: ${stelliumSummary}
+` : ''}- Stelyum / Yoğunlaşma: ${stelliumSummary}
 - En Keskin 5 Açı (orb): ${tightestAspects.join(' ; ') || 'Yok'}
-- Doğumda Retro: ${retrogradePlanets.join(', ') || 'Yok'}
-- En Güçlü Ev: ${strongestHouse ? `${strongestHouse.house}. ev (${strongestHouse.domainTitle})` : '-'} | En Kırılgan Ev: ${fragileHouse ? `${fragileHouse.house}. ev (${fragileHouse.domainTitle})` : 'Belirgin yok'}
+- Doğumda Retro: ${retrogradePlanets.join(', ') || 'Yok'}${
+    timeKnown
+      ? `\n- En Güçlü Ev: ${strongestHouse?.house}. ev (${strongestHouse?.domainTitle}) | En Kırılgan Ev: ${fragileHouse ? `${fragileHouse.house}. ev (${fragileHouse.domainTitle})` : 'Belirgin yok'}`
+      : ''
+  }
 
 NUMEROLOJİ × KARAKTER:
 - Yaşam Yolu: ${lifePathDigit} | Kişisel Yıl: ${personalYearDigit} | Kişisel Ay: ${personalMonthDigit} | Kişisel Gün: ${personalDayDigit}
-- Karmik Borç Sayısı: ${dossier.numerology.karmicDebts.length} | Eksik Harf Özelliği: ${dossier.numerology.missingTraits.length}
-- Human Design: ${dossier.humanDesign.energyType} (${dossier.humanDesign.profile}) · Otorite: ${dossier.humanDesign.innerAuthorityTr}
+- Karmik Borç Sayısı: ${dossier.numerology.karmicDebts.length} | Eksik Harf Özelliği: ${dossier.numerology.missingTraits.length}${timeKnown ? `\n- Human Design: ${dossier.humanDesign.energyType} (${dossier.humanDesign.profile}) · Otorite: ${dossier.humanDesign.innerAuthorityTr}` : ''}
 - Enneagram: Tip ${dossier.enneagram.type}w${dossier.enneagram.wing} (Korku: ${dossier.enneagram.info.coreFear})
 - Ebced Baskın Unsur: ${dossier.ebced.dominantElement} (Kebir: ${dossier.ebced.kebirTotal})
 
@@ -592,7 +595,7 @@ ZAMANSAL GÖKYÜZÜ ÇEKİMLERİ (BUGÜN / 7 GÜN / 30 GÜN):
 - Bu Hafta Gerilim (${weekFriction.dateLabel}): ${weekFriction.dominantRiskSummary} (İvme ${weekFriction.netMomentum})
 - Bu Ay Zirve (${monthPeak.dateLabel}): ${monthPeak.peakPullSummary}
 - Bu Ay Gerilim (${monthFriction.dateLabel}): ${monthFriction.dominantRiskSummary}
-- Ay Fazı: ${dossier.liveSky.moonPhaseName} | Yıllık Profeksiyon Evi: ${dossier.hellenisticProfile.profection.profectedHouse}. ev (${HOUSE_DOMAIN_TR[dossier.hellenisticProfile.profection.profectedHouse] || ''})
+- Ay Fazı: ${dossier.liveSky.moonPhaseName}${timeKnown ? ` | Yıllık Profeksiyon Evi: ${dossier.hellenisticProfile.profection.profectedHouse}. ev (${HOUSE_DOMAIN_TR[dossier.hellenisticProfile.profection.profectedHouse] || ''})` : ''}
 
 ÇAPRAZ ÇATIŞMALAR:
 ${conflicts.length > 0 ? conflicts.map((c) => `- ${c}`).join('\n') : '- Sistemler büyük ölçüde uyumlu akıyor.'}
