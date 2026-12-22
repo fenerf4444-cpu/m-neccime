@@ -25,7 +25,7 @@ export const PRESET_LOCATIONS: LocationCoordinates[] = [
   { district: 'Mitte', city: 'Berlin', country: 'Almanya', latitude: 52.52, longitude: 13.405, timezone: 1 },
   { district: 'Paris', city: 'Paris', country: 'Fransa', latitude: 48.8566, longitude: 2.3522, timezone: 1 },
   { district: 'Centrum', city: 'Amsterdam', country: 'Hollanda', latitude: 52.3676, longitude: 4.9041, timezone: 1 },
-  { district: 'Manhattan', city: 'New York', country: 'ABD', latitude: 40.7128, longitude: -74.006, timezone: -5 },
+  { district: 'Manhattan', city: 'New York', country: 'ABD', latitude: 40.7128, longitude: -74.006, timezone: -5, timeZoneId: 'America/New_York' },
 ];
 
 export function formatLocationDisplay(loc: LocationCoordinates): string {

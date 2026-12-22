@@ -44,7 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 aria-label="Önceki sekmeye dön"
                 title="Geri"
-                className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[#F2D680] bg-[#D4AF37]/10 hover:bg-[#D4AF37]/22 border border-[#D4AF37]/30 transition-colors cursor-pointer shrink-0"
+                className="w-7 h-7 min-[360px]:w-9 min-[360px]:h-9 rounded-full flex items-center justify-center text-[#F2D680] bg-[#D4AF37]/10 hover:bg-[#D4AF37]/22 border border-[#D4AF37]/30 transition-colors cursor-pointer shrink-0"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
               </button>
@@ -90,7 +90,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-pressed={ambientEnabled}
               aria-label={ambientEnabled ? 'Kozmik müziği kapat' : 'Kozmik müziği aç'}
               title={ambientEnabled ? 'Müzik Açık' : 'Müzik'}
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
+              className={`w-7 h-7 min-[360px]:w-9 min-[360px]:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
                 ambientEnabled
                   ? 'bg-[#10B981]/22 text-[#6EE7B7] border-[#34D399]/55'
                   : 'bg-[#0C141A]/75 text-[#9AA2A5] border-[#D4AF37]/18 hover:text-[#F2D680] hover:border-[#D4AF37]/45'
@@ -108,7 +108,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               aria-pressed={voiceEnabled}
               aria-label={voiceEnabled ? 'Sesli okumayı kapat' : 'Sesli okumayı aç'}
               title={voiceEnabled ? 'AI Ses Açık' : 'AI Ses Kapalı'}
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
+              className={`w-7 h-7 min-[360px]:w-9 min-[360px]:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
                 voiceEnabled
                   ? 'bg-[#D4AF37]/20 text-[#F2D680] border-[#D4AF37]/50'
                   : 'bg-[#0C141A]/75 text-[#7F878B] border-[#D4AF37]/16 hover:text-[#F4EFE0]'
@@ -130,7 +130,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 aria-label="Tahmin hatırlatıcılarını aç"
                 title="Tahmin Takibi"
-                className={`relative w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
+                className={`relative w-7 h-7 min-[360px]:w-9 min-[360px]:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
                   dueRemindersCount > 0
                     ? 'bg-[#D4AF37]/22 text-[#F2D680] border-[#D4AF37]/65'
                     : 'bg-[#0C141A]/75 text-[#9AA2A5] border-[#D4AF37]/18 hover:text-[#F2D680] hover:border-[#D4AF37]/45'
@@ -154,7 +154,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 aria-label="Doğum bilgilerini ve ayarları aç"
                 title="Ayarlar / Doğum Bilgileri"
-                className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
+                className={`w-7 h-7 min-[360px]:w-9 min-[360px]:h-9 rounded-full flex items-center justify-center transition-colors shrink-0 cursor-pointer border ${
                   isEditingBirth
                     ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
                     : 'bg-[#D4AF37]/14 text-[#F2D680] border-[#D4AF37]/40 hover:bg-[#D4AF37] hover:text-[#060A0E]'

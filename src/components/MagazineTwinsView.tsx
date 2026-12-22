@@ -6,7 +6,7 @@ import {
 } from '../services/magazineTwinEngine';
 import { NotableProfileEntry } from '../data/notables';
 import { playOrbChime } from '../services/ambientAudioService';
-import iconCelebrityImg from '../assets/images/nav_icon_celebrity_1797925646627.jpg';
+import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
 import { Sparkles, Heart, Briefcase, Flame, ChevronRight } from 'lucide-react';
 
 interface MagazineTwinsViewProps {
@@ -98,7 +98,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                 {report.overallTwin.notable.name}
               </h3>
               <p className="text-xs text-[#9AA2A5] mt-0.5">
-                {report.overallTwin.notable.eraAndRole}
+                {report.overallTwin.notable.eraTag}
               </p>
             </div>
             <div className="text-right">
@@ -223,7 +223,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                     </span>
                   </div>
                   <p className="text-[11px] text-[#9AA2A5] truncate mt-0.5">
-                    {m.sharedTraits[0] || m.notable.eraAndRole}
+                    {m.sharedTraits[0] || m.notable.eraTag}
                   </p>
                 </div>
 

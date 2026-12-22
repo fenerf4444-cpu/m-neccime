@@ -2,8 +2,10 @@ import { BirthInput, PlanetId } from '../types';
 import {
   calculateJulianDay,
   calculatePlanetaryPositions,
+  calculateSunLongitude,
   normalizeDegrees,
 } from './astronomyEngine';
+import { getBirthUtcOffset } from './timezoneService';
 
 // Exact Rave Mandala 64-gate wheel order starting at 302°00'00" tropical (2° Aquarius = Gate 41)
 const HD_WHEEL_GATES: number[] = [
@@ -201,7 +203,7 @@ function findDesignJulianDay(birthJd: number, birthSunLon: number): number {
 
   for (let i = 0; i < 24; i++) {
     const mid = (low + high) / 2;
-    const sunMid = calculatePlanetaryPositions(mid, 24).get('sun')!.tropical;
+    const sunMid = calculateSunLongitude(mid);
     const diff = angleDiff(sunMid, targetSun);
     if (Math.abs(diff) < 0.0005) return mid;
     if (diff < 0) low = mid;
@@ -270,7 +272,7 @@ const PLANET_LABELS: { id: PlanetId | 'earth'; labelTr: string }[] = [
 export function buildHumanDesignDossier(input: BirthInput): HumanDesignDossier {
   const [y, m, d] = (input.birthDate || '1995-05-15').split('-').map(Number);
   const [hh, mm] = (input.birthTime || '12:00').split(':').map(Number);
-  const utcHours = (hh || 0) - input.location.timezone + (mm || 0) / 60;
+  const utcHours = (hh || 0) - getBirthUtcOffset(input) + (mm || 0) / 60;
   const birthJd = calculateJulianDay(y || 1995, m || 5, d || 15, utcHours, 0, 0);
 
   const pPos = calculatePlanetaryPositions(birthJd, 24);

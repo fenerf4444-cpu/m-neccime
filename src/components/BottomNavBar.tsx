@@ -1,11 +1,11 @@
 import React from 'react';
-import iconOracleImg from '../assets/images/nav_icon_oracle_1797925644431.jpg';
-import iconChartImg from '../assets/images/nav_icon_chart_1797925644850.jpg';
-import iconTarotImg from '../assets/images/nav_icon_tarot_1797925644841.jpg';
-import iconTimelineImg from '../assets/images/nav_icon_timeline_1797925644711.jpg';
-import iconSystemsImg from '../assets/images/nav_icon_systems_1797925644354.jpg';
-import iconCelebrityImg from '../assets/images/nav_icon_celebrity_1797925646627.jpg';
-import iconArchiveImg from '../assets/images/nav_icon_archive_1797925647782.jpg';
+import iconOracleImg from '../assets/optimized/nav_icon_oracle.webp';
+import iconChartImg from '../assets/optimized/nav_icon_chart.webp';
+import iconTarotImg from '../assets/optimized/nav_icon_tarot.webp';
+import iconTimelineImg from '../assets/optimized/nav_icon_timeline.webp';
+import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
+import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
+import iconArchiveImg from '../assets/optimized/nav_icon_archive.webp';
 import { playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
 

@@ -16,7 +16,7 @@ import {
   hapticTick,
 } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
-import iconTarotImg from '../assets/images/nav_icon_tarot_1797925644841.jpg';
+import iconTarotImg from '../assets/optimized/nav_icon_tarot.webp';
 import {
   Shuffle,
   Sparkles,
@@ -324,7 +324,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Niyetin veya odak sorun (ör. Bu yıl aşk ve iş hayatım nasıl şekillenir?)"
-              className="flex-1 h-10 px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/24 text-xs sm:text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+              className="w-full sm:flex-1 h-11 sm:h-10 shrink-0 sm:shrink px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/24 text-xs sm:text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
             />
             {!isComplete && (
               <button

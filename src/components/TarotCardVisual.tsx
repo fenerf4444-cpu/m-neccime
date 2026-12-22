@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { TarotCard } from '../types';
 import { getTarotCardImageFileName } from '../services/tarotEngine';
-import collageSunImg from '../assets/images/collage_sun_tarot_1797513331089.jpg';
-import collageMoonImg from '../assets/images/collage_moon_tarot_1797513331839.jpg';
-import collageLoversImg from '../assets/images/collage_destiny_lovers_1797513332711.jpg';
-import collageMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
+import collageSunImg from '../assets/optimized/collage_sun_tarot.webp';
+import collageMoonImg from '../assets/optimized/collage_moon_tarot.webp';
+import collageLoversImg from '../assets/optimized/collage_destiny_lovers.webp';
+import collageMuseImg from '../assets/optimized/collage_oracle_muse.webp';
 
 interface TarotCardVisualProps {
   card?: TarotCard;

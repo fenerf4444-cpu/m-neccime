@@ -7,7 +7,7 @@ import {
 import { formatIsoDateTr } from '../services/predictionReminderService';
 import { playOrbChime } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
-import iconArchiveImg from '../assets/images/nav_icon_archive_1797925647782.jpg';
+import iconArchiveImg from '../assets/optimized/nav_icon_archive.webp';
 import {
   BookOpenCheck,
   Search,

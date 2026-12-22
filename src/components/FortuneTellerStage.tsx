@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   AspectData,
@@ -16,10 +16,9 @@ import {
   calculateJulianDay,
   calculatePlanetaryPositions,
 } from '../services/astronomyEngine';
-import collageOracleMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
-import cosmicBannerImg from '../assets/images/cosmic_retro_collage_banner_1797513332591.jpg';
+import collageOracleMuseImg from '../assets/optimized/collage_oracle_muse.webp';
+import cosmicBannerImg from '../assets/optimized/cosmic_retro_collage_banner.webp';
 import { VolumeX, Compass, Eye, Sparkles, X, Disc3, Play, Pause, RotateCcw } from 'lucide-react';
-import { Celestial3DStage } from './Celestial3DStage';
 import { TarotCardVisual } from './TarotCardVisual';
 import { SynastryNarrativeReport } from '../services/fortuneNarrativeEngine';
 import { playAstrolabeTick, playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
@@ -169,6 +168,10 @@ interface TransitBody {
   min: number;
   isRetrograde: boolean;
 }
+
+const Celestial3DStage = lazy(() =>
+  import('./Celestial3DStage').then((m) => ({ default: m.Celestial3DStage }))
+);
 
 export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
   dossier,
@@ -394,7 +397,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               : HORIZON_LABELS[horizon]}
           </span>
           <span className="text-[10px] font-mono text-[#8F9699] block truncate">
-            ASC {dossier.ascendantSignTr} {formatDegree(westernChart.ascendant.degreeInSign, westernChart.ascendant.minutes)} · MC {westernChart.midheaven.sign.nameTr}
+            {dossier.isTimeApproximate
+              ? 'Doğum saati belirsiz · yükselen ve evler tahmini'
+              : `ASC ${dossier.ascendantSignTr} ${formatDegree(westernChart.ascendant.degreeInSign, westernChart.ascendant.minutes)} · MC ${westernChart.midheaven.sign.nameTr}`}
           </span>
         </div>
 
@@ -545,6 +550,13 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
       {stageMode === 'mirror' && !webglUnsupported ? (
         <div className="relative bg-[#05090F] flex flex-col">
           <div className="relative aspect-square w-full max-w-[460px] mx-auto overflow-hidden">
+            <Suspense
+              fallback={
+                <div className="w-full h-full flex items-center justify-center text-xs text-[#9AA2A5]">
+                  3D gökyüzü yükleniyor…
+                </div>
+              }
+            >
             <Celestial3DStage
               dossier={dossier}
               horizon={horizon}
@@ -557,6 +569,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               onSelectHouse={handleSelectHouse}
               onWebGLUnsupported={() => setWebglUnsupported(true)}
             />
+            </Suspense>
           </div>
         </div>
       ) : stageMode === 'portrait' ? (
@@ -828,7 +841,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 fill="#F4EFE0"
                 className="font-retro italic"
               >
-                {dossier.ascendantSignTr}
+                {dossier.isTimeApproximate ? dossier.sunSignTr : dossier.ascendantSignTr}
               </text>
               <text x={cx} y={cy + 9} textAnchor="middle" fontSize="7.2" fill="#F2D680" fontWeight="600">
                 {dayOffset === 0 ? 'BUGÜN' : dayOffset > 0 ? `+${dayOffset}g` : `${dayOffset}g`}

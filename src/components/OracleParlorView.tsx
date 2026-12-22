@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BirthInput,
@@ -13,15 +13,10 @@ import {
 } from '../types';
 import { FortuneTellerStage } from './FortuneTellerStage';
 import { TarotCardVisual } from './TarotCardVisual';
+import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
-import { TimeframesView } from './TimeframesView';
-import { TarotLifeReadingView } from './TarotLifeReadingView';
-import { MagazineTwinsView } from './MagazineTwinsView';
-import { RemindersView } from './RemindersView';
-import { ArchiveView } from './ArchiveView';
-import { SystemsHubView } from './SystemsHubView';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
 import { cryptoRandomBool, cryptoRandomInt, cryptoShuffle } from '../services/deepSynthesisEngine';
 import {
@@ -50,7 +45,7 @@ import {
 } from '../services/predictionReminderService';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
-import collageOracleMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
+import collageOracleMuseImg from '../assets/optimized/collage_oracle_muse.webp';
 import {
   Send,
   Layers,
@@ -69,6 +64,13 @@ import {
   HelpCircle,
   LayoutGrid,
 } from 'lucide-react';
+
+const TimeframesView = lazy(() => import('./TimeframesView').then((m) => ({ default: m.TimeframesView })));
+const TarotLifeReadingView = lazy(() => import('./TarotLifeReadingView').then((m) => ({ default: m.TarotLifeReadingView })));
+const MagazineTwinsView = lazy(() => import('./MagazineTwinsView').then((m) => ({ default: m.MagazineTwinsView })));
+const RemindersView = lazy(() => import('./RemindersView').then((m) => ({ default: m.RemindersView })));
+const ArchiveView = lazy(() => import('./ArchiveView').then((m) => ({ default: m.ArchiveView })));
+const SystemsHubView = lazy(() => import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView })));
 
 interface OracleParlorViewProps {
   activeTab: WorkspaceTabId;
@@ -466,7 +468,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           </div>
           <div>
             <dt className="text-[#8F9699]">Yükselen</dt>
-            <dd className="font-semibold text-[#F2D680] truncate">{dossier.ascendantSignTr}</dd>
+            <dd className="font-semibold text-[#F2D680] truncate">
+              {dossier.isTimeApproximate ? 'Belirsiz' : dossier.ascendantSignTr}
+            </dd>
           </div>
         </dl>
 
@@ -607,6 +611,15 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </div>
       )}
 
+      <ErrorBoundary resetKey={activeTab}>
+      <Suspense
+        fallback={
+          <div role="status" className="glass-panel sm:rounded-2xl min-h-[50vh] flex items-center justify-center gap-2 text-sm text-[#9AA2A5]">
+            <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" />
+            Yükleniyor…
+          </div>
+        }
+      >
       {/* TAB 3: Tarot Life Reading */}
       {activeTab === 'tarot' && (
         <TarotLifeReadingView
@@ -710,6 +723,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           }}
         />
       )}
+      </Suspense>
+      </ErrorBoundary>
 
       {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
       {activeTab === 'chat' && (
@@ -1066,6 +1081,23 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                             </p>
                           ))}
                         </div>
+
+                        {msg.isLocal && (
+                          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[#9AA2A5]">
+                            <span>{msg.localNotice}</span>
+                            {isLastOracle && (
+                              <button
+                                type="button"
+                                disabled={isThinking}
+                                onClick={onRetryLast}
+                                className="h-9 px-3 shrink-0 rounded-lg border border-[#D4AF37]/35 text-[#F2D680] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Tekrar Dene
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {msg.teaserQuestion && (
                           <div className="mt-4 border-y border-[#D4AF37]/30 py-2.5 px-2 bg-[#D4AF37]/6">

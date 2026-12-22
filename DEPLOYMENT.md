@@ -43,3 +43,8 @@ npm run dev
 npm run build
 npm start
 ```
+
+## 5. Kontrol ve Sınırlar
+- `npm test` hesap motorunu (Swiss Ephemeris referansı), saat dilimlerini ve API korumalarını dener; `npm run lint` tip denetimidir.
+- Yayındaki sitede `/api/health` adresi `aiConfigured: true` dönüyorsa Gemini anahtarı tanımlıdır.
+- API istek sınırı (`server/requestGuard.ts`) sunucu belleğinde tutulur; sunucusuz ortamlarda her örnek için ayrı sayılır. Kesin üst sınır için Google Cloud'da Gemini kotası da tanımla.

@@ -10,7 +10,7 @@ import {
 import { castIChingReading, IChingReading } from '../services/iChingEngine';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
-import iconSystemsImg from '../assets/images/nav_icon_systems_1797925644354.jpg';
+import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
 import { ChevronRight, RefreshCw, Check } from 'lucide-react';
 
 type SystemSubTab = 'overview' | 'hd' | 'enneagram' | 'ebced' | 'iching';

@@ -1,6 +1,14 @@
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
+import {
+  asRecord,
+  cleanText,
+  isCrossSite,
+  resolveClientId,
+  routeGroupFor,
+  takeRateLimitSlot,
+} from './requestGuard.ts';
 
 interface OracleHistoryTurn {
   sender: 'oracle' | 'user';
@@ -44,6 +52,7 @@ interface ApiHandlerResult {
   contentType?: string;
   cacheControl?: string;
   empty?: boolean;
+  retryAfterSeconds?: number;
 }
 
 const SYSTEM_INSTRUCTION = `Sen "Müneccime Zümrüt"sün. Astronomik veri okur yazarlığı yüksek, davranışsal psikolojiye ve bilişsel eğilimlere hakim, 6 klasik sistem (Batı Astrolojisi, Pisagor Numerolojisi, Human Design, Enneagram, Ebced, Tarot/I Ching) ile zamansal döngüleri (günlük/haftalık/aylık/yıllık) aynı anda çözen uzman bir analistsin.
@@ -75,8 +84,21 @@ Sana gönderilen "TAROT × NATAL HARİTA × NUMEROLOJİ ÇAPRAZ MATRİSİ"ndeki 
 - Boş felsefe, şiirsel şişirme ve jenerik kart ezberi yasak; her kartın o kişinin hayatındaki gerçek karşılığını yaz.
 - Bilimsel-psikolojik zeka + keskin sezgi: neden bu kartın o evde/zamanda yankı bulduğunu anlaşılır günlük dille açıkla.`;
 
-const MISSING_KEY_MESSAGE =
-  'GEMINI_API_KEY tanımlı değil. Lütfen yayın platformunun (Vercel / Netlify / .env / Secrets) ortam değişkenlerine geçerli bir Gemini API anahtarı ekleyin.';
+const MISSING_KEY_LOG =
+  'GEMINI_API_KEY is not set. Add it to the environment variables of the host (Vercel / Netlify / .env).';
+
+function aiUnavailable(): ApiHandlerResult {
+  console.error(MISSING_KEY_LOG);
+  return {
+    status: 503,
+    json: { code: 'AI_UNAVAILABLE', error: 'Yapay zekâ yorumu şu an kapalı.' },
+  };
+}
+
+const MAX_BODY_BYTES = 256 * 1024;
+const ATTEMPT_TIMEOUT_MS = 24_000;
+// Stays under the 60 second limit of serverless hosts, so the user gets our error, not theirs.
+const TOTAL_AI_BUDGET_MS = 50_000;
 
 function readApiKey(): string | null {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -131,7 +153,13 @@ function sleep(ms: number) {
 
 function isTransientError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timeout/i.test(msg);
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timed? ?out/i.test(msg);
+}
+
+/** A model that is retired or not enabled for this key should not take the whole app down. */
+function isMissingModelError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /404|NOT_FOUND|is not found|not supported/i.test(msg);
 }
 
 function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] {
@@ -158,39 +186,48 @@ async function callFastStructuredInteraction(
   systemInstruction: string,
   inputText: string,
   schema: Record<string, unknown>
-): Promise<string> {
-  const attempts = getModelAttempts();
+): Promise<Record<string, unknown>> {
+  const startedAt = Date.now();
   let lastError: unknown = null;
 
-  for (const attempt of attempts) {
+  for (const attempt of getModelAttempts()) {
+    const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
+    if (remaining < 3000) break;
     if (attempt.delayMs > 0) {
       await sleep(attempt.delayMs);
     }
     try {
-      const interaction = await ai.interactions.create({
-        model: attempt.model,
-        input: inputText,
-        system_instruction: systemInstruction,
-        generation_config: {
-          thinking_level: attempt.thinkingLevel,
+      const interaction = await ai.interactions.create(
+        {
+          model: attempt.model,
+          input: inputText,
+          system_instruction: systemInstruction,
+          generation_config: {
+            thinking_level: attempt.thinkingLevel,
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+          store: false,
         },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema,
-        },
-        store: false,
-      });
-      return (interaction.output_text ?? '{}').trim();
+        { timeout: Math.min(ATTEMPT_TIMEOUT_MS, remaining), maxRetries: 0 }
+      );
+      const parsed = asRecord(JSON.parse((interaction.output_text ?? '').trim()));
+      if (Object.keys(parsed).length === 0) throw new SyntaxError('Empty model response');
+      return parsed;
     } catch (err: unknown) {
       lastError = err;
-      if (!isTransientError(err)) {
-        throw err;
-      }
+      // Truncated or empty JSON is worth one more try with the next model.
+      const canTryNext =
+        isTransientError(err) || isMissingModelError(err) || err instanceof SyntaxError;
+      if (!canTryNext) throw err;
+      console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
     }
   }
 
-  throw lastError;
+  throw lastError ?? new Error('AI request timed out');
 }
 
 const ORACLE_RESPONSE_SCHEMA = {
@@ -433,6 +470,7 @@ export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult>
             latitude: Number(item.latitude.toFixed(4)),
             longitude: Number(item.longitude.toFixed(4)),
             timezone: tz,
+            timeZoneId: item.timezone,
           };
         });
         return { status: 200, json: { results } };
@@ -480,6 +518,7 @@ export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult>
           latitude: Number(parseFloat(item.lat).toFixed(4)),
           longitude: Number(lon.toFixed(4)),
           timezone: tz,
+          timeZoneId: addr.country_code === 'tr' ? 'Europe/Istanbul' : undefined,
         };
       });
       return { status: 200, json: { results } };
@@ -546,7 +585,7 @@ export async function handleTarotImage(rawFileName: string): Promise<ApiHandlerR
 export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerResult> {
   const ai = createGeminiClient();
   if (!ai) {
-    return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
+    return aiUnavailable();
   }
 
   if (!body || !body.dossierText) {
@@ -603,13 +642,12 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
   const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${body.dossierText}${expertSection}${archiveBlock}\n\nGÖREV:\n${taskPrompt}`;
 
   try {
-    const rawText = await callFastStructuredInteraction(
+    const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
       SYSTEM_INSTRUCTION,
       fullPrompt,
       ORACLE_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
 
     return {
       status: 200,
@@ -638,13 +676,10 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
     const rawMsg = err instanceof Error ? err.message : '';
     console.error('Oracle Gemini error:', err);
 
-    if (/PERMISSION_DENIED|API_KEY_INVALID|403|400/i.test(rawMsg)) {
+    if (/PERMISSION_DENIED|API_KEY_INVALID|\b40[013]\b/i.test(rawMsg)) {
       return {
-        status: 400,
-        json: {
-          error:
-            'Gemini API anahtarı geçersiz veya yetkisiz görünüyor. Lütfen ortam değişkenlerindeki GEMINI_API_KEY değerini kontrol edin.',
-        },
+        status: 503,
+        json: { code: 'AI_UNAVAILABLE', error: 'Yapay zekâ yorumu şu an kapalı.' },
       };
     }
 
@@ -670,7 +705,7 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
 export async function handleTts(body: { text?: string; voice?: string }): Promise<ApiHandlerResult> {
   const audioAi = getAudioAi();
   if (!audioAi) {
-    return { status: 503, json: { error: MISSING_KEY_MESSAGE } };
+    return aiUnavailable();
   }
 
   const rawText = String(body?.text || '')
@@ -752,7 +787,7 @@ export async function handleTts(body: { text?: string; voice?: string }): Promis
 export async function handleMirror(body: MirrorRequestBody): Promise<ApiHandlerResult> {
   const ai = createGeminiClient();
   if (!ai) {
-    return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
+    return aiUnavailable();
   }
 
   if (!body?.dossierText || !body?.expertBlock) {
@@ -776,13 +811,12 @@ ${customLine}
 Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikolojik zeka + keskin sezgiyle, net ve vurucu Türkçe ile doldur.`;
 
   try {
-    const rawText = await callFastStructuredInteraction(
+    const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
       MIRROR_SYSTEM_INSTRUCTION,
       fullPrompt,
       MIRROR_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
     return {
       status: 200,
       json: {
@@ -814,7 +848,7 @@ Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikol
 export async function handleTarotLife(body: TarotLifeRequestBody): Promise<ApiHandlerResult> {
   const ai = createGeminiClient();
   if (!ai) {
-    return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
+    return aiUnavailable();
   }
 
   if (!body?.dossierText || !body?.expertBlock || !body?.tarotSummary) {
@@ -839,13 +873,12 @@ ${body.archiveMemory ? `\n\n${body.archiveMemory.slice(0, 1800)}` : ''}
 Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak, düz/ters etkisini doğrudan bu kişinin hayatına, evine, numerolojisine ve aktif günlük/haftalık gezegen çekimlerine bağla. Güzelleme yapma; keskin, net, kaliteli Türkçe yaz.`;
 
   try {
-    const rawText = await callFastStructuredInteraction(
+    const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
       TAROT_LIFE_SYSTEM_INSTRUCTION,
       fullPrompt,
       TAROT_LIFE_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
     return {
       status: 200,
       json: {
@@ -877,12 +910,135 @@ Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak,
   }
 }
 
+function parseOracleBody(raw: unknown): OracleRequestBody {
+  const b = asRecord(raw);
+  const mode = ['welcome', 'chat', 'tarot', 'love'].includes(String(b.mode))
+    ? (b.mode as OracleRequestBody['mode'])
+    : 'chat';
+  return {
+    mode,
+    userMessage: cleanText(b.userMessage, 1500),
+    focusHorizon: cleanText(b.focusHorizon, 40),
+    dossierText: cleanText(b.dossierText, 40_000),
+    expertBlock: cleanText(b.expertBlock, 24_000),
+    tarotSummary: cleanText(b.tarotSummary, 6000),
+    synastrySummary: cleanText(b.synastrySummary, 8000),
+    archiveMemory: cleanText(b.archiveMemory, 12_000),
+    history: (Array.isArray(b.history) ? b.history : []).slice(-10).map((turn) => {
+      const t = asRecord(turn);
+      return {
+        sender: t.sender === 'oracle' ? ('oracle' as const) : ('user' as const),
+        text: cleanText(t.text, 2000),
+      };
+    }),
+    coveredTopics: (Array.isArray(b.coveredTopics) ? b.coveredTopics : [])
+      .slice(0, 12)
+      .map((topic) => cleanText(topic, 160))
+      .filter(Boolean),
+  };
+}
+
+interface ApiCall {
+  method: string;
+  pathname: string;
+  query: URLSearchParams;
+  getHeader: (name: string) => string | undefined | null;
+  /** Client address set by the host itself, never by the caller. */
+  trustedAddress?: string;
+  socketAddress?: string;
+  readBody: () => Promise<unknown>;
+}
+
+/** Single router shared by Express (local / Vercel) and Netlify Functions. */
+async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
+  const { method, pathname } = call;
+
+  if (method === 'GET' && pathname === '/api/health') {
+    return { status: 200, json: { ok: true, aiConfigured: Boolean(readApiKey()) } };
+  }
+
+  const isKnownRoute =
+    (method === 'POST' &&
+      ['/api/oracle', '/api/mirror', '/api/tarot-life', '/api/tts'].includes(pathname)) ||
+    (method === 'GET' &&
+      (pathname === '/api/geocode' || pathname.startsWith('/api/tarot-image/')));
+  if (!isKnownRoute) {
+    return { status: 404, json: { error: 'API uç noktası bulunamadı.' } };
+  }
+
+  if (method === 'POST' && isCrossSite(call.getHeader)) {
+    return { status: 403, json: { error: 'Bu istek yalnızca uygulamanın içinden yapılabilir.' } };
+  }
+
+  const waitSeconds = takeRateLimitSlot(
+    resolveClientId(call.getHeader, call.trustedAddress, call.socketAddress),
+    routeGroupFor(pathname)
+  );
+  if (waitSeconds > 0) {
+    const waitLabel =
+      waitSeconds < 90 ? `${waitSeconds} saniye` : `${Math.ceil(waitSeconds / 60)} dakika`;
+    return {
+      status: 429,
+      retryAfterSeconds: waitSeconds,
+      json: { code: 'RATE_LIMITED', error: `Çok hızlı soruyorsun. ${waitLabel} sonra tekrar dene.` },
+    };
+  }
+
+  if (method === 'GET') {
+    if (pathname === '/api/geocode') {
+      return handleGeocode(cleanText(call.query.get('q'), 120));
+    }
+    return handleTarotImage(decodeURIComponent(pathname.slice('/api/tarot-image/'.length)));
+  }
+
+  const raw = await call.readBody();
+  if (pathname === '/api/oracle') return handleOracle(parseOracleBody(raw));
+
+  const b = asRecord(raw);
+  if (pathname === '/api/tts') {
+    return handleTts({ text: cleanText(b.text, 4000), voice: cleanText(b.voice, 40) });
+  }
+  const shared = {
+    dossierText: cleanText(b.dossierText, 40_000),
+    expertBlock: cleanText(b.expertBlock, 24_000),
+    archiveMemory: cleanText(b.archiveMemory, 12_000),
+  };
+  if (pathname === '/api/mirror') {
+    return handleMirror({
+      ...shared,
+      focus: cleanText(b.focus, 200),
+      customQuestion: cleanText(b.customQuestion, 1500),
+    });
+  }
+  return handleTarotLife({
+    ...shared,
+    question: cleanText(b.question, 1500),
+    spreadName: cleanText(b.spreadName, 120),
+    tarotSummary: cleanText(b.tarotSummary, 8000),
+  });
+}
+
+async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
+  try {
+    return await dispatchApi(call);
+  } catch (err: unknown) {
+    if (err instanceof SyntaxError || err instanceof URIError) {
+      return { status: 400, json: { error: 'Geçersiz istek.' } };
+    }
+    console.error('Unhandled API error:', err);
+    return { status: 500, json: { error: 'Beklenmedik bir sorun oluştu. Lütfen tekrar dene.' } };
+  }
+}
+
 function sendExpressResult(res: Response, result: ApiHandlerResult) {
   if (result.contentType) {
     res.setHeader('Content-Type', result.contentType);
   }
   if (result.cacheControl) {
     res.setHeader('Cache-Control', result.cacheControl);
+  }
+  if (result.retryAfterSeconds) {
+    res.setHeader('Retry-After', String(result.retryAfterSeconds));
   }
   if (result.empty) {
     res.status(result.status).end();
@@ -897,46 +1053,33 @@ function sendExpressResult(res: Response, result: ApiHandlerResult) {
 
 export function createApiExpressApp(): express.Express {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
-
-  app.post('/api/oracle', async (req: Request, res: Response) => {
-    sendExpressResult(res, await handleOracle(req.body as OracleRequestBody));
+  app.disable('x-powered-by');
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
   });
+  app.use('/api', express.json({ limit: MAX_BODY_BYTES }));
 
-  app.post('/api/mirror', async (req: Request, res: Response) => {
-    sendExpressResult(res, await handleMirror(req.body as MirrorRequestBody));
-  });
-
-  app.post('/api/tarot-life', async (req: Request, res: Response) => {
-    sendExpressResult(res, await handleTarotLife(req.body as TarotLifeRequestBody));
-  });
-
-  app.post('/api/tts', async (req: Request, res: Response) => {
+  app.all('/api/*', async (req: Request, res: Response) => {
+    const url = new URL(req.originalUrl, 'http://localhost');
     sendExpressResult(
       res,
-      await handleTts(req.body as { text?: string; voice?: string })
+      await runApi({
+        method: req.method,
+        pathname: url.pathname,
+        query: url.searchParams,
+        getHeader: (name) => req.get(name),
+        socketAddress: req.socket.remoteAddress,
+        readBody: async () => req.body,
+      })
     );
   });
 
-  app.get('/api/geocode', async (req: Request, res: Response) => {
-    sendExpressResult(res, await handleGeocode(String(req.query.q || '')));
-  });
-
-  app.get('/api/tarot-image/:fileName', async (req: Request, res: Response) => {
-    sendExpressResult(res, await handleTarotImage(String(req.params.fileName || '')));
-  });
-
-  app.get('/api/health', (_req: Request, res: Response) => {
-    res.json({ ok: true });
-  });
-
+  // Body parser errors (malformed or oversized JSON)
   app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const message = err instanceof Error ? err.message : 'Geçersiz istek.';
-    res.status(400).json({ error: message });
-  });
-
-  app.all('/api/*', (_req: Request, res: Response) => {
-    res.status(404).json({ error: 'API uç noktası bulunamadı.' });
+    const status = Number(asRecord(err).status) === 413 ? 413 : 400;
+    res.status(status).json({ error: 'Geçersiz istek.' });
   });
 
   return app;
@@ -949,6 +1092,9 @@ function toWebResponse(result: ApiHandlerResult): globalThis.Response {
   }
   if (result.cacheControl) {
     headers.set('Cache-Control', result.cacheControl);
+  }
+  if (result.retryAfterSeconds) {
+    headers.set('Retry-After', String(result.retryAfterSeconds));
   }
   if (result.empty) {
     return new globalThis.Response(null, { status: result.status, headers });
@@ -976,47 +1122,21 @@ function normalizeApiPath(rawPathname: string): string {
   return rawPathname;
 }
 
-async function readJsonBody<T>(req: globalThis.Request): Promise<T> {
-  const text = await req.text();
-  if (!text) return {} as T;
-  return JSON.parse(text) as T;
-}
-
 // Standard Web Request/Response dispatcher used by Netlify Functions v2 (zero extra deps)
 export async function handleWebApiRequest(req: globalThis.Request): Promise<globalThis.Response> {
-  try {
-    const url = new URL(req.url);
-    const pathname = normalizeApiPath(url.pathname);
-    const method = req.method.toUpperCase();
-
-    if (method === 'GET' && pathname === '/api/health') {
-      return toWebResponse({ status: 200, json: { ok: true } });
-    }
-    if (method === 'POST' && pathname === '/api/oracle') {
-      return toWebResponse(await handleOracle(await readJsonBody<OracleRequestBody>(req)));
-    }
-    if (method === 'POST' && pathname === '/api/mirror') {
-      return toWebResponse(await handleMirror(await readJsonBody<MirrorRequestBody>(req)));
-    }
-    if (method === 'POST' && pathname === '/api/tarot-life') {
-      return toWebResponse(await handleTarotLife(await readJsonBody<TarotLifeRequestBody>(req)));
-    }
-    if (method === 'POST' && pathname === '/api/tts') {
-      return toWebResponse(
-        await handleTts(await readJsonBody<{ text?: string; voice?: string }>(req))
-      );
-    }
-    if (method === 'GET' && pathname === '/api/geocode') {
-      return toWebResponse(await handleGeocode(url.searchParams.get('q') || ''));
-    }
-    if (method === 'GET' && pathname.startsWith('/api/tarot-image/')) {
-      const encodedName = pathname.slice('/api/tarot-image/'.length);
-      return toWebResponse(await handleTarotImage(decodeURIComponent(encodedName)));
-    }
-
-    return toWebResponse({ status: 404, json: { error: 'API uç noktası bulunamadı.' } });
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Geçersiz istek.';
-    return toWebResponse({ status: 400, json: { error: message } });
-  }
+  const url = new URL(req.url);
+  return toWebResponse(
+    await runApi({
+      method: req.method.toUpperCase(),
+      pathname: normalizeApiPath(url.pathname),
+      query: url.searchParams,
+      getHeader: (name) => req.headers.get(name),
+      trustedAddress: req.headers.get('x-nf-client-connection-ip') || undefined,
+      readBody: async () => {
+        const text = await req.text();
+        if (text.length > MAX_BODY_BYTES) throw new SyntaxError('Request body too large');
+        return text ? JSON.parse(text) : {};
+      },
+    })
+  );
 }
