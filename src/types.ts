@@ -18,10 +18,13 @@ export interface BirthInput {
   ayanamsa: 'lahiri' | 'raman' | 'kp';
 }
 
+export type ProfileRelationTag = 'self' | 'partner' | 'friend' | 'family';
+
 export interface SavedBirthProfile {
   id: string;
   createdAt: string;
   input: BirthInput;
+  relationTag?: ProfileRelationTag;
 }
 
 export type ZodiacSignId =
@@ -559,5 +562,6 @@ export interface OracleMessage {
   predictionDaysAhead?: number;
   drawnCards?: DrawnCardState[];
   isError?: boolean;
+  isStreaming?: boolean;
 }
 

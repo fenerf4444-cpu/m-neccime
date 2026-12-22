@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, Suspense, lazy } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BirthInput,
@@ -11,18 +11,40 @@ import {
   OracleTimeHorizon,
   TarotCard,
 } from '../types';
-import { FortuneTellerStage } from './FortuneTellerStage';
 import { TarotCardVisual } from './TarotCardVisual';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
-import { TimeframesView } from './TimeframesView';
-import { TarotLifeReadingView } from './TarotLifeReadingView';
-import { MagazineTwinsView } from './MagazineTwinsView';
-import { RemindersView } from './RemindersView';
-import { ArchiveView } from './ArchiveView';
-import { SystemsHubView } from './SystemsHubView';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
+
+const FortuneTellerStage = lazy(() =>
+  import('./FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
+);
+const TimeframesView = lazy(() =>
+  import('./TimeframesView').then((m) => ({ default: m.TimeframesView }))
+);
+const TarotLifeReadingView = lazy(() =>
+  import('./TarotLifeReadingView').then((m) => ({ default: m.TarotLifeReadingView }))
+);
+const MagazineTwinsView = lazy(() =>
+  import('./MagazineTwinsView').then((m) => ({ default: m.MagazineTwinsView }))
+);
+const RemindersView = lazy(() =>
+  import('./RemindersView').then((m) => ({ default: m.RemindersView }))
+);
+const ArchiveView = lazy(() =>
+  import('./ArchiveView').then((m) => ({ default: m.ArchiveView }))
+);
+const SystemsHubView = lazy(() =>
+  import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView }))
+);
+
+const TabLoadingFallback: React.FC = () => (
+  <div className="glass-panel sm:rounded-2xl p-8 flex items-center justify-center gap-2.5 text-xs text-[#F2D680]">
+    <Loader2 className="w-4 h-4 animate-spin" />
+    <span>Yükleniyor...</span>
+  </div>
+);
 import { cryptoRandomBool, cryptoRandomInt, cryptoShuffle } from '../services/deepSynthesisEngine';
 import {
   buildSynastryNarrative,
@@ -45,9 +67,11 @@ import {
   buildPersonalizedQuestionDeck,
 } from '../services/questionDeckEngine';
 import {
+  PredictionDomain,
   PredictionReminder,
   computeDueDateIso,
 } from '../services/predictionReminderService';
+import { ShareCardPayload } from '../services/shareCardGenerator';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
 import collageOracleMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
@@ -68,6 +92,7 @@ import {
   Check,
   HelpCircle,
   LayoutGrid,
+  Share2,
 } from 'lucide-react';
 
 interface OracleParlorViewProps {
@@ -95,10 +120,16 @@ interface OracleParlorViewProps {
     dueDate: string;
     timeframeLabel: string;
     source: 'oracle' | 'timeframe' | 'custom';
+    domain?: PredictionDomain;
   }) => void;
-  onResolveReminder: (id: string, status: 'true' | 'false') => void;
+  onResolveReminder: (
+    id: string,
+    status: 'true' | 'partial' | 'false',
+    feedbackNote?: string
+  ) => void;
   onSnoozeReminder: (id: string, days: number) => void;
   onDeleteReminder: (id: string) => void;
+  onShareCard?: (payload: ShareCardPayload) => void;
   onSetSynastry: (report: SynastryNarrativeReport | null) => void;
   onSendPrompt: (
     userMessage: string,
@@ -151,6 +182,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onResolveReminder,
   onSnoozeReminder,
   onDeleteReminder,
+  onShareCard,
   onSetSynastry,
   onSendPrompt,
   onSpeakMessage,
@@ -494,14 +526,35 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 {activeSynastry.headline}
               </h4>
             </div>
-            <button
-              type="button"
-              onClick={() => onSetSynastry(null)}
-              aria-label="İlişki modundan çık"
-              className="text-[#9AA2A5] hover:text-[#F4EFE0] cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onShareCard && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTick();
+                    onShareCard({
+                      kind: 'synastry',
+                      kicker: `${activeSynastry.personAName} × ${activeSynastry.personBName}`,
+                      headline: activeSynastry.headline,
+                      body: activeSynastry.chemistrySummary,
+                      accentColor: '#FB7185',
+                    });
+                  }}
+                  aria-label="Uyum kartını paylaş"
+                  className="text-[#F2D680] hover:text-[#FFF8E3] cursor-pointer p-1"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onSetSynastry(null)}
+                aria-label="İlişki modundan çık"
+                className="text-[#9AA2A5] hover:text-[#F4EFE0] cursor-pointer p-0.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
           <p className="text-xs text-[#B9B2A0] leading-relaxed">{activeSynastry.chemistrySummary}</p>
         </section>
@@ -564,151 +617,170 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
       {/* TAB 2: Harita (Dynamic Natal Chart + Time-Scrubber + Bottom Sheet) */}
       {activeTab === 'stage' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
-          <div className="lg:col-span-7">
-            <FortuneTellerStage
-              dossier={dossier}
-              mood={mood}
-              horizon={horizon}
-              activeFocus={activeFocus}
-              activeCards={activeCards}
-              activeSynastry={activeSynastry}
-              isThinking={isThinking}
-              isSpeaking={isSpeaking}
-              onAskAboutPlacement={(text, h) => {
-                onChangeTab('chat');
-                onSendPrompt(text, h || 'overview');
-              }}
-              onTouchOrb={() => {
-                onChangeTab('chat');
-                onSendPrompt(
-                  'Haritamda henüz konuşmadığımız bir alanı tara; gizli risk veya fırsat neyse kısa ve net söyle.',
-                  'overview'
-                );
-              }}
-              onStopSpeaking={onStopSpeaking}
-            />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+            <div className="lg:col-span-7">
+              <FortuneTellerStage
+                dossier={dossier}
+                mood={mood}
+                horizon={horizon}
+                activeFocus={activeFocus}
+                activeCards={activeCards}
+                activeSynastry={activeSynastry}
+                isThinking={isThinking}
+                isSpeaking={isSpeaking}
+                onAskAboutPlacement={(text, h) => {
+                  onChangeTab('chat');
+                  onSendPrompt(text, h || 'overview');
+                }}
+                onTouchOrb={() => {
+                  onChangeTab('chat');
+                  onSendPrompt(
+                    'Haritamda henüz konuşmadığımız bir alanı tara; gizli risk veya fırsat neyse kısa ve net söyle.',
+                    'overview'
+                  );
+                }}
+                onStopSpeaking={onStopSpeaking}
+              />
+            </div>
+            <div className="lg:col-span-5 space-y-4 px-2.5 sm:px-0 pb-4 lg:pb-0">
+              <CosmicBentoWidgets
+                dossier={dossier}
+                birthDate={birthInput.birthDate}
+                onAskDailyCard={(name, meaning) => {
+                  onChangeTab('chat');
+                  onSendPrompt(`Günün kartım "${name}" (${meaning}) çıktı. Haritamla birleştirip bugünkü net gerçeği 2-3 kısa cümlede söyle.`, 'today');
+                }}
+                onOpenSynastry={() => {
+                  onChangeTab('chat');
+                  openInlineLove();
+                }}
+                onShareCard={onShareCard}
+              />
+              {renderPlainLifeLedger()}
+            </div>
           </div>
-          <div className="lg:col-span-5 space-y-4 px-2.5 sm:px-0 pb-4 lg:pb-0">
-            <CosmicBentoWidgets
-              dossier={dossier}
-              birthDate={birthInput.birthDate}
-              onAskDailyCard={(name, meaning) => {
-                onChangeTab('chat');
-                onSendPrompt(`Günün kartım "${name}" (${meaning}) çıktı. Haritamla birleştirip bugünkü net gerçeği 2-3 kısa cümlede söyle.`, 'today');
-              }}
-              onOpenSynastry={() => {
-                onChangeTab('chat');
-                openInlineLove();
-              }}
-            />
-            {renderPlainLifeLedger()}
-          </div>
-        </div>
+        </Suspense>
       )}
 
       {/* TAB 3: Tarot Life Reading */}
       {activeTab === 'tarot' && (
-        <TarotLifeReadingView
-          birthInput={birthInput}
-          dossier={dossier}
-          archiveRecords={archiveRecords}
-          isSpeaking={isSpeaking}
-          onSpeakText={onSpeakMessage}
-          onStopSpeaking={onStopSpeaking}
-          onContinueInChat={(prompt, drawnCards) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'tarot', drawnCards);
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <TarotLifeReadingView
+            birthInput={birthInput}
+            dossier={dossier}
+            archiveRecords={archiveRecords}
+            reminders={reminders}
+            isSpeaking={isSpeaking}
+            onSpeakText={onSpeakMessage}
+            onStopSpeaking={onStopSpeaking}
+            onContinueInChat={(prompt, drawnCards) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'tarot', drawnCards);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* TAB 4: Zamanlar + Ayna Ayna Söyle Bana */}
       {activeTab === 'timeline' && (
-        <TimeframesView
-          birthInput={birthInput}
-          dossier={dossier}
-          archiveRecords={archiveRecords}
-          isThinking={isThinking}
-          isSpeaking={isSpeaking}
-          onSpeakText={onSpeakMessage}
-          onStopSpeaking={onStopSpeaking}
-          onAddReminder={(params) => onAddReminder(params)}
-          onAskOracle={(prompt) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'future');
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <TimeframesView
+            birthInput={birthInput}
+            dossier={dossier}
+            archiveRecords={archiveRecords}
+            reminders={reminders}
+            isThinking={isThinking}
+            isSpeaking={isSpeaking}
+            onSpeakText={onSpeakMessage}
+            onStopSpeaking={onStopSpeaking}
+            onShareCard={onShareCard}
+            onAddReminder={(params) => onAddReminder(params)}
+            onAskOracle={(prompt) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'future');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* TAB 4: 6 Sistem */}
       {activeTab === 'systems' && (
-        <SystemsHubView
-          birthInput={birthInput}
-          dossier={dossier}
-          isThinking={isThinking}
-          onEnneagramUpdated={() => onEnneagramUpdated?.()}
-          onAskOracle={(prompt) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'overview');
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <SystemsHubView
+            birthInput={birthInput}
+            dossier={dossier}
+            isThinking={isThinking}
+            onEnneagramUpdated={() => onEnneagramUpdated?.()}
+            onAskOracle={(prompt) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'overview');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* TAB 5: Ünlü Kader İkizin */}
       {activeTab === 'magazine' && (
-        <MagazineTwinsView
-          birthInput={birthInput}
-          dossier={dossier}
-          isThinking={isThinking}
-          onStartNotableSynastry={handleStartNotableSynastry}
-          onAskOracle={(prompt) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'overview');
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <MagazineTwinsView
+            birthInput={birthInput}
+            dossier={dossier}
+            isThinking={isThinking}
+            onStartNotableSynastry={handleStartNotableSynastry}
+            onShareCard={onShareCard}
+            onAskOracle={(prompt) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'overview');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* TAB 6 (LAST): Arşiv */}
       {activeTab === 'archive' && (
-        <ArchiveView
-          birthInput={birthInput}
-          dossier={dossier}
-          records={archiveRecords}
-          isThinking={isThinking}
-          onDeleteRecord={onDeleteArchiveRecord}
-          onClearArchive={onClearArchive}
-          onAskOracle={(prompt) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'today');
-          }}
-          onSavePredictionFromArchive={(rec) => {
-            onAddReminder({
-              title: rec.topicLabel ? `Arşiv · ${rec.topicLabel}` : 'Arşiv Tahmini',
-              predictionText: rec.predictionCue || rec.answer.slice(0, 160),
-              dueDate: rec.predictionDueDate || computeDueDateIso(7),
-              timeframeLabel: 'Arşivden Aktarım',
-              source: 'oracle',
-            });
-            onChangeTab('reminders');
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <ArchiveView
+            birthInput={birthInput}
+            dossier={dossier}
+            records={archiveRecords}
+            isThinking={isThinking}
+            onDeleteRecord={onDeleteArchiveRecord}
+            onClearArchive={onClearArchive}
+            onAskOracle={(prompt) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'today');
+            }}
+            onSavePredictionFromArchive={(rec) => {
+              onAddReminder({
+                title: rec.topicLabel ? `Arşiv · ${rec.topicLabel}` : 'Arşiv Tahmini',
+                predictionText: rec.predictionCue || rec.answer.slice(0, 160),
+                dueDate: rec.predictionDueDate || computeDueDateIso(7),
+                timeframeLabel: 'Arşivden Aktarım',
+                source: 'oracle',
+              });
+              onChangeTab('reminders');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Reminders (accessible from Navbar Bell icon & Timeframes & Archive) */}
       {activeTab === 'reminders' && (
-        <RemindersView
-          reminders={reminders}
-          isThinking={isThinking}
-          onAddReminder={(params) => onAddReminder(params)}
-          onResolveReminder={onResolveReminder}
-          onSnoozeReminder={onSnoozeReminder}
-          onDeleteReminder={onDeleteReminder}
-          onAskOracle={(prompt) => {
-            onChangeTab('chat');
-            onSendPrompt(prompt, 'today');
-          }}
-        />
+        <Suspense fallback={<TabLoadingFallback />}>
+          <RemindersView
+            reminders={reminders}
+            isThinking={isThinking}
+            onAddReminder={(params) => onAddReminder(params)}
+            onResolveReminder={onResolveReminder}
+            onSnoozeReminder={onSnoozeReminder}
+            onDeleteReminder={onDeleteReminder}
+            onAskOracle={(prompt) => {
+              onChangeTab('chat');
+              onSendPrompt(prompt, 'today');
+            }}
+          />
+        </Suspense>
       )}
 
       {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
@@ -727,6 +799,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               }
               onOpenSynastry={openInlineLove}
               onOpenChart={() => onChangeTab('stage')}
+              onShareCard={onShareCard}
             />
             {renderPlainLifeLedger()}
           </aside>
@@ -837,6 +910,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       setShowMobileBento(false);
                       onChangeTab('stage');
                     }}
+                    onShareCard={onShareCard}
                   />
                 </div>
               )}
@@ -1053,7 +1127,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         )}
 
                         <div className="space-y-2.5 text-sm sm:text-[15px] text-[#EDE7D8] leading-[1.72] max-w-prose">
-                          {msg.text.split('\n\n').map((para, pIdx) => (
+                          {msg.text.split('\n\n').map((para, pIdx, arr) => (
                             <p
                               key={pIdx}
                               className={
@@ -1063,6 +1137,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               }
                             >
                               {para}
+                              {msg.isStreaming && pIdx === arr.length - 1 && (
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-block w-1.5 h-4 bg-[#F2D680] ml-1 align-middle animate-pulse"
+                                />
+                              )}
                             </p>
                           ))}
                         </div>
@@ -1138,7 +1218,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 })}
               </AnimatePresence>
 
-              {isThinking && (
+              {isThinking && !messages.some((m) => m.isStreaming) && (
                 <div className="glass-card rounded-xl px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#F2D680]">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>6 sistem ve arşiv hafızası çapraz okunuyor...</span>

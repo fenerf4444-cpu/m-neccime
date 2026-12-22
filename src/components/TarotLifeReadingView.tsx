@@ -8,6 +8,8 @@ import {
   cryptoShuffle,
 } from '../services/deepSynthesisEngine';
 import { ArchiveRecord, buildArchiveAiMemory } from '../services/archiveMemoryService';
+import { PredictionReminder, buildAccuracyAiCalibration } from '../services/predictionReminderService';
+import { fetchSseStream } from '../services/streamingClient';
 import { TarotCardVisual } from './TarotCardVisual';
 import {
   hapticFlip,
@@ -74,6 +76,7 @@ interface TarotLifeReadingViewProps {
   birthInput: BirthInput;
   dossier: FortuneDossier;
   archiveRecords: ArchiveRecord[];
+  reminders?: PredictionReminder[];
   isSpeaking: boolean;
   onSpeakText: (msgId: string, text: string) => void;
   onStopSpeaking: () => void;
@@ -84,6 +87,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
   birthInput,
   dossier,
   archiveRecords,
+  reminders = [],
   isSpeaking,
   onSpeakText,
   onStopSpeaking,
@@ -100,6 +104,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
   const [aiLoading, setAiLoading] = useState<boolean>(false);
   const [aiError, setAiError] = useState<string | null>(null);
   const [readingResult, setReadingResult] = useState<TarotLifeReadingResult | null>(null);
+  const [streamVerdict, setStreamVerdict] = useState<string>('');
   const [inspectedCard, setInspectedCard] = useState<DrawnCardState | null>(null);
 
   const fanRef = useRef<HTMLDivElement | null>(null);
@@ -142,6 +147,8 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
   const runAiLifeReading = async (drawn: DrawnCardState[]) => {
     setAiLoading(true);
     setAiError(null);
+    setReadingResult(null);
+    setStreamVerdict('');
 
     const deepWithCards = buildDeepSynthesis(birthInput, dossier, drawn);
     const tarotSummary = drawn
@@ -155,24 +162,55 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
 
     try {
       const archiveMemory = buildArchiveAiMemory(dossier, archiveRecords, birthInput);
-      const res = await fetch('/api/tarot-life', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const accuracyCalibration = buildAccuracyAiCalibration(reminders);
+      let streamFailed: string | null = null;
+
+      await fetchSseStream<Partial<TarotLifeReadingResult>>(
+        '/api/tarot-life-stream',
+        {
           question: question.trim() || undefined,
           spreadName: activeSpread.nameTr,
           dossierText: dossier.promptDossierText,
           expertBlock: deepWithCards.promptExpertBlock,
           tarotSummary,
           archiveMemory,
-        }),
-      });
-      const data = (await res.json()) as TarotLifeReadingResult & { error?: string };
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'Tarot hayat okuması alınamadı.');
+          accuracyCalibration,
+        },
+        {
+          onDelta: (_chunk, accumulated) => {
+            setStreamVerdict(accumulated);
+          },
+          onDone: (fullText, meta) => {
+            const cleanFull = fullText.trim();
+            setStreamVerdict('');
+            setReadingResult({
+              headline:
+                (typeof meta.headline === 'string' && meta.headline.trim()) ||
+                `${activeSpread.nameTr.split('(')[0].trim()} Okuması`,
+              overallVerdict:
+                (typeof meta.overallVerdict === 'string' && meta.overallVerdict.trim()) ||
+                cleanFull,
+              cardReadings: Array.isArray(meta.cardReadings) ? meta.cardReadings : [],
+              natalBridge: (typeof meta.natalBridge === 'string' && meta.natalBridge.trim()) || '',
+              futureTrajectory:
+                (typeof meta.futureTrajectory === 'string' && meta.futureTrajectory.trim()) || '',
+              concreteActions: Array.isArray(meta.concreteActions)
+                ? meta.concreteActions.slice(0, 4)
+                : [],
+              warning: (typeof meta.warning === 'string' && meta.warning.trim()) || '',
+            });
+          },
+          onError: (msg) => {
+            streamFailed = msg;
+          },
+        }
+      );
+
+      if (streamFailed) {
+        throw new Error(streamFailed);
       }
-      setReadingResult(data);
     } catch (err: unknown) {
+      setStreamVerdict('');
       setAiError(err instanceof Error ? err.message : 'Tarot yorum motorunda sorun çıktı.');
     } finally {
       setAiLoading(false);
@@ -534,11 +572,21 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
 
       {/* AI Reading Result Panel */}
       {aiLoading && (
-        <div className="glass-panel sm:rounded-2xl p-6 flex flex-col items-center justify-center gap-3 text-center">
-          <Loader2 className="w-7 h-7 animate-spin text-[#F2D680]" />
-          <p className="font-retro italic text-base text-[#F4EFE0]">
-            Kartların natal evlerin, numerolojin ve haftalık gökyüzü çekiminle çapraz okunuyor...
-          </p>
+        <div className="glass-panel sm:rounded-2xl p-5 sm:p-6 space-y-2.5 border-[#D4AF37]/38">
+          <div className="flex items-center gap-2.5 text-[#F2D680]">
+            <Loader2 className="w-5 h-5 animate-spin shrink-0" />
+            <span className="font-retro italic text-sm sm:text-base text-[#F4EFE0]">
+              {streamVerdict
+                ? 'Kartlar canlı okunuyor...'
+                : 'Kartların natal evlerin, numerolojin ve haftalık gökyüzü çekiminle çapraz okunuyor...'}
+            </span>
+          </div>
+          {streamVerdict && (
+            <p className="text-sm text-[#EDE7D8] leading-[1.72] whitespace-pre-wrap pt-1">
+              {streamVerdict}
+              <span className="inline-block w-1.5 h-4 bg-[#F2D680] ml-1 align-middle animate-pulse" />
+            </p>
+          )}
         </div>
       )}
 
@@ -619,51 +667,61 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="glass-card p-4 rounded-xl border-[#6366F1]/32 space-y-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#A5B4FC]">
-                <Compass className="w-3.5 h-3.5" />
-                <span>Harita &amp; Numeroloji Köprüsü</span>
+          {(readingResult.natalBridge || readingResult.futureTrajectory) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {readingResult.natalBridge && (
+                <div className="glass-card p-4 rounded-xl border-[#6366F1]/32 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#A5B4FC]">
+                    <Compass className="w-3.5 h-3.5" />
+                    <span>Harita &amp; Numeroloji Köprüsü</span>
+                  </div>
+                  <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
+                    {readingResult.natalBridge}
+                  </p>
+                </div>
+              )}
+
+              {readingResult.futureTrajectory && (
+                <div className="glass-card p-4 rounded-xl border-[#D4AF37]/32 space-y-1">
+                  <span className="text-[11px] font-semibold text-[#F2D680] block">
+                    Önündeki Gidişat
+                  </span>
+                  <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
+                    {readingResult.futureTrajectory}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {readingResult.concreteActions.length > 0 && (
+            <div className="glass-card p-4 rounded-xl border-[#34D399]/35 space-y-2">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6EE7B7]">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Uygulanacak Somut Öneriler</span>
               </div>
-              <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
-                {readingResult.natalBridge}
-              </p>
+              <ul className="space-y-1.5 text-xs sm:text-sm text-[#EDE7D8]">
+                {readingResult.concreteActions.map((act, idx) => (
+                  <li key={idx} className="flex items-start gap-2 leading-relaxed">
+                    <span className="text-[#6EE7B7] font-bold">{idx + 1}.</span>
+                    <span>{act}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
+          )}
 
-            <div className="glass-card p-4 rounded-xl border-[#D4AF37]/32 space-y-1">
-              <span className="text-[11px] font-semibold text-[#F2D680] block">
-                Önündeki Gidişat
-              </span>
-              <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
-                {readingResult.futureTrajectory}
-              </p>
+          {readingResult.warning && (
+            <div className="glass-card p-3.5 rounded-xl border-[#FB7185]/42 bg-[#FB7185]/10 flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-[#FDA4AF] shrink-0 mt-0.5" />
+              <div>
+                <span className="text-[11px] font-semibold text-[#FDA4AF] block">
+                  Dikkat / Net Tuzak
+                </span>
+                <p className="text-xs sm:text-sm text-[#F4EFE0]">{readingResult.warning}</p>
+              </div>
             </div>
-          </div>
-
-          <div className="glass-card p-4 rounded-xl border-[#34D399]/35 space-y-2">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6EE7B7]">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Uygulanacak Somut Öneriler</span>
-            </div>
-            <ul className="space-y-1.5 text-xs sm:text-sm text-[#EDE7D8]">
-              {readingResult.concreteActions.map((act, idx) => (
-                <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                  <span className="text-[#6EE7B7] font-bold">{idx + 1}.</span>
-                  <span>{act}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="glass-card p-3.5 rounded-xl border-[#FB7185]/42 bg-[#FB7185]/10 flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-[#FDA4AF] shrink-0 mt-0.5" />
-            <div>
-              <span className="text-[11px] font-semibold text-[#FDA4AF] block">
-                Dikkat / Net Tuzak
-              </span>
-              <p className="text-xs sm:text-sm text-[#F4EFE0]">{readingResult.warning}</p>
-            </div>
-          </div>
+          )}
         </motion.div>
       )}
 

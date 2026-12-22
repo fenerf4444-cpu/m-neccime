@@ -8,7 +8,14 @@ import {
 } from '../services/timeframeForecastEngine';
 import { buildDeepSynthesis } from '../services/deepSynthesisEngine';
 import { ArchiveRecord, buildArchiveAiMemory } from '../services/archiveMemoryService';
-import { computeDueDateIso } from '../services/predictionReminderService';
+import {
+  PredictionDomain,
+  PredictionReminder,
+  buildAccuracyAiCalibration,
+  computeDueDateIso,
+} from '../services/predictionReminderService';
+import { fetchSseStream } from '../services/streamingClient';
+import { ShareCardPayload } from '../services/shareCardGenerator';
 import { playAstrolabeTick, playOrbChime } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
 import iconTimelineImg from '../assets/images/nav_icon_timeline_1797925644711.jpg';
@@ -24,6 +31,7 @@ import {
   Compass,
   ShieldAlert,
   ArrowUpRight,
+  Share2,
 } from 'lucide-react';
 
 interface MirrorReadingResult {
@@ -47,16 +55,19 @@ interface TimeframesViewProps {
   birthInput: BirthInput;
   dossier: FortuneDossier;
   archiveRecords?: ArchiveRecord[];
+  reminders?: PredictionReminder[];
   isThinking: boolean;
   isSpeaking?: boolean;
   onSpeakText?: (msgId: string, text: string) => void;
   onStopSpeaking?: () => void;
+  onShareCard?: (payload: ShareCardPayload) => void;
   onAddReminder: (params: {
     title: string;
     predictionText: string;
     dueDate: string;
     timeframeLabel: string;
     source: 'timeframe' | 'oracle';
+    domain?: PredictionDomain;
   }) => void;
   onAskOracle: (prompt: string) => void;
 }
@@ -65,10 +76,12 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
   birthInput,
   dossier,
   archiveRecords = [],
+  reminders = [],
   isThinking,
   isSpeaking = false,
   onSpeakText,
   onStopSpeaking,
+  onShareCard,
   onAddReminder,
   onAskOracle,
 }) => {
@@ -91,6 +104,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
   const [mirrorLoading, setMirrorLoading] = useState<boolean>(false);
   const [mirrorError, setMirrorError] = useState<string | null>(null);
   const [mirrorResult, setMirrorResult] = useState<MirrorReadingResult | null>(null);
+  const [mirrorStreamText, setMirrorStreamText] = useState<string>('');
   const [mirrorSaved, setMirrorSaved] = useState<boolean>(false);
 
   const activeForecast: TimeframeForecast =
@@ -116,6 +130,8 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
     playOrbChime();
     setMirrorLoading(true);
     setMirrorError(null);
+    setMirrorResult(null);
+    setMirrorStreamText('');
     setMirrorSaved(false);
 
     const chosenFocus =
@@ -124,23 +140,54 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
 
     try {
       const archiveMemory = buildArchiveAiMemory(dossier, archiveRecords, birthInput);
-      const res = await fetch('/api/mirror', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const accuracyCalibration = buildAccuracyAiCalibration(reminders);
+      let streamFailed: string | null = null;
+
+      await fetchSseStream<Partial<MirrorReadingResult>>(
+        '/api/mirror-stream',
+        {
           focus: chosenFocus,
           customQuestion: mirrorQuestion.trim() || undefined,
           dossierText: dossier.promptDossierText,
           expertBlock: deepSynthesis.promptExpertBlock,
           archiveMemory,
-        }),
-      });
-      const data = (await res.json()) as MirrorReadingResult & { error?: string };
-      if (!res.ok || data.error) {
-        throw new Error(data.error || 'Ayna şu an yanıt veremedi.');
+          accuracyCalibration,
+        },
+        {
+          onDelta: (_chunk, accumulated) => {
+            setMirrorStreamText(accumulated);
+          },
+          onDone: (fullText, meta) => {
+            const cleanFull = fullText.trim();
+            setMirrorStreamText('');
+            setMirrorResult({
+              mirrorStance:
+                (typeof meta.mirrorStance === 'string' && meta.mirrorStance.trim()) ||
+                cleanFull.split(/[.!?]/)[0]?.trim() ||
+                'Ayna seni süslemeden gösteriyor.',
+              bluntTruth:
+                (typeof meta.bluntTruth === 'string' && meta.bluntTruth.trim()) ||
+                cleanFull ||
+                'Şu an ertelediğin karar seni yavaşlatıyor.',
+              futureMoves: Array.isArray(meta.futureMoves) ? meta.futureMoves.slice(0, 4) : [],
+              beneficialAdvice: Array.isArray(meta.beneficialAdvice)
+                ? meta.beneficialAdvice.slice(0, 5)
+                : [],
+              redLine: (typeof meta.redLine === 'string' && meta.redLine.trim()) || '',
+              closingLine: (typeof meta.closingLine === 'string' && meta.closingLine.trim()) || '',
+            });
+          },
+          onError: (msg) => {
+            streamFailed = msg;
+          },
+        }
+      );
+
+      if (streamFailed) {
+        throw new Error(streamFailed);
       }
-      setMirrorResult(data);
     } catch (err: unknown) {
+      setMirrorStreamText('');
       setMirrorError(err instanceof Error ? err.message : 'Ayna bağlantısında sorun oluştu.');
     } finally {
       setMirrorLoading(false);
@@ -268,6 +315,19 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
             </div>
           )}
 
+          {mirrorLoading && mirrorStreamText && (
+            <div className="glass-card p-4 rounded-xl border-[#D4AF37]/38 bg-gradient-to-br from-[#D4AF37]/10 to-transparent space-y-1.5">
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[#F2D680]">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <span>Ayna canlı konuşuyor...</span>
+              </div>
+              <p className="text-sm text-[#EDE7D8] leading-relaxed whitespace-pre-wrap">
+                {mirrorStreamText}
+                <span className="inline-block w-1.5 h-4 bg-[#F2D680] ml-1 align-middle animate-pulse" />
+              </p>
+            </div>
+          )}
+
           {mirrorResult && (
             <motion.div
               initial={{ opacity: 0, y: 10 }}
@@ -280,7 +340,27 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F2D680]">
                   Aynanın Net Kararı
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {onShareCard && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTick();
+                        onShareCard({
+                          kind: 'mirror',
+                          kicker: 'Ayna Ayna, Söyle Bana...',
+                          headline: 'Hakikat Yüzleşmesi',
+                          body: mirrorResult.bluntTruth || mirrorResult.mirrorStance,
+                          footerNote: mirrorResult.redLine || mirrorResult.closingLine,
+                          accentColor: '#F2D680',
+                        });
+                      }}
+                      className="h-8 px-3 rounded-lg text-[11px] font-semibold bg-[#D4AF37]/16 border border-[#D4AF37]/42 text-[#F2D680] hover:bg-[#D4AF37] hover:text-[#060A0E] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                      <span>Paylaş</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={handleSaveMirrorReminder}

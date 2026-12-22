@@ -7,7 +7,8 @@ import {
 import { NotableProfileEntry } from '../data/notables';
 import { playOrbChime } from '../services/ambientAudioService';
 import iconCelebrityImg from '../assets/images/nav_icon_celebrity_1797925646627.jpg';
-import { Sparkles, Heart, Briefcase, Flame, ChevronRight } from 'lucide-react';
+import { Sparkles, Heart, Briefcase, Flame, ChevronRight, Share2 } from 'lucide-react';
+import { ShareCardPayload } from '../services/shareCardGenerator';
 
 interface MagazineTwinsViewProps {
   birthInput: BirthInput;
@@ -15,6 +16,7 @@ interface MagazineTwinsViewProps {
   isThinking: boolean;
   onStartNotableSynastry: (notable: NotableProfileEntry) => void;
   onAskOracle: (prompt: string) => void;
+  onShareCard?: (payload: ShareCardPayload) => void;
 }
 
 export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
@@ -23,6 +25,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   isThinking,
   onStartNotableSynastry,
   onAskOracle,
+  onShareCard,
 }) => {
   const report = useMemo(
     () => computeMagazineTwinReport(birthInput, dossier),
@@ -145,6 +148,27 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
               <Heart className="w-4 h-4" />
               <span>Uyumumuza Bak</span>
             </button>
+
+            {onShareCard && (
+              <button
+                type="button"
+                onClick={() => {
+                  onShareCard({
+                    kind: 'celebrity_twin',
+                    kicker: 'Ünlü Kader İkizim',
+                    headline: report.overallTwin.notable.name,
+                    badgeText: `%${report.overallTwin.similarityScore}`,
+                    body: report.overallTwin.magazineVerdict,
+                    footerNote: report.overallTwin.sharedTraits.slice(0, 3).join(' · '),
+                    accentColor: '#F2D680',
+                  });
+                }}
+                className="h-10 px-4 rounded-xl bg-[#0C171E] border border-[#D4AF37]/38 text-[#F2D680] hover:bg-[#D4AF37]/15 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" />
+                <span>Kartı Paylaş</span>
+              </button>
+            )}
           </div>
         </div>
 

@@ -61,7 +61,10 @@ export function loadSavedProfiles(): SavedBirthProfile[] {
   return SEED_PROFILES;
 }
 
-export function saveBirthProfile(input: BirthInput): SavedBirthProfile[] {
+export function saveBirthProfile(
+  input: BirthInput,
+  relationTag: SavedBirthProfile['relationTag'] = 'self'
+): SavedBirthProfile[] {
   const profiles = loadSavedProfiles();
   const cleanName = input.name.trim() || 'İsimsiz Harita';
   const existingIdx = profiles.findIndex(
@@ -69,9 +72,10 @@ export function saveBirthProfile(input: BirthInput): SavedBirthProfile[] {
   );
 
   const entry: SavedBirthProfile = {
-    id: existingIdx >= 0 ? profiles[existingIdx].id : `prof-${Date.now()}`,
+    id: existingIdx >= 0 ? profiles[existingIdx].id : `prof_${Date.now()}`,
     createdAt: new Date().toISOString(),
     input: { ...input, name: cleanName },
+    relationTag,
   };
 
   const next =
@@ -85,6 +89,16 @@ export function saveBirthProfile(input: BirthInput): SavedBirthProfile[] {
     // Ignore storage quota errors
   }
   return next;
+}
+
+export function replaceSavedProfiles(next: SavedBirthProfile[]): SavedBirthProfile[] {
+  const safe = next.length > 0 ? next : SEED_PROFILES;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return safe;
 }
 
 export function deleteBirthProfile(id: string): SavedBirthProfile[] {

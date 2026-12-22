@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#112A2A" />
+      <stop offset="55%" stop-color="#070E14" />
+      <stop offset="100%" stop-color="#04070A" />
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF0B8" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#9B751C" />
+    </linearGradient>
+    <radialGradient id="emerald" cx="45%" cy="40%" r="55%">
+      <stop offset="0%" stop-color="#6EE7B7" />
+      <stop offset="55%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#065F46" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)" />
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#gold)" stroke-opacity="0.32" stroke-width="3" />
+  <path d="M256 76v42M256 394v42M76 256h42M394 256h42M128 128l30 30M354 354l30 30M384 128l-30 30M158 354l-30 30" stroke="url(#gold)" stroke-width="11" stroke-linecap="round" />
+  <path d="M98 256C142 186 196 154 256 154s114 32 158 102c-44 70-98 102-158 102s-114-32-158-102Z" fill="#08141A" stroke="url(#gold)" stroke-width="16" stroke-linejoin="round" />
+  <circle cx="256" cy="256" r="56" fill="url(#emerald)" stroke="url(#gold)" stroke-width="10" />
+  <circle cx="256" cy="256" r="22" fill="#050A0E" />
+  <circle cx="274" cy="238" r="9" fill="#FFF8E3" />
+</svg>
