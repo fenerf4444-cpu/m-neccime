@@ -823,7 +823,7 @@ export const App: React.FC = () => {
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
   return (
-    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-hidden">
+    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip">
       <StarfieldCanvas />
 
       {/* Subtle Midnight Emerald, Indigo & Amber Cosmic Glows */}
