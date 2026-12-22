@@ -1,5 +1,3 @@
-import express from 'express';
-import type { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import {
   AI_ROUTES,
@@ -49,7 +47,7 @@ interface TarotLifeRequestBody {
   accuracyCalibration?: string;
 }
 
-interface ApiHandlerResult {
+export interface ApiHandlerResult {
   status: number;
   json?: unknown;
   buffer?: Buffer;
@@ -101,8 +99,11 @@ function aiUnavailable(): ApiHandlerResult {
   };
 }
 
-const MAX_BODY_BYTES = 256 * 1024;
+export const MAX_BODY_BYTES = 256 * 1024;
 const ATTEMPT_TIMEOUT_MS = 24_000;
+// While another model is left to try, an unresponsive one is given up on sooner.
+const FALLBACK_TIMEOUT_MS = 14_000;
+const FIRST_TEXT_TIMEOUT_MS = 9_000;
 // Stays under the 60 second limit of serverless hosts, so the user gets our error, not theirs.
 const TOTAL_AI_BUDGET_MS = 50_000;
 
@@ -222,23 +223,40 @@ function isMissingModelError(err: unknown): boolean {
   return /404|NOT_FOUND|is not found|not supported/i.test(msg);
 }
 
+// Models that just failed are skipped for a while, so one busy model does not slow every answer.
+const MODEL_COOLDOWN_MS = 60_000;
+const modelCooldowns = new Map<string, number>();
+
+function noteModelFailure(model: string, err: unknown): void {
+  if (isTransientError(err) || isMissingModelError(err)) {
+    modelCooldowns.set(model, Date.now() + MODEL_COOLDOWN_MS);
+  }
+}
+
+export function resetModelCooldowns(): void {
+  modelCooldowns.clear();
+}
+
 function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] {
   const defaults: { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] = [
     { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 0 },
-    { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 450 },
-    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 650 },
+    { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 0 },
+    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 0 },
+    { model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal', delayMs: 300 },
   ];
 
   const override = process.env.GEMINI_MODEL?.trim();
-  if (!override) {
-    return defaults;
-  }
+  const attempts = override
+    ? [
+        { model: override, thinkingLevel: 'low' as const, delayMs: 0 },
+        ...defaults.filter((item) => item.model !== override),
+      ]
+    : defaults;
 
-  const deduped = defaults.filter((item) => item.model !== override);
-  return [
-    { model: override, thinkingLevel: 'low', delayMs: 0 },
-    ...deduped.map((item, idx) => ({ ...item, delayMs: idx === 0 ? 450 : 650 })),
-  ];
+  const available = attempts.filter((a) => (modelCooldowns.get(a.model) ?? 0) <= Date.now());
+  const pool = available.length > 0 ? available : attempts;
+  // "High demand" errors come back at once and often clear in a second: try the light models again.
+  return [...pool, ...pool.slice(-2).map((a) => ({ ...a, delayMs: 1200 }))];
 }
 
 async function callFastStructuredInteraction(
@@ -250,7 +268,9 @@ async function callFastStructuredInteraction(
   const startedAt = Date.now();
   let lastError: unknown = null;
 
-  for (const attempt of getModelAttempts()) {
+  const attempts = getModelAttempts();
+  for (const attempt of attempts) {
+    const limit = attempt === attempts.at(-1) ? ATTEMPT_TIMEOUT_MS : FALLBACK_TIMEOUT_MS;
     const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
     if (remaining < 3000) break;
     if (attempt.delayMs > 0) {
@@ -272,13 +292,14 @@ async function callFastStructuredInteraction(
           },
           store: false,
         },
-        { timeout: Math.min(ATTEMPT_TIMEOUT_MS, remaining), maxRetries: 0 }
+        { timeout: Math.min(limit, remaining), maxRetries: 0 }
       );
       const parsed = safeParseJsonObject(interaction.output_text ?? '');
       if (Object.keys(parsed).length === 0) throw new SyntaxError('Empty model response');
       return parsed;
     } catch (err: unknown) {
       lastError = err;
+      noteModelFailure(attempt.model, err);
       // Truncated or empty JSON is worth one more try with the next model.
       const canTryNext =
         isTransientError(err) || isMissingModelError(err) || err instanceof SyntaxError;
@@ -1139,7 +1160,7 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
   }
 }
 
-async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
+export async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
   try {
     return await dispatchApi(call);
   } catch (err: unknown) {
@@ -1151,28 +1172,13 @@ async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
   }
 }
 
-const SSE_HEADERS = {
+export const SSE_HEADERS = {
   'Content-Type': 'text/event-stream; charset=utf-8',
   'Cache-Control': 'no-cache, no-transform',
   'X-Accel-Buffering': 'no',
 };
 
-async function pipeExpressStream(res: Response, run: NonNullable<ApiHandlerResult['stream']>) {
-  res.writeHead(200, SSE_HEADERS);
-  res.flushHeaders();
-  const isClosed = () => res.destroyed || res.writableEnded;
-  try {
-    await run((evt) => {
-      if (!isClosed()) res.write(`data: ${JSON.stringify(evt)}\n\n`);
-    }, isClosed);
-  } catch (err) {
-    console.error('Stream failed:', err);
-  } finally {
-    if (!isClosed()) res.end();
-  }
-}
-
-function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): globalThis.Response {
+function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): Response {
   const encoder = new TextEncoder();
   let closed = false;
   const body = new ReadableStream({
@@ -1194,32 +1200,7 @@ function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): glob
       closed = true;
     },
   });
-  return new globalThis.Response(body, { status: 200, headers: SSE_HEADERS });
-}
-
-function sendExpressResult(res: Response, result: ApiHandlerResult) {
-  if (result.contentType) {
-    res.setHeader('Content-Type', result.contentType);
-  }
-  if (result.cacheControl) {
-    res.setHeader('Cache-Control', result.cacheControl);
-  }
-  if (result.retryAfterSeconds) {
-    res.setHeader('Retry-After', String(result.retryAfterSeconds));
-  }
-  if (result.stream) {
-    void pipeExpressStream(res, result.stream);
-    return;
-  }
-  if (result.empty) {
-    res.status(result.status).end();
-    return;
-  }
-  if (result.buffer) {
-    res.status(result.status).send(result.buffer);
-    return;
-  }
-  res.status(result.status).json(result.json ?? {});
+  return new Response(body, { status: 200, headers: SSE_HEADERS });
 }
 
 const STREAM_META_MARKER = '---META---';
@@ -1275,8 +1256,11 @@ async function runTextStreamWithMarker(
     if (attempt.delayMs > 0) await sleep(attempt.delayMs);
     if (isClosed()) return;
     let emittedAny = false;
+    const firstTextLimit =
+      attempt === attempts.at(-1) ? ATTEMPT_TIMEOUT_MS : FIRST_TEXT_TIMEOUT_MS;
+    const attemptStart = Date.now();
     try {
-      const stream = await ai.interactions.create(
+      const request = ai.interactions.create(
         {
           model: attempt.model,
           input: inputPrompt,
@@ -1287,15 +1271,37 @@ async function runTextStreamWithMarker(
         },
         { timeout: Math.min(ATTEMPT_TIMEOUT_MS, remaining), maxRetries: 0 }
       );
+      const stream = await withTimeout(request, firstTextLimit, attempt.model);
+      const events = stream[Symbol.asyncIterator]();
 
       let fullRaw = '';
       let emittedLen = 0;
       let hitMarker = false;
+      let completed = false;
       const holdback = STREAM_META_MARKER.length + 2;
 
-      for await (const event of stream) {
-        // Leaving the loop closes the upstream request, so an abandoned tab stops costing tokens.
-        if (isClosed()) return;
+      while (true) {
+        const waitMs = fullRaw
+          ? ATTEMPT_TIMEOUT_MS
+          : Math.max(1, firstTextLimit - (Date.now() - attemptStart));
+        let next: Awaited<ReturnType<typeof events.next>>;
+        try {
+          next = await withTimeout(events.next(), waitMs, attempt.model);
+        } catch (err) {
+          void events.return?.()?.catch(() => undefined);
+          throw err;
+        }
+        if (next.done) break;
+        const event = next.value;
+        if (event.event_type === 'interaction.completed') completed = true;
+        if (event.event_type === 'error') {
+          throw new Error(`UNAVAILABLE: ${event.error?.message || 'stream error'}`);
+        }
+        if (isClosed()) {
+          // Closes the upstream request, so an abandoned tab stops costing tokens.
+          void events.return?.()?.catch(() => undefined);
+          return;
+        }
         if (Date.now() - startedAt > TOTAL_AI_BUDGET_MS) throw new Error('AI stream timeout');
         if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
           fullRaw += event.delta.text;
@@ -1323,6 +1329,8 @@ async function runTextStreamWithMarker(
 
       if (isClosed()) return;
       const markerIdx = fullRaw.indexOf(STREAM_META_MARKER);
+      // A connection that drops half-way ends quietly; do not present half a sentence as the answer.
+      if (!completed && markerIdx < 0) throw new Error('UNAVAILABLE: answer was cut off');
       const visibleText = (markerIdx >= 0 ? fullRaw.slice(0, markerIdx) : fullRaw).trim();
       if (markerIdx < 0 && fullRaw.length > emittedLen) {
         emit({ type: 'delta', text: fullRaw.slice(emittedLen) });
@@ -1347,6 +1355,7 @@ async function runTextStreamWithMarker(
       return;
     } catch (err: unknown) {
       lastError = err;
+      noteModelFailure(attempt.model, err);
       if (emittedAny || !(isTransientError(err) || isMissingModelError(err))) {
         break;
       }
@@ -1436,41 +1445,7 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
   };
 }
 
-export function createApiExpressApp(): express.Express {
-  const app = express();
-  app.disable('x-powered-by');
-  app.use((_req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    next();
-  });
-  app.use('/api', express.json({ limit: MAX_BODY_BYTES }));
-
-  app.all('/api/*', async (req: Request, res: Response) => {
-    const url = new URL(req.originalUrl, 'http://localhost');
-    sendExpressResult(
-      res,
-      await runApi({
-        method: req.method,
-        pathname: url.pathname,
-        query: url.searchParams,
-        getHeader: (name) => req.get(name),
-        socketAddress: req.socket.remoteAddress,
-        readBody: async () => req.body,
-      })
-    );
-  });
-
-  // Body parser errors (malformed or oversized JSON)
-  app.use('/api', (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
-    const status = Number(asRecord(err).status) === 413 ? 413 : 400;
-    res.status(status).json({ error: 'Geçersiz istek.' });
-  });
-
-  return app;
-}
-
-function toWebResponse(result: ApiHandlerResult): globalThis.Response {
+function toWebResponse(result: ApiHandlerResult): Response {
   if (result.stream) return toWebStreamResponse(result.stream);
   const headers = new Headers();
   if (result.contentType) {
@@ -1483,16 +1458,16 @@ function toWebResponse(result: ApiHandlerResult): globalThis.Response {
     headers.set('Retry-After', String(result.retryAfterSeconds));
   }
   if (result.empty) {
-    return new globalThis.Response(null, { status: result.status, headers });
+    return new Response(null, { status: result.status, headers });
   }
   if (result.buffer) {
-    return new globalThis.Response(new Uint8Array(result.buffer), {
+    return new Response(new Uint8Array(result.buffer), {
       status: result.status,
       headers,
     });
   }
   headers.set('Content-Type', 'application/json; charset=utf-8');
-  return new globalThis.Response(JSON.stringify(result.json ?? {}), {
+  return new Response(JSON.stringify(result.json ?? {}), {
     status: result.status,
     headers,
   });
@@ -1508,8 +1483,14 @@ function normalizeApiPath(rawPathname: string): string {
   return rawPathname;
 }
 
-// Standard Web Request/Response dispatcher used by Netlify Functions v2 (zero extra deps)
-export async function handleWebApiRequest(req: globalThis.Request): Promise<globalThis.Response> {
+/**
+ * Web Request/Response dispatcher for Cloudflare Workers and Netlify Functions.
+ * `clientAddress` must come from the host itself, because it decides the rate limit.
+ */
+export async function handleWebApiRequest(
+  req: Request,
+  clientAddress?: string
+): Promise<Response> {
   const url = new URL(req.url);
   return toWebResponse(
     await runApi({
@@ -1517,7 +1498,7 @@ export async function handleWebApiRequest(req: globalThis.Request): Promise<glob
       pathname: normalizeApiPath(url.pathname),
       query: url.searchParams,
       getHeader: (name) => req.headers.get(name),
-      trustedAddress: req.headers.get('x-nf-client-connection-ip') || undefined,
+      trustedAddress: clientAddress,
       readBody: async () => {
         const text = await req.text();
         if (text.length > MAX_BODY_BYTES) throw new SyntaxError('Request body too large');

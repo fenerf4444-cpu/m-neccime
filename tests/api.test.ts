@@ -7,7 +7,7 @@ vi.mock('@google/genai', () => ({
   },
 }));
 
-import { handleWebApiRequest } from '../server/apiApp';
+import { handleWebApiRequest, resetModelCooldowns } from '../server/apiApp';
 import { resetRateLimits, takeRateLimitSlot } from '../server/requestGuard';
 
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
@@ -23,6 +23,7 @@ const answer = { output_text: JSON.stringify({ narration: 'Merhaba', mood: 'smil
 
 beforeEach(() => {
   resetRateLimits();
+  resetModelCooldowns();
   create.mockReset();
   vi.stubEnv('GEMINI_API_KEY', 'test-key');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -98,6 +99,47 @@ describe('API', () => {
     });
   });
 
+  it('reports an answer that was cut off instead of showing half of it', async () => {
+    create.mockResolvedValueOnce(
+      (async function* () {
+        yield {
+          event_type: 'step.delta',
+          delta: { type: 'text', text: 'Başak yükselenin analitik ve detaycı' },
+        };
+      })()
+    );
+    const text = await (await post('/api/oracle-stream', { dossierText: 'x' })).text();
+    expect(text).toContain('"error"');
+    expect(text).not.toContain('"done"');
+  });
+
+  it('moves on from a model that never starts answering, then skips it', async () => {
+    vi.useFakeTimers();
+    try {
+      const stream = async function* () {
+        yield { event_type: 'step.delta', delta: { type: 'text', text: 'Selam.' } };
+        yield { event_type: 'interaction.completed' };
+      };
+      create.mockImplementation(({ model }) =>
+        model === 'gemini-4-hydrogen' ? new Promise(() => {}) : Promise.resolve(stream())
+      );
+      const ask = async () => {
+        const text = (await post('/api/oracle-stream', { dossierText: 'x' })).text();
+        await vi.advanceTimersByTimeAsync(9_500);
+        return text;
+      };
+      expect(await ask()).toContain('"done"');
+      expect(await ask()).toContain('"done"');
+      expect(create.mock.calls.map(([req]) => req.model)).toEqual([
+        'gemini-4-hydrogen',
+        'gemini-helium',
+        'gemini-helium',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('counts streaming routes against the same limit', async () => {
     vi.stubEnv('GEMINI_API_KEY', '');
     const statuses: number[] = [];
@@ -117,7 +159,10 @@ describe('API', () => {
   it('limits AI requests per client', async () => {
     create.mockResolvedValue(answer);
     const send = (ip: string) =>
-      post('/api/oracle', { dossierText: 'x' }, { 'x-nf-client-connection-ip': ip });
+      handleWebApiRequest(
+        new Request('http://localhost/api/oracle', { method: 'POST', body: '{"dossierText":"x"}' }),
+        ip
+      );
     for (let i = 0; i < 10; i++) expect((await send('1.1.1.1')).status).toBe(200);
     const blocked = await send('1.1.1.1');
     expect(blocked.status).toBe(429);

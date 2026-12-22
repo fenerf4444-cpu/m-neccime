@@ -7,13 +7,20 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
 | Değişken | Zorunlu mu? | Açıklama |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Evet | Gemini API anahtarın (sunucu tarafındaki `/api/*` uç noktalarında kullanılır). |
-| `GEMINI_MODEL` | Hayır | Varsayılan hızlı ve güçlü zincir (`gemini-4-hydrogen` → `gemini-helium` → `gemini-3.5-flash-lite`) hazırdır. İstersen buradan farklı bir Gemini model adı tanımlayarak önceliği değiştirebilirsin. |
+| `GEMINI_MODEL` | Hayır | Varsayılan hızlı ve güçlü zincir (`gemini-4-hydrogen` → `gemini-helium` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`) hazırdır. İstersen buradan farklı bir Gemini model adı tanımlayarak önceliği değiştirebilirsin. |
 | `APP_URL` | Hayır | Yayın adresi (isteğe bağlı). |
 
 ## 1. GitHub ile Otomatik Senkronizasyon
 1. AI Studio sohbetindeki **GitHub** butonuna tıklayarak projeyi bir GitHub deposuna bağla.
 2. Burada yaptığın değişiklikleri GitHub'a aktardığında depo güncellenir.
 3. GitHub deponu Vercel veya Netlify'a bağladığında her güncelleme otomatik olarak yeniden derlenip yayına alınır.
+
+## Cloudflare Workers Üzerinde Yayınlama (önerilen)
+1. Cloudflare panelinde **Workers & Pages → Create application → GitHub** diyerek bu depoyu seç.
+2. Proje adı `muneccime` olmalı; `wrangler.jsonc` içindeki adla aynı değilse derleme hata verir. Dal `main`, deploy komutu `npx wrangler deploy` kalsın.
+3. İlk yayından sonra projede **Settings → Variables and Secrets** altında `GEMINI_API_KEY` adıyla bir **Secret** ekle. Build değişkenlerine değil, buraya ekle; build değişkenleri çalışan uygulamaya ulaşmaz.
+4. `main` dalına gelen her değişiklik kendiliğinden yayınlanır.
+5. Adresi Firebase Console'da **Authentication → Settings → Authorized domains** listesine ekle.
 
 ## 2. Vercel Üzerinde Yayınlama
 1. Vercel panelinden **Add New Project** diyerek GitHub deponu seç.
