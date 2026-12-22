@@ -2,6 +2,7 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI } from '@google/genai';
 import {
+  AI_ROUTES,
   asRecord,
   cleanText,
   isCrossSite,
@@ -26,6 +27,7 @@ interface OracleRequestBody {
   history?: OracleHistoryTurn[];
   coveredTopics?: string[];
   archiveMemory?: string;
+  accuracyCalibration?: string;
 }
 
 interface MirrorRequestBody {
@@ -34,6 +36,7 @@ interface MirrorRequestBody {
   dossierText: string;
   expertBlock: string;
   archiveMemory?: string;
+  accuracyCalibration?: string;
 }
 
 interface TarotLifeRequestBody {
@@ -43,6 +46,7 @@ interface TarotLifeRequestBody {
   expertBlock: string;
   tarotSummary: string;
   archiveMemory?: string;
+  accuracyCalibration?: string;
 }
 
 interface ApiHandlerResult {
@@ -53,6 +57,8 @@ interface ApiHandlerResult {
   cacheControl?: string;
   empty?: boolean;
   retryAfterSeconds?: number;
+  /** Server-sent events: called once with an emitter, resolves when the answer is complete. */
+  stream?: (emit: SseEmit, isClosed: () => boolean) => Promise<void>;
 }
 
 const SYSTEM_INSTRUCTION = `Sen "Müneccime Zümrüt"sün. Astronomik veri okur yazarlığı yüksek, davranışsal psikolojiye ve bilişsel eğilimlere hakim, 6 klasik sistem (Batı Astrolojisi, Pisagor Numerolojisi, Human Design, Enneagram, Ebced, Tarot/I Ching) ile zamansal döngüleri (günlük/haftalık/aylık/yıllık) aynı anda çözen uzman bir analistsin.
@@ -639,7 +645,12 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
       ? `\n\n${body.expertBlock.trim()}`
       : '';
 
-  const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${body.dossierText}${expertSection}${archiveBlock}\n\nGÖREV:\n${taskPrompt}`;
+  const accuracySection =
+    typeof body.accuracyCalibration === 'string' && body.accuracyCalibration.trim()
+      ? `\n\n${body.accuracyCalibration.trim()}`
+      : '';
+
+  const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${body.dossierText}${expertSection}${accuracySection}${archiveBlock}\n\nGÖREV:\n${taskPrompt}`;
 
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
@@ -803,6 +814,7 @@ export async function handleMirror(body: MirrorRequestBody): Promise<ApiHandlerR
 ${body.dossierText}
 
 ${body.expertBlock}
+${body.accuracyCalibration ? `\n\n${body.accuracyCalibration}` : ''}
 ${body.archiveMemory ? `\n\n${body.archiveMemory}` : ''}
 
 ODAK: ${focusLabel}
@@ -868,6 +880,7 @@ ${body.tarotSummary}
 
 DANIŞANIN TEMEL HARİTA & DÖNGÜ DOSYASI:
 ${body.dossierText.slice(0, 4500)}
+${body.accuracyCalibration ? `\n\n${body.accuracyCalibration}` : ''}
 ${body.archiveMemory ? `\n\n${body.archiveMemory.slice(0, 1800)}` : ''}
 
 Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak, düz/ters etkisini doğrudan bu kişinin hayatına, evine, numerolojisine ve aktif günlük/haftalık gezegen çekimlerine bağla. Güzelleme yapma; keskin, net, kaliteli Türkçe yaz.`;
@@ -910,6 +923,46 @@ Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak,
   }
 }
 
+function handleStream(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): ApiHandlerResult {
+  const ai = createGeminiClient();
+  if (!ai) return aiUnavailable();
+  const built = buildStreamPrompt(kind, body);
+  if (built.error) return { status: 400, json: { error: built.error } };
+  return {
+    status: 200,
+    stream: (emit, isClosed) =>
+      runTextStreamWithMarker(ai, built.system, built.input, emit, isClosed),
+  };
+}
+
+function parseSharedContext(b: Record<string, unknown>) {
+  return {
+    dossierText: cleanText(b.dossierText, 40_000),
+    expertBlock: cleanText(b.expertBlock, 24_000),
+    archiveMemory: cleanText(b.archiveMemory, 12_000),
+    accuracyCalibration: cleanText(b.accuracyCalibration, 4000),
+  };
+}
+
+function parseMirrorBody(raw: unknown): MirrorRequestBody {
+  const b = asRecord(raw);
+  return {
+    ...parseSharedContext(b),
+    focus: cleanText(b.focus, 200),
+    customQuestion: cleanText(b.customQuestion, 1500),
+  };
+}
+
+function parseTarotLifeBody(raw: unknown): TarotLifeRequestBody {
+  const b = asRecord(raw);
+  return {
+    ...parseSharedContext(b),
+    question: cleanText(b.question, 1500),
+    spreadName: cleanText(b.spreadName, 120),
+    tarotSummary: cleanText(b.tarotSummary, 8000),
+  };
+}
+
 function parseOracleBody(raw: unknown): OracleRequestBody {
   const b = asRecord(raw);
   const mode = ['welcome', 'chat', 'tarot', 'love'].includes(String(b.mode))
@@ -919,11 +972,9 @@ function parseOracleBody(raw: unknown): OracleRequestBody {
     mode,
     userMessage: cleanText(b.userMessage, 1500),
     focusHorizon: cleanText(b.focusHorizon, 40),
-    dossierText: cleanText(b.dossierText, 40_000),
-    expertBlock: cleanText(b.expertBlock, 24_000),
+    ...parseSharedContext(b),
     tarotSummary: cleanText(b.tarotSummary, 6000),
     synastrySummary: cleanText(b.synastrySummary, 8000),
-    archiveMemory: cleanText(b.archiveMemory, 12_000),
     history: (Array.isArray(b.history) ? b.history : []).slice(-10).map((turn) => {
       const t = asRecord(turn);
       return {
@@ -937,6 +988,8 @@ function parseOracleBody(raw: unknown): OracleRequestBody {
       .filter(Boolean),
   };
 }
+
+const POST_ROUTES = new Set([...AI_ROUTES, '/api/tts']);
 
 interface ApiCall {
   method: string;
@@ -959,7 +1012,7 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
 
   const isKnownRoute =
     (method === 'POST' &&
-      ['/api/oracle', '/api/mirror', '/api/tarot-life', '/api/tts'].includes(pathname)) ||
+      POST_ROUTES.has(pathname)) ||
     (method === 'GET' &&
       (pathname === '/api/geocode' || pathname.startsWith('/api/tarot-image/')));
   if (!isKnownRoute) {
@@ -992,30 +1045,24 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
   }
 
   const raw = await call.readBody();
-  if (pathname === '/api/oracle') return handleOracle(parseOracleBody(raw));
-
-  const b = asRecord(raw);
-  if (pathname === '/api/tts') {
-    return handleTts({ text: cleanText(b.text, 4000), voice: cleanText(b.voice, 40) });
+  switch (pathname) {
+    case '/api/oracle':
+      return handleOracle(parseOracleBody(raw));
+    case '/api/oracle-stream':
+      return handleStream('oracle', parseOracleBody(raw));
+    case '/api/mirror':
+      return handleMirror(parseMirrorBody(raw));
+    case '/api/mirror-stream':
+      return handleStream('mirror', parseMirrorBody(raw));
+    case '/api/tarot-life':
+      return handleTarotLife(parseTarotLifeBody(raw));
+    case '/api/tarot-life-stream':
+      return handleStream('tarot', parseTarotLifeBody(raw));
+    default: {
+      const b = asRecord(raw);
+      return handleTts({ text: cleanText(b.text, 4000), voice: cleanText(b.voice, 40) });
+    }
   }
-  const shared = {
-    dossierText: cleanText(b.dossierText, 40_000),
-    expertBlock: cleanText(b.expertBlock, 24_000),
-    archiveMemory: cleanText(b.archiveMemory, 12_000),
-  };
-  if (pathname === '/api/mirror') {
-    return handleMirror({
-      ...shared,
-      focus: cleanText(b.focus, 200),
-      customQuestion: cleanText(b.customQuestion, 1500),
-    });
-  }
-  return handleTarotLife({
-    ...shared,
-    question: cleanText(b.question, 1500),
-    spreadName: cleanText(b.spreadName, 120),
-    tarotSummary: cleanText(b.tarotSummary, 8000),
-  });
 }
 
 async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
@@ -1030,6 +1077,52 @@ async function runApi(call: ApiCall): Promise<ApiHandlerResult> {
   }
 }
 
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream; charset=utf-8',
+  'Cache-Control': 'no-cache, no-transform',
+  'X-Accel-Buffering': 'no',
+};
+
+async function pipeExpressStream(res: Response, run: NonNullable<ApiHandlerResult['stream']>) {
+  res.writeHead(200, SSE_HEADERS);
+  res.flushHeaders();
+  const isClosed = () => res.destroyed || res.writableEnded;
+  try {
+    await run((evt) => {
+      if (!isClosed()) res.write(`data: ${JSON.stringify(evt)}\n\n`);
+    }, isClosed);
+  } catch (err) {
+    console.error('Stream failed:', err);
+  } finally {
+    if (!isClosed()) res.end();
+  }
+}
+
+function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): globalThis.Response {
+  const encoder = new TextEncoder();
+  let closed = false;
+  const body = new ReadableStream({
+    async start(controller) {
+      try {
+        await run(
+          (evt) => {
+            if (!closed) controller.enqueue(encoder.encode(`data: ${JSON.stringify(evt)}\n\n`));
+          },
+          () => closed
+        );
+      } catch (err) {
+        console.error('Stream failed:', err);
+      } finally {
+        if (!closed) controller.close();
+      }
+    },
+    cancel() {
+      closed = true;
+    },
+  });
+  return new globalThis.Response(body, { status: 200, headers: SSE_HEADERS });
+}
+
 function sendExpressResult(res: Response, result: ApiHandlerResult) {
   if (result.contentType) {
     res.setHeader('Content-Type', result.contentType);
@@ -1040,6 +1133,10 @@ function sendExpressResult(res: Response, result: ApiHandlerResult) {
   if (result.retryAfterSeconds) {
     res.setHeader('Retry-After', String(result.retryAfterSeconds));
   }
+  if (result.stream) {
+    void pipeExpressStream(res, result.stream);
+    return;
+  }
   if (result.empty) {
     res.status(result.status).end();
     return;
@@ -1049,6 +1146,206 @@ function sendExpressResult(res: Response, result: ApiHandlerResult) {
     return;
   }
   res.status(result.status).json(result.json ?? {});
+}
+
+const STREAM_META_MARKER = '---META---';
+
+type SseEmit = (event: {
+  type: 'delta' | 'done' | 'error';
+  text?: string;
+  fullText?: string;
+  meta?: Record<string, unknown>;
+  error?: string;
+}) => void;
+
+function buildOracleTaskPrompt(body: OracleRequestBody): string {
+  const historyLines = (body.history || [])
+    .slice(-10)
+    .map((h) => `${h.sender === 'oracle' ? 'Müneccime' : 'Danışan'}: ${h.text}`)
+    .join('\n');
+
+  const coveredNote =
+    body.coveredTopics && body.coveredTopics.length > 0
+      ? `SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR (TEKRAR ETME, BAŞKA EVE VE BAŞKA İZDÜŞÜME GEÇ!):\n- ${body.coveredTopics.join('\n- ')}`
+      : 'SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR: Henüz yok (ilk açılış).';
+
+  if (body.mode === 'welcome') {
+    return 'Danışan bilgilerini yeni verdi ve senden hiç astroloji terimi duymadan hayatına dair gerçek bir okuma bekliyor! ÖNCE geçmişte özellikle geçen yıl veya son dönemde yaşadığı en belirgin hayal kırıklığını, yorgunluğu veya kırılmayı dosyadaki verilerden yakalayıp nokta atışı yüzüne söyle ki "nereden bildin?" desin; HEMEN ARDINDAN önündeki günlerde/aylarda karşısına çıkacak en somut riski veya kapıyı günlük dille anlat (toplam 3-4 cümle, sıfır teknik jargon!).';
+  }
+  if (body.mode === 'tarot') {
+    return `Danışan Tarot kartı seçti:\n${body.tarotSummary || ''}\nKartların düz/ters anlamını haritadaki gerçek durumla birleştir; astroloji terimi kullanmadan, doğrudan başına ne gelebileceğini ve ne yapması gerektiğini 3 net cümlede söyle. Kötüyse kötü, iyiyse iyi de. Bu turda tarotConfirmationNeeded: false döndür.`;
+  }
+  if (body.mode === 'love') {
+    return `Danışan iki kişilik ilişki uyumu (Synastry) sordu:\n${body.synastrySummary || ''}\nAstroloji terimi saymadan, kimin kimi yoracağını, sadakat/kopuş riskini ve çekimin nereye gideceğini 3-4 sade ama çarpıcı cümlede söyle. Kararsız bir kırılma varsa tarotConfirmationNeeded: true yap.`;
+  }
+  if (body.focusHorizon === 'karma') {
+    return `Danışan geçmişten getirdiği yükü ve bu hayattaki ana sınavını sordu: "${body.userMessage || ''}"\n${coveredNote}\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\nGÖREVİN: Teknik terim kullanmadan geçmişten bu yana tekrar eden yanlış alışkanlığını ve şu an hayatını kilitleyen asıl korku eşiğini 3-4 çarpıcı günlük Türkçe cümlede anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
+  }
+  return `Danışanın seçtiği/sorduğu soru: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\nOdak: ${body.focusHorizon || 'genel'}\n${body.tarotSummary ? `Masadaki açık Tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\n\nGÖREVİN: Dosyadaki tüm verileri SADECE GÜNLÜK HAYAT ANLAMINA çevirerek cevap ver. Mümkünse önce geçmişten küçük bir iz doğrula, sonra geleceğe dair zaman pencereli somut tahmin ver. Güzelleme yapma; teknik astroloji terimleri kullanma!`;
+}
+
+async function runTextStreamWithMarker(
+  ai: GoogleGenAI,
+  systemInstruction: string,
+  inputPrompt: string,
+  emit: SseEmit,
+  isClosed: () => boolean
+): Promise<void> {
+  const startedAt = Date.now();
+  const attempts = getModelAttempts();
+  let lastError: unknown = null;
+
+  for (const attempt of attempts) {
+    const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
+    if (isClosed() || remaining < 3000) break;
+    if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    let emittedAny = false;
+    try {
+      const stream = await ai.interactions.create(
+        {
+          model: attempt.model,
+          input: inputPrompt,
+          system_instruction: systemInstruction,
+          generation_config: { thinking_level: attempt.thinkingLevel },
+          stream: true,
+          store: false,
+        },
+        { timeout: Math.min(ATTEMPT_TIMEOUT_MS, remaining), maxRetries: 0 }
+      );
+
+      let fullRaw = '';
+      let emittedLen = 0;
+      let hitMarker = false;
+      const holdback = STREAM_META_MARKER.length + 2;
+
+      for await (const event of stream) {
+        // Leaving the loop closes the upstream request, so an abandoned tab stops costing tokens.
+        if (isClosed()) return;
+        if (Date.now() - startedAt > TOTAL_AI_BUDGET_MS) throw new Error('AI stream timeout');
+        if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
+          fullRaw += event.delta.text;
+          if (!hitMarker) {
+            const markerIdx = fullRaw.indexOf(STREAM_META_MARKER);
+            if (markerIdx >= 0) {
+              hitMarker = true;
+              const safeEnd = fullRaw.slice(emittedLen, markerIdx);
+              if (safeEnd) {
+                emit({ type: 'delta', text: safeEnd });
+                emittedLen = markerIdx;
+                emittedAny = true;
+              }
+            } else {
+              const safeLimit = Math.max(emittedLen, fullRaw.length - holdback);
+              if (safeLimit > emittedLen) {
+                emit({ type: 'delta', text: fullRaw.slice(emittedLen, safeLimit) });
+                emittedLen = safeLimit;
+                emittedAny = true;
+              }
+            }
+          }
+        }
+      }
+
+      const markerIdx = fullRaw.indexOf(STREAM_META_MARKER);
+      const visibleText = (markerIdx >= 0 ? fullRaw.slice(0, markerIdx) : fullRaw).trim();
+      if (markerIdx < 0 && fullRaw.length > emittedLen) {
+        emit({ type: 'delta', text: fullRaw.slice(emittedLen) });
+      }
+
+      let meta: Record<string, unknown> = {};
+      if (markerIdx >= 0) {
+        const jsonPart = fullRaw
+          .slice(markerIdx + STREAM_META_MARKER.length)
+          .replace(/^```(?:json)?\s*/i, '')
+          .replace(/\s*```$/i, '')
+          .trim();
+        try {
+          meta = JSON.parse(jsonPart) as Record<string, unknown>;
+        } catch {
+          meta = {};
+        }
+      }
+
+      if (!visibleText) throw new Error('UNAVAILABLE: empty model response');
+      emit({ type: 'done', fullText: visibleText, meta });
+      return;
+    } catch (err: unknown) {
+      lastError = err;
+      if (emittedAny || !(isTransientError(err) || isMissingModelError(err))) {
+        break;
+      }
+      console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
+    }
+  }
+
+  if (isClosed()) return;
+  console.error('Gemini stream error:', lastError);
+  const rawMsg = lastError instanceof Error ? lastError.message : '';
+  if (/PERMISSION_DENIED|API_KEY_INVALID|\b40[013]\b/i.test(rawMsg)) {
+    emit({ type: 'error', error: 'Yapay zekâ yorumu şu an kapalı.' });
+    return;
+  }
+  emit({
+    type: 'error',
+    error: isTransientError(lastError)
+      ? 'Küre şu an aşırı yoğun. Birkaç saniye sonra tekrar dene.'
+      : 'Canlı akış kurulurken beklenmedik bir sorun oluştu.',
+  });
+}
+
+function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): {
+  system: string;
+  input: string;
+  error?: string;
+} {
+  if (kind === 'oracle') {
+    const b = body as OracleRequestBody;
+    if (!b?.dossierText) return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kullanıcıya söylenecek 3–4 kısa, keskin Türkçe cümleyi düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
+    return {
+      system: SYSTEM_INSTRUCTION + formatNote,
+      input: `GERÇEK ASTROLOJİ, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${b.dossierText}${
+        b.expertBlock?.trim() ? `\n\n${b.expertBlock.trim()}` : ''
+      }${b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''}${
+        b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.trim()}` : ''
+      }\n\nGÖREV:\n${buildOracleTaskPrompt(b)}`,
+    };
+  }
+
+  if (kind === 'mirror') {
+    const b = body as MirrorRequestBody;
+    if (!b?.dossierText || !b?.expertBlock) {
+      return { system: '', input: '', error: 'Ayna analizi için harita ve sentez verisi eksik.' };
+    }
+    const focusLabel = b.focus?.trim() || 'genel hayat, gelecek hamleleri ve kör noktalar';
+    const customLine = b.customQuestion?.trim()
+      ? `Kullanıcının aynaya sorduğu özel soru: "${b.customQuestion.trim()}"`
+      : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi.';
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce canlı okunacak net ve vurucu 3–4 cümlelik "Yüzüne Vurulan Gerçek ve Duruş" paragrafını düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"mirrorStance":"1-2 cümle","bluntTruth":"2-3 cümle","futureMoves":["adım 1","adım 2","adım 3"],"beneficialAdvice":["öneri 1","öneri 2","öneri 3"],"redLine":"1 cümle","closingLine":"1 kısa mühür cümle"}`;
+    return {
+      system: MIRROR_SYSTEM_INSTRUCTION + formatNote,
+      input: `DANIŞANIN VERİLERİ:\n${b.dossierText}\n\n${b.expertBlock}${
+        b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''
+      }${b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.trim()}` : ''}\n\nODAK: ${focusLabel}\n${customLine}`,
+    };
+  }
+
+  const b = body as TarotLifeRequestBody;
+  if (!b?.dossierText || !b?.expertBlock || !b?.tarotSummary) {
+    return { system: '', input: '', error: 'Tarot hayat okuması için kart veya harita verisi eksik.' };
+  }
+  const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce kartların ve haritanın genel sonucunu anlatan 3–4 cümlelik keskin Türkçe paragrafı düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"headline":"max 6 kelime","overallVerdict":"2-3 cümle","cardReadings":[{"positionTitle":"","cardNameTr":"","meaningForUser":"","actionCue":""}],"natalBridge":"2 cümle","futureTrajectory":"2 cümle","concreteActions":["eylem 1","eylem 2","eylem 3"],"warning":"1 cümle"}`;
+  return {
+    system: TAROT_LIFE_SYSTEM_INSTRUCTION + formatNote,
+    input: `AÇILIM TÜRÜ: ${b.spreadName}\nODAKLANILAN NİYET: "${
+      b.question?.trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'
+    }"\n\n${b.expertBlock}\n\nÇEKİLEN KARTLAR:\n${b.tarotSummary}\n\nTEMEL HARİTA:\n${b.dossierText.slice(
+      0,
+      4500
+    )}${b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''}${
+      b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.slice(0, 1800)}` : ''
+    }`,
+  };
 }
 
 export function createApiExpressApp(): express.Express {
@@ -1086,6 +1383,7 @@ export function createApiExpressApp(): express.Express {
 }
 
 function toWebResponse(result: ApiHandlerResult): globalThis.Response {
+  if (result.stream) return toWebStreamResponse(result.stream);
   const headers = new Headers();
   if (result.contentType) {
     headers.set('Content-Type', result.contentType);

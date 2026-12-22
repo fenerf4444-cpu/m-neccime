@@ -1,5 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BirthInput, FortuneDossier, LocationCoordinates, SavedBirthProfile } from '../types';
+import {
+  BirthInput,
+  FortuneDossier,
+  LocationCoordinates,
+  ProfileRelationTag,
+  SavedBirthProfile,
+} from '../types';
 import {
   PRESET_LOCATIONS,
   formatLocationDisplay,
@@ -9,6 +15,7 @@ import { AI_VOICE_PERSONAS, AiVoicePersonaId } from '../services/speechService';
 import { formatUtcOffset, getBirthUtcOffset } from '../services/timezoneService';
 import { NOTABLE_PROFILES } from '../data/notables';
 import { formatIsoDateTr } from '../services/predictionReminderService';
+import { PWAInstallButton } from './PWAInstallButton';
 import cosmicBannerImg from '../assets/optimized/cosmic_retro_collage_banner.webp';
 import {
   Calendar,
@@ -22,7 +29,16 @@ import {
   Loader2,
   ArrowRight,
   Volume2,
+  Cloud,
+  LogOut,
 } from 'lucide-react';
+
+const RELATION_LABELS: Record<ProfileRelationTag, string> = {
+  self: 'Kendim',
+  partner: 'Partner',
+  friend: 'Arkadaş',
+  family: 'Aile',
+};
 
 export const PRESET_CITIES = PRESET_LOCATIONS;
 
@@ -34,10 +50,15 @@ interface BirthRitualFormProps {
   onChangeAiVoice?: (voice: AiVoicePersonaId) => void;
   onPreviewChange?: (draft: BirthInput, isTimeApproximate: boolean) => void;
   onSubmit: (data: BirthInput, isTimeApproximate: boolean) => void;
-  onSaveProfile: (data: BirthInput) => void;
+  onSaveProfile: (data: BirthInput, relationTag: ProfileRelationTag) => void;
   onDeleteProfile: (id: string) => void;
   onClose?: () => void;
   isFirstTime?: boolean;
+  cloudUser?: { displayName: string | null; email: string | null } | null;
+  isCloudSyncing?: boolean;
+  cloudError?: string | null;
+  onSignInCloud?: () => void;
+  onSignOutCloud?: () => void;
 }
 
 const editableName = (name: string) =>
@@ -55,11 +76,17 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   onDeleteProfile,
   onClose,
   isFirstTime = false,
+  cloudUser,
+  isCloudSyncing = false,
+  cloudError,
+  onSignInCloud,
+  onSignOutCloud,
 }) => {
   const [name, setName] = useState(() => editableName(currentInput.name));
   const [birthDate, setBirthDate] = useState(currentInput.birthDate);
   const [birthTime, setBirthTime] = useState(currentInput.birthTime);
   const [unknownTime, setUnknownTime] = useState(Boolean(currentInput.timeUnknown));
+  const [relationTag, setRelationTag] = useState<ProfileRelationTag>('self');
 
   const [selectedLocation, setSelectedLocation] = useState<LocationCoordinates>(currentInput.location);
   const [locationQuery, setLocationQuery] = useState(formatLocationDisplay(currentInput.location));
@@ -134,13 +161,13 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const payload = buildInput();
-    onSaveProfile(payload);
+    onSaveProfile(payload, relationTag);
     onSubmit(payload, unknownTime);
   };
 
   const handleQuickSave = () => {
     const payload = buildInput();
-    onSaveProfile(payload);
+    onSaveProfile(payload, relationTag);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 1800);
   };
@@ -202,9 +229,14 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                   <button
                     type="button"
                     onClick={() => onSubmit(prof.input, Boolean(prof.input.timeUnknown))}
-                    className="h-8 px-2.5 whitespace-nowrap cursor-pointer"
+                    className="h-8 px-2.5 whitespace-nowrap cursor-pointer flex items-center gap-1.5"
                   >
-                    {prof.input.name}
+                    <span>{prof.input.name}</span>
+                    {prof.relationTag && prof.relationTag !== 'self' && (
+                      <span className="text-[10px] opacity-75">
+                        · {RELATION_LABELS[prof.relationTag]}
+                      </span>
+                    )}
                   </button>
                   {savedProfiles.length > 1 && (
                     <button
@@ -344,6 +376,30 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           </div>
         </div>
 
+        {/* Multi-profile relation tag */}
+        <div className="pt-1 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-[#9AA2A5] mr-1">Kimin Haritası?</span>
+            {(['self', 'partner', 'friend', 'family'] as ProfileRelationTag[]).map((tag) => {
+              const active = relationTag === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setRelationTag(tag)}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
+                    active
+                      ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
+                      : 'bg-[#081218] text-[#B9B2A0] border-[#D4AF37]/18 hover:text-[#F4EFE0]'
+                  }`}
+                >
+                  {RELATION_LABELS[tag]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         {/* AI Voice Persona Picker moved cleanly into Settings */}
         {aiVoice && onChangeAiVoice && (
           <div className="pt-2 border-t border-[#D4AF37]/14">
@@ -364,6 +420,67 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               ))}
             </select>
           </div>
+        )}
+
+        {/* Cloud Sync & Phone Install Section */}
+        <div className="pt-3 border-t border-[#D4AF37]/14 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-[#34D399]' : 'text-[#F2D680]'}`} />
+            {cloudUser ? (
+              <div className="min-w-0">
+                <span className="text-xs font-semibold text-[#6EE7B7] block truncate">
+                  Bulut Açık: {cloudUser.displayName || cloudUser.email}
+                  {isCloudSyncing ? ' · Eşitleniyor...' : ''}
+                </span>
+                <span className="text-[11px] text-[#9AA2A5] block">
+                  Profiller, arşiv ve hatırlatıcılar hesabınla eşlenir.
+                </span>
+              </div>
+            ) : (
+              <div>
+                <span className="text-xs font-semibold text-[#F4EFE0] block">
+                  Bulut Yedekleme &amp; Çoklu Cihaz
+                </span>
+                <span className="text-[11px] text-[#9AA2A5] block">
+                  Google ile bağlan, haritalarını telefon ve bilgisayarda koru.
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <PWAInstallButton />
+            {onSignInCloud && !cloudUser && (
+              <button
+                type="button"
+                onClick={onSignInCloud}
+                disabled={isCloudSyncing}
+                className="h-9 px-3.5 rounded-xl border border-[#34D399]/40 bg-[#10B981]/14 hover:bg-[#10B981]/24 text-xs font-semibold text-[#6EE7B7] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isCloudSyncing ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Cloud className="w-3.5 h-3.5" />
+                )}
+                <span>Google ile Bağlan</span>
+              </button>
+            )}
+            {onSignOutCloud && cloudUser && (
+              <button
+                type="button"
+                onClick={onSignOutCloud}
+                className="h-9 px-3 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#FB7185]/50 text-xs font-semibold text-[#B9B2A0] hover:text-[#FDA4AF] flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Çıkış</span>
+              </button>
+            )}
+          </div>
+        </div>
+        {cloudError && (
+          <p className="text-xs text-[#FDA4AF] bg-[#FB7185]/10 border border-[#FB7185]/35 rounded-xl px-3 py-2">
+            {cloudError}
+          </p>
         )}
 
         {/* Live Readout Preview */}
@@ -424,7 +541,8 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         <p className="text-[11px] leading-relaxed text-[#8F9699]">
           Yorumlar eğlence ve kişisel farkındalık içindir; sağlık, hukuk veya yatırım tavsiyesi
           değildir. Haritanı açtığında adın, doğum yerin ve harita verilerin yorum için Google
-          Gemini&apos;ye gönderilir. Profillerin ve arşivin yalnızca bu cihazda saklanır.
+          Gemini&apos;ye gönderilir. Profillerin ve arşivin bu
+          cihazda saklanır; Google ile giriş yaparsan bulut hesabına da kaydedilir.
         </p>
       </form>
     </div>

@@ -4,7 +4,8 @@ import { TAROT_DECK } from '../services/tarotEngine';
 import { TarotCardVisual } from './TarotCardVisual';
 import { hapticFlip, hapticTick } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
-import { Heart, ChevronRight } from 'lucide-react';
+import { Heart, ChevronRight, Share2 } from 'lucide-react';
+import { ShareCardPayload } from '../services/shareCardGenerator';
 
 interface CosmicBentoWidgetsProps {
   dossier: FortuneDossier;
@@ -12,6 +13,7 @@ interface CosmicBentoWidgetsProps {
   onAskDailyCard: (cardName: string, meaning: string) => void;
   onOpenSynastry: () => void;
   onOpenChart?: () => void;
+  onShareCard?: (payload: ShareCardPayload) => void;
 }
 
 function MoonOrb({ ratio }: { ratio: number }) {
@@ -45,6 +47,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
   onAskDailyCard,
   onOpenSynastry,
   onOpenChart,
+  onShareCard,
 }) => {
   const [dailyFlipped, setDailyFlipped] = useState(false);
 
@@ -113,17 +116,41 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
         </button>
 
         {dailyFlipped && (
-          <button
-            type="button"
-            onClick={() => {
-              playOrbChime();
-              onAskDailyCard(dailyCard.nameTr, dailyCard.uprightMeaning);
-            }}
-            className="text-[10px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer self-end"
-          >
-            <span>Yorumlat</span>
-            <ChevronRight className="w-3 h-3" />
-          </button>
+          <div className="flex items-center justify-between gap-2">
+            {onShareCard ? (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTick();
+                  onShareCard({
+                    kind: 'daily_card',
+                    kicker: 'Günün Tarot Kartı',
+                    headline: dailyCard.nameTr,
+                    body: dailyCard.uprightMeaning,
+                    footerNote: dailyCard.uprightKeywords.slice(0, 3).join(' · '),
+                    accentColor: '#10B981',
+                  });
+                }}
+                className="text-[10px] font-semibold text-[#F2D680] hover:text-[#FFF8E3] flex items-center gap-1 cursor-pointer"
+              >
+                <Share2 className="w-3 h-3" />
+                <span>Paylaş</span>
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                playOrbChime();
+                onAskDailyCard(dailyCard.nameTr, dailyCard.uprightMeaning);
+              }}
+              className="text-[10px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
+            >
+              <span>Yorumlat</span>
+              <ChevronRight className="w-3 h-3" />
+            </button>
+          </div>
         )}
       </div>
 

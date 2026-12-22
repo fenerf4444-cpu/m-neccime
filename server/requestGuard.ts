@@ -4,6 +4,15 @@
  * limit applies per warm instance. For a hard global cap add the host's own rate limiting.
  */
 
+export const AI_ROUTES = new Set([
+  '/api/oracle',
+  '/api/oracle-stream',
+  '/api/mirror',
+  '/api/mirror-stream',
+  '/api/tarot-life',
+  '/api/tarot-life-stream',
+]);
+
 type RouteGroup = 'ai' | 'tts' | 'lookup';
 
 const MINUTE = 60_000;
@@ -54,7 +63,7 @@ export function takeRateLimitSlot(client: string, group: RouteGroup, now = Date.
 
 export function routeGroupFor(pathname: string): RouteGroup {
   if (pathname === '/api/tts') return 'tts';
-  if (['/api/oracle', '/api/mirror', '/api/tarot-life'].includes(pathname)) return 'ai';
+  if (AI_ROUTES.has(pathname)) return 'ai';
   return 'lookup';
 }
 

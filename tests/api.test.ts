@@ -62,6 +62,40 @@ describe('API', () => {
     expect((await post('/api/oracle', '{bad')).status).toBe(400);
   });
 
+  it('streams text, then metadata, and falls through missing models', async () => {
+    const chunk = (text: string) => ({ event_type: 'step.delta', delta: { type: 'text', text } });
+    create.mockRejectedValueOnce(new Error('404 NOT_FOUND model')).mockResolvedValueOnce(
+      (async function* () {
+        yield chunk('Bugün sakin ');
+        yield chunk('kal.\n---ME');
+        yield chunk('TA---\n{"mood":"smiling"}');
+      })()
+    );
+    const res = await post('/api/oracle-stream', { dossierText: 'x', history: 'bad' });
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    const events = (await res.text())
+      .split('\n\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line.slice(6)));
+    const shown = events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+    expect(shown.trim()).toBe('Bugün sakin kal.');
+    expect(events.at(-1)).toMatchObject({
+      type: 'done',
+      fullText: 'Bugün sakin kal.',
+      meta: { mood: 'smiling' },
+    });
+  });
+
+  it('counts streaming routes against the same limit', async () => {
+    vi.stubEnv('GEMINI_API_KEY', '');
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      statuses.push((await post('/api/mirror-stream', { dossierText: 'x' })).status);
+    }
+    expect(statuses[0]).toBe(503);
+    expect(statuses[10]).toBe(429);
+  });
+
   it('blocks other websites', async () => {
     const res = await post('/api/tts', { text: 'x' }, { 'sec-fetch-site': 'cross-site' });
     expect(res.status).toBe(403);

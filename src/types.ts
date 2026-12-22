@@ -20,10 +20,13 @@ export interface BirthInput {
   ayanamsa: 'lahiri' | 'raman' | 'kp';
 }
 
+export type ProfileRelationTag = 'self' | 'partner' | 'friend' | 'family';
+
 export interface SavedBirthProfile {
   id: string;
   createdAt: string;
   input: BirthInput;
+  relationTag?: ProfileRelationTag;
 }
 
 export type ZodiacSignId =
@@ -564,5 +567,6 @@ export interface OracleMessage {
   /** Built on the device because the AI service could not answer. */
   isLocal?: boolean;
   localNotice?: string;
+  isStreaming?: boolean;
 }
 

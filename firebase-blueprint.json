@@ -1,0 +1,294 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account summary synced across devices (no raw email PII duplicated).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "SavedProfile": {
+      "title": "SavedProfile",
+      "description": "Saved birth chart profile for the user, partner, friend, or family member.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "birthDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "birthTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "location": {
+          "type": "object"
+        },
+        "houseSystem": {
+          "type": "string",
+          "enum": ["placidus", "whole_sign", "equal"]
+        },
+        "ayanamsa": {
+          "type": "string",
+          "enum": ["lahiri", "raman", "kp"]
+        },
+        "relationTag": {
+          "type": "string",
+          "enum": ["self", "partner", "friend", "family"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "birthDate",
+        "birthTime",
+        "location",
+        "houseSystem",
+        "ayanamsa",
+        "relationTag",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ArchiveEntry": {
+      "title": "ArchiveEntry",
+      "description": "Archived Oracle Q&A record synced per user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "profileKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "birthDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "birthTime": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "locationLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dateLabelTr": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2400
+        },
+        "teaserQuestion": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "suggestedReplies": {
+          "type": "array"
+        },
+        "horizon": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "topicLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "predictionCue": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "predictionDueDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "tarotCardsSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "liveSnapshot": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileKey",
+        "personName",
+        "birthDate",
+        "birthTime",
+        "locationLabel",
+        "dateLabelTr",
+        "question",
+        "answer",
+        "liveSnapshot",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PredictionReminderEntry": {
+      "title": "PredictionReminderEntry",
+      "description": "Prediction reminder with accuracy feedback loop (pending, true, partial, false).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "timeframeLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "predictionText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "source": {
+          "type": "string",
+          "enum": ["oracle", "timeframe", "custom"]
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["love", "career", "money", "personal", "general"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "true", "partial", "false"]
+        },
+        "feedbackNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "resolvedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "dueDate",
+        "timeframeLabel",
+        "title",
+        "predictionText",
+        "source",
+        "domain",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private owner-only user account metadata document."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/SavedProfile" },
+      "description": "Saved natal chart profiles owned by the user (self, partner, friends, family)."
+    },
+    "/users/{userId}/archive/{recordId}": {
+      "schema": { "$ref": "#/entities/ArchiveEntry" },
+      "description": "Archived Oracle consultations owned by the user."
+    },
+    "/users/{userId}/reminders/{reminderId}": {
+      "schema": { "$ref": "#/entities/PredictionReminderEntry" },
+      "description": "Trackable prediction reminders and accuracy feedback records owned by the user."
+    }
+  }
+}

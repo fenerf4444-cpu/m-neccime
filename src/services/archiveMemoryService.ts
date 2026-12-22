@@ -93,6 +93,29 @@ export function loadArchiveForProfile(input: BirthInput): ArchiveRecord[] {
   return loadAllArchiveRecords().filter((r) => r.profileKey === key);
 }
 
+export function loadAllLocalArchiveRecords(): ArchiveRecord[] {
+  return loadAllArchiveRecords();
+}
+
+export function mergeArchiveRecordsFromCloud(
+  cloudRecords: ArchiveRecord[],
+  activeInput: BirthInput
+): ArchiveRecord[] {
+  const local = loadAllArchiveRecords();
+  const byId = new Map<string, ArchiveRecord>();
+  for (const r of [...cloudRecords, ...local]) {
+    if (!byId.has(r.id)) {
+      byId.set(r.id, r);
+    }
+  }
+  const merged = Array.from(byId.values())
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, MAX_RECORDS_TOTAL);
+  saveAllArchiveRecords(merged);
+  const key = buildProfileKey(activeInput);
+  return merged.filter((r) => r.profileKey === key);
+}
+
 export function appendArchiveRecord(params: {
   birthInput: BirthInput;
   dossier: FortuneDossier;

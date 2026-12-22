@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   BirthInput,
   DrawnCardState,
@@ -7,11 +8,13 @@ import {
   OracleMessage,
   OracleMood,
   OracleTimeHorizon,
+  ProfileRelationTag,
   SavedBirthProfile,
 } from './types';
 import {
   DEFAULT_BIRTH_INPUT,
   loadSavedProfiles,
+  replaceSavedProfiles,
   saveBirthProfile,
   deleteBirthProfile,
 } from './services/profileStorage';
@@ -21,6 +24,7 @@ import {
 } from './services/fortuneNarrativeEngine';
 import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
+import { getDailyCosmicWeather } from './services/dailyTransits';
 import { buildDeepSynthesis } from './services/deepSynthesisEngine';
 import {
   AiVoicePersonaId,
@@ -33,12 +37,14 @@ import {
   toggleAmbientSoundscape,
 } from './services/ambientAudioService';
 import {
+  PredictionDomain,
   PredictionReminder,
+  buildAccuracyAiCalibration,
   computeDueDateIso,
   createReminderItem,
   getDueReminders,
   loadReminders,
-  notifyDuePrediction,
+  maybeSendDailyCosmicAlert,
   saveReminders,
 } from './services/predictionReminderService';
 import {
@@ -47,15 +53,34 @@ import {
   buildArchiveAiMemory,
   clearArchiveForProfile,
   deleteArchiveRecord,
+  loadAllLocalArchiveRecords,
   loadArchiveForProfile,
+  mergeArchiveRecordsFromCloud,
   restoreMessagesFromArchive,
 } from './services/archiveMemoryService';
+import { fetchSseStream } from './services/streamingClient';
+import { ShareCardPayload } from './services/shareCardGenerator';
+import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
+import {
+  createCloudArchiveRecord,
+  createCloudReminder,
+  deleteCloudArchiveRecord,
+  deleteCloudProfile,
+  deleteCloudReminder,
+  ensureUserAccountDoc,
+  loadUserCloudBundle,
+  resolveCloudReminder,
+  snoozeCloudReminder,
+  upsertCloudProfile,
+} from './services/cloudSyncService';
 import { StarfieldCanvas } from './components/StarfieldCanvas';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
 import { FortuneTellerStage } from './components/FortuneTellerStage';
 import { BirthRitualForm } from './components/BirthRitualForm';
 import { OracleParlorView } from './components/OracleParlorView';
+import { ShareCardModal } from './components/ShareCardModal';
+import { OfflineIndicator } from './components/OfflineIndicator';
 
 interface OracleApiResponse {
   mood?: OracleMood;
@@ -124,8 +149,16 @@ export const App: React.FC = () => {
     loadArchiveForProfile(loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT)
   );
   const [enneagramVersion, setEnneagramVersion] = useState<number>(0);
+  const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
+
+  // Firebase Auth & Cloud Sync State
+  const [cloudUser, setCloudUser] = useState<User | null>(null);
+  const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
+  const [cloudError, setCloudError] = useState<string | null>(null);
+
   const dueNotifiedRef = useRef<boolean>(false);
   const lastPayloadRef = useRef<OracleCallPayload | null>(null);
+  const syncedUidRef = useRef<string | null>(null);
 
   const handleSelectTab = useCallback(
     (next: WorkspaceTabId) => {
@@ -166,6 +199,10 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    void testFirestoreConnection();
+  }, []);
+
+  useEffect(() => {
     saveReminders(reminders);
   }, [reminders]);
 
@@ -175,18 +212,27 @@ export const App: React.FC = () => {
 
   const dueReminders = useMemo(() => getDueReminders(reminders), [reminders]);
 
-  useEffect(() => {
-    if (hasStartedReading && dueReminders.length > 0 && !dueNotifiedRef.current) {
-      dueNotifiedRef.current = true;
-      notifyDuePrediction(dueReminders[0]);
-    }
-  }, [hasStartedReading, dueReminders]);
-
   const dossier: FortuneDossier = useMemo(
     () => buildFortuneDossier(birthInput, isTimeApprox),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [birthInput, isTimeApprox, enneagramVersion]
   );
+
+  useEffect(() => {
+    if (!hasStartedReading || dueNotifiedRef.current) return;
+    dueNotifiedRef.current = true;
+    const weather = getDailyCosmicWeather(
+      birthInput.location.latitude,
+      birthInput.location.longitude,
+      birthInput.location.timezone,
+      birthInput.ayanamsa
+    );
+    maybeSendDailyCosmicAlert({
+      dueReminders,
+      moonPhaseName: dossier.liveSky.moonPhaseName,
+      activeRetroCount: weather.retrogradePlanets.length,
+    });
+  }, [hasStartedReading, dueReminders, dossier.liveSky.moonPhaseName, birthInput]);
 
   const latestContextRef = useRef({
     birthInput,
@@ -194,6 +240,8 @@ export const App: React.FC = () => {
     archiveRecords,
     activeSynastry,
     messages,
+    reminders,
+    cloudUser,
   });
   latestContextRef.current = {
     birthInput,
@@ -201,7 +249,127 @@ export const App: React.FC = () => {
     archiveRecords,
     activeSynastry,
     messages,
+    reminders,
+    cloudUser,
   };
+
+  // Subscribe to Firebase Auth & hydrate merged cloud bundle
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      setCloudUser(user);
+      setCloudError(null);
+
+      if (!user) {
+        syncedUidRef.current = null;
+        return;
+      }
+
+      if (!user.emailVerified) {
+        setCloudError('Bulut senkronizasyonu için doğrulanmış bir Google e-posta hesabı gerekiyor.');
+        return;
+      }
+
+      if (syncedUidRef.current === user.uid) return;
+      syncedUidRef.current = user.uid;
+      setIsCloudSyncing(true);
+
+      try {
+        await ensureUserAccountDoc(user);
+        const cloud = await loadUserCloudBundle(user.uid);
+
+        // Merge profiles (cloud + local)
+        const localProfiles = loadSavedProfiles();
+        const profMap = new Map<string, SavedBirthProfile>();
+        for (const p of [...cloud.profiles, ...localProfiles]) {
+          const cloudCopy = profMap.get(p.id);
+          if (!cloudCopy) {
+            profMap.set(p.id, p);
+          } else if (cloudCopy.input.timeUnknown === undefined) {
+            // Written before the cloud stored these fields: keep what this device knows.
+            cloudCopy.input.timeUnknown = p.input.timeUnknown;
+            cloudCopy.input.location.timeZoneId ??= p.input.location.timeZoneId;
+          }
+        }
+        const mergedProfiles = replaceSavedProfiles(Array.from(profMap.values()));
+        setSavedProfiles(mergedProfiles);
+
+        // Push local-only profiles up once
+        const cloudProfIds = new Set(cloud.profiles.map((p) => p.id));
+        const localOnlyProfs = localProfiles.filter(
+          (p) => !cloudProfIds.has(p.id) && p.id !== 'default-istanbul' && p.id !== 'ankara-chart'
+        );
+        for (const p of localOnlyProfs.slice(0, 15)) {
+          await upsertCloudProfile(user.uid, p).catch(() => undefined);
+        }
+
+        // Merge archive
+        const localArchive = loadAllLocalArchiveRecords();
+        const mergedActiveArchive = mergeArchiveRecordsFromCloud(
+          cloud.archive,
+          latestContextRef.current.birthInput
+        );
+        setArchiveRecords(mergedActiveArchive);
+
+        const cloudArcIds = new Set(cloud.archive.map((a) => a.id));
+        const localOnlyArc = localArchive.filter((a) => !cloudArcIds.has(a.id));
+        for (const rec of localOnlyArc.slice(0, 20)) {
+          await createCloudArchiveRecord(user.uid, rec).catch(() => undefined);
+        }
+
+        // Merge reminders
+        const localReminders = loadReminders();
+        const remMap = new Map<string, PredictionReminder>();
+        for (const r of [...cloud.reminders, ...localReminders]) {
+          if (!remMap.has(r.id)) remMap.set(r.id, r);
+        }
+        const mergedReminders = Array.from(remMap.values()).sort((a, b) =>
+          b.createdAt.localeCompare(a.createdAt)
+        );
+        setReminders(mergedReminders);
+        saveReminders(mergedReminders);
+
+        const cloudRemIds = new Set(cloud.reminders.map((r) => r.id));
+        const localOnlyRems = localReminders.filter((r) => !cloudRemIds.has(r.id));
+        for (const rem of localOnlyRems.slice(0, 20)) {
+          await createCloudReminder(user.uid, rem).catch(() => undefined);
+        }
+      } catch (err) {
+        console.error('Cloud sync failed:', err);
+        setCloudError('Bulut verileri eşlenirken bağlantı sorunu oluştu. Yerel kayıtların korunuyor.');
+      } finally {
+        setIsCloudSyncing(false);
+      }
+    });
+
+    return () => unsub();
+  }, []);
+
+  const handleSignInCloud = useCallback(async () => {
+    setCloudError(null);
+    setIsCloudSyncing(true);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err: unknown) {
+      const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setCloudError('Giriş penceresi kapatıldı.');
+      } else if (code === 'auth/popup-blocked') {
+        setCloudError('Tarayıcı açılır pencereyi engelledi. Lütfen izin verip tekrar dene.');
+      } else {
+        setCloudError('Google ile giriş yapılamadı. Biraz sonra tekrar dene.');
+      }
+      setIsCloudSyncing(false);
+    }
+  }, []);
+
+  const handleSignOutCloud = useCallback(async () => {
+    setCloudError(null);
+    try {
+      await signOut(auth);
+    } catch {
+      setCloudError('Çıkış yapılırken sorun oluştu.');
+    }
+  }, []);
 
   const handleStopSpeaking = useCallback(() => {
     stopSpeaking();
@@ -245,31 +413,57 @@ export const App: React.FC = () => {
       dueDate: string;
       timeframeLabel: string;
       source: 'oracle' | 'timeframe' | 'custom';
+      domain?: PredictionDomain;
     }) => {
       const item = createReminderItem(params);
       setReminders((prev) => [item, ...prev]);
+      const user = latestContextRef.current.cloudUser;
+      if (user?.emailVerified) {
+        void createCloudReminder(user.uid, item).catch(() => undefined);
+      }
     },
     []
   );
 
-  const handleResolveReminder = useCallback((id: string, status: 'true' | 'false') => {
-    setReminders((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, status, resolvedAt: new Date().toISOString() } : r
-      )
-    );
-  }, []);
+  const handleResolveReminder = useCallback(
+    (id: string, status: 'true' | 'partial' | 'false', feedbackNote?: string) => {
+      setReminders((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? {
+                ...r,
+                status,
+                feedbackNote: feedbackNote?.trim() || r.feedbackNote,
+                resolvedAt: new Date().toISOString(),
+              }
+            : r
+        )
+      );
+      const user = latestContextRef.current.cloudUser;
+      if (user?.emailVerified) {
+        void resolveCloudReminder(user.uid, id, status, feedbackNote).catch(() => undefined);
+      }
+    },
+    []
+  );
 
   const handleSnoozeReminder = useCallback((id: string, days: number) => {
+    const newDueDate = computeDueDateIso(days);
     setReminders((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, dueDate: computeDueDateIso(days) } : r
-      )
+      prev.map((r) => (r.id === id ? { ...r, dueDate: newDueDate } : r))
     );
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified) {
+      void snoozeCloudReminder(user.uid, id, newDueDate).catch(() => undefined);
+    }
   }, []);
 
   const handleDeleteReminder = useCallback((id: string) => {
     setReminders((prev) => prev.filter((r) => r.id !== id));
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified) {
+      void deleteCloudReminder(user.uid, id).catch(() => undefined);
+    }
   }, []);
 
   const callOracleServer = useCallback(
@@ -286,17 +480,23 @@ export const App: React.FC = () => {
       const activeDossier = payload.dossierOverride || latestContextRef.current.dossier;
       const activeArchive = payload.archiveOverride ?? latestContextRef.current.archiveRecords;
       const archiveMemory = buildArchiveAiMemory(activeDossier, activeArchive, activeBirth);
+      const accuracyCalibration = buildAccuracyAiCalibration(latestContextRef.current.reminders);
       const expertBlock = buildDeepSynthesis(
         activeBirth,
         activeDossier,
         payload.attachedCards
       ).promptExpertBlock;
 
+      const msgId = `oracle_${Date.now()}`;
+      let placeholderAdded = false;
+
       try {
-        const res = await fetch('/api/oracle', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        let streamError: string | null = null;
+        let finalMsg: OracleMessage | null = null;
+
+        await fetchSseStream<OracleApiResponse>(
+          '/api/oracle-stream',
+          {
             mode: payload.mode,
             userMessage: payload.userMessage,
             focusHorizon: payload.focusHorizon,
@@ -307,72 +507,108 @@ export const App: React.FC = () => {
             history: payload.history,
             coveredTopics: payload.coveredTopics,
             archiveMemory,
-          }),
-        });
+            accuracyCalibration,
+          },
+          {
+            onDelta: (_chunk, accumulated) => {
+              if (!placeholderAdded) {
+                placeholderAdded = true;
+                setMessages((prev) => [
+                  ...prev.filter((m) => !m.isError),
+                  {
+                    id: msgId,
+                    sender: 'oracle',
+                    text: accumulated,
+                    horizon: payload.focusHorizon || 'overview',
+                    mood: 'gazing',
+                    drawnCards: payload.attachedCards,
+                    isStreaming: true,
+                  },
+                ]);
+              } else {
+                setMessages((prev) =>
+                  prev.map((m) => (m.id === msgId ? { ...m, text: accumulated } : m))
+                );
+              }
+            },
+            onDone: (fullText, data) => {
+              const nextMood: OracleMood = data.mood || 'mystic';
+              const nextHorizon: OracleTimeHorizon =
+                data.horizon || payload.focusHorizon || 'overview';
 
-        const rawText = await res.text();
-        let data: OracleApiResponse = {};
+              setOracleMood(nextMood);
+              setOracleHorizon(nextHorizon);
+              if (data.activeFocus) {
+                setActiveFocus(data.activeFocus);
+              }
 
-        try {
-          data = JSON.parse(rawText) as OracleApiResponse;
-        } catch {
-          if (rawText.trim().startsWith('<')) {
-            throw new Error(
-              'Sunucu yanıt vermekte gecikti veya geçici bir bağlantı kesintisi oldu. Lütfen Tekrar Dene butonuna bas.'
-            );
+              const resolvedText = fullText.trim() || data.narration || '';
+              const oracleMsg: OracleMessage = {
+                id: msgId,
+                sender: 'oracle',
+                text: resolvedText,
+                teaserQuestion: data.teaserQuestion,
+                suggestedReplies: Array.isArray(data.suggestedReplies)
+                  ? data.suggestedReplies.slice(0, 4)
+                  : undefined,
+                horizon: nextHorizon,
+                mood: nextMood,
+                activeFocus: data.activeFocus,
+                tarotConfirmationNeeded: Boolean(data.tarotConfirmationNeeded),
+                tarotConfirmationReason: data.tarotConfirmationReason || undefined,
+                predictionCue:
+                  typeof data.predictionCue === 'string' && data.predictionCue.trim()
+                    ? data.predictionCue.trim()
+                    : undefined,
+                predictionDaysAhead:
+                  typeof data.predictionDaysAhead === 'number' && data.predictionDaysAhead > 0
+                    ? Math.min(365, Math.round(data.predictionDaysAhead))
+                    : undefined,
+                drawnCards: payload.attachedCards,
+                isStreaming: false,
+              };
+
+              finalMsg = oracleMsg;
+              setMessages((prev) => {
+                const withoutErr = prev.filter((m) => !m.isError);
+                const exists = withoutErr.some((m) => m.id === msgId);
+                return exists
+                  ? withoutErr.map((m) => (m.id === msgId ? oracleMsg : m))
+                  : [...withoutErr, oracleMsg];
+              });
+            },
+            onError: (msg) => {
+              streamError = msg;
+            },
           }
-          throw new Error('Küre yanıtı okunamadı. Lütfen tekrar dene.');
+        );
+
+        if (streamError) {
+          throw new Error(streamError);
         }
 
-        if (!res.ok || data.error) {
-          throw new Error(
-            data.error || 'Küreyle bağlantı kurulurken beklenmedik bir sorun çıktı.'
-          );
-        }
+        if (finalMsg && (finalMsg as OracleMessage).text) {
+          const completedMsg = finalMsg as OracleMessage;
+          const updatedArchive = appendArchiveRecord({
+            birthInput: activeBirth,
+            dossier: activeDossier,
+            question: payload.userMessage || 'İlk Harita & Geçmiş Tespiti',
+            oracleMsg: completedMsg,
+            tarotCards: payload.attachedCards,
+          });
+          setArchiveRecords(updatedArchive);
 
-        const nextMood: OracleMood = data.mood || 'mystic';
-        const nextHorizon: OracleTimeHorizon =
-          data.horizon || payload.focusHorizon || 'overview';
+          const user = latestContextRef.current.cloudUser;
+          if (user?.emailVerified && updatedArchive[0]) {
+            void createCloudArchiveRecord(user.uid, updatedArchive[0]).catch(() => undefined);
+          }
 
-        setOracleMood(nextMood);
-        setOracleHorizon(nextHorizon);
-        if (data.activeFocus) {
-          setActiveFocus(data.activeFocus);
-        }
-
-        const msgId = `oracle_${Date.now()}`;
-        const oracleMsg: OracleMessage = {
-          id: msgId,
-          sender: 'oracle',
-          text: data.narration || '',
-          teaserQuestion: data.teaserQuestion,
-          suggestedReplies: data.suggestedReplies,
-          horizon: nextHorizon,
-          mood: nextMood,
-          activeFocus: data.activeFocus,
-          tarotConfirmationNeeded: data.tarotConfirmationNeeded,
-          tarotConfirmationReason: data.tarotConfirmationReason,
-          predictionCue: data.predictionCue,
-          predictionDaysAhead: data.predictionDaysAhead,
-          drawnCards: payload.attachedCards,
-        };
-
-        setMessages((prev) => [...prev.filter((m) => !m.isError), oracleMsg]);
-
-        const updatedArchive = appendArchiveRecord({
-          birthInput: activeBirth,
-          dossier: activeDossier,
-          question: payload.userMessage || 'İlk Harita & Geçmiş Tespiti',
-          oracleMsg,
-          tarotCards: payload.attachedCards,
-        });
-        setArchiveRecords(updatedArchive);
-
-        if (voiceEnabled && oracleMsg.text) {
-          const spoken = oracleMsg.teaserQuestion
-            ? `${oracleMsg.text}. ${oracleMsg.teaserQuestion}`
-            : oracleMsg.text;
-          handleSpeakMessage(msgId, spoken);
+          if (voiceEnabled && completedMsg.text) {
+            const spoken = completedMsg.teaserQuestion
+              ? `${completedMsg.text}. ${completedMsg.teaserQuestion}`
+              : completedMsg.text;
+            handleSpeakMessage(msgId, spoken);
+          }
         }
       } catch (err: unknown) {
         const message =
@@ -390,7 +626,7 @@ export const App: React.FC = () => {
         });
         if (local) {
           setMessages((prev) => [
-            ...prev.filter((m) => !m.isError),
+            ...prev.filter((m) => !m.isError && m.id !== msgId),
             {
               id: `local_${Date.now()}`,
               sender: 'oracle',
@@ -402,7 +638,7 @@ export const App: React.FC = () => {
           return;
         }
         setMessages((prev) => [
-          ...prev.filter((m) => !m.isError),
+          ...prev.filter((m) => !m.isError && m.id !== msgId),
           {
             id: `err_${Date.now()}`,
             sender: 'oracle',
@@ -496,14 +732,25 @@ export const App: React.FC = () => {
     [hasStartedReading, isEditingBirth, isTimeApprox]
   );
 
-  const handleSaveProfile = (data: BirthInput) => {
-    const updated = saveBirthProfile(data);
+  const handleSaveProfile = (data: BirthInput, relationTag: ProfileRelationTag = 'self') => {
+    const updated = saveBirthProfile(data, relationTag);
     setSavedProfiles(updated);
+    const savedItem = updated.find(
+      (p) => p.input.name.toLowerCase() === (data.name.trim() || 'İsimsiz Harita').toLowerCase()
+    );
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified && savedItem) {
+      void upsertCloudProfile(user.uid, savedItem).catch(() => undefined);
+    }
   };
 
   const handleDeleteProfile = (id: string) => {
     const updated = deleteBirthProfile(id);
     setSavedProfiles(updated);
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified) {
+      void deleteCloudProfile(user.uid, id).catch(() => undefined);
+    }
   };
 
   const handleSendPrompt = (
@@ -581,6 +828,7 @@ export const App: React.FC = () => {
       />
 
       <div className="relative z-10 flex flex-col min-h-screen">
+        <OfflineIndicator />
         <Navbar
           voiceEnabled={voiceEnabled}
           onToggleVoice={handleToggleVoice}
@@ -593,6 +841,15 @@ export const App: React.FC = () => {
           dueRemindersCount={dueReminders.length}
           canGoBack={canGoBack}
           onGoBack={handleGoBack}
+          cloudUserName={cloudUser?.displayName || cloudUser?.email || null}
+          isCloudSyncing={isCloudSyncing}
+          onCloudAction={() => {
+            if (cloudUser) {
+              setIsEditingBirth(true);
+            } else {
+              void handleSignInCloud();
+            }
+          }}
         />
 
         <main
@@ -658,6 +915,15 @@ export const App: React.FC = () => {
                     onDeleteProfile={handleDeleteProfile}
                     onClose={() => setIsEditingBirth(false)}
                     isFirstTime={!hasStartedReading}
+                    cloudUser={
+                      cloudUser
+                        ? { displayName: cloudUser.displayName, email: cloudUser.email }
+                        : null
+                    }
+                    isCloudSyncing={isCloudSyncing}
+                    cloudError={cloudError}
+                    onSignInCloud={() => void handleSignInCloud()}
+                    onSignOutCloud={() => void handleSignOutCloud()}
                   />
                 </div>
               </div>
@@ -680,12 +946,28 @@ export const App: React.FC = () => {
               reminders={reminders}
               dueReminders={dueReminders}
               archiveRecords={archiveRecords}
-              onDeleteArchiveRecord={(id) => setArchiveRecords(deleteArchiveRecord(id, birthInput))}
-              onClearArchive={() => setArchiveRecords(clearArchiveForProfile(birthInput))}
+              onDeleteArchiveRecord={(id) => {
+                setArchiveRecords(deleteArchiveRecord(id, birthInput));
+                const user = latestContextRef.current.cloudUser;
+                if (user?.emailVerified) {
+                  void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
+                }
+              }}
+              onClearArchive={() => {
+                const toDelete = archiveRecords.map((r) => r.id);
+                setArchiveRecords(clearArchiveForProfile(birthInput));
+                const user = latestContextRef.current.cloudUser;
+                if (user?.emailVerified) {
+                  for (const id of toDelete) {
+                    void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
+                  }
+                }
+              }}
               onAddReminder={handleAddReminder}
               onResolveReminder={handleResolveReminder}
               onSnoozeReminder={handleSnoozeReminder}
               onDeleteReminder={handleDeleteReminder}
+              onShareCard={setShareCardPayload}
               onSetSynastry={setActiveSynastry}
               onSendPrompt={handleSendPrompt}
               onSpeakMessage={handleSpeakMessage}
@@ -696,6 +978,11 @@ export const App: React.FC = () => {
             />
           )}
         </main>
+
+        <ShareCardModal
+          payload={shareCardPayload}
+          onClose={() => setShareCardPayload(null)}
+        />
 
         {/* Persistent Mobile Bottom Navigation Bar — stays visible even inside Settings! */}
         {hasStartedReading && (
