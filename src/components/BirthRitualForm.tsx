@@ -9,6 +9,7 @@ import {
 } from '../types';
 import {
   PRESET_LOCATIONS,
+  formatCoordinatesShort,
   formatLocationDisplay,
   searchLocations,
 } from '../services/locationService';
@@ -97,14 +98,23 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   const [relationTag, setRelationTag] = useState<ProfileRelationTag>('self');
 
   const [selectedLocation, setSelectedLocation] = useState<LocationCoordinates>(currentInput.location);
-  const [locationQuery, setLocationQuery] = useState(formatLocationDisplay(currentInput.location));
-  const [locationResults, setLocationResults] = useState<LocationCoordinates[]>(PRESET_LOCATIONS);
-  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
-  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [cityQuery, setCityQuery] = useState(currentInput.location.city);
+  const [districtQuery, setDistrictQuery] = useState(currentInput.location.district || '');
+  const [unknownDistrict, setUnknownDistrict] = useState(false);
+  const [districtError, setDistrictError] = useState<string | null>(null);
+
+  const [cityResults, setCityResults] = useState<LocationCoordinates[]>(PRESET_LOCATIONS);
+  const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [isSearchingCity, setIsSearchingCity] = useState(false);
+
+  const [districtResults, setDistrictResults] = useState<LocationCoordinates[]>([]);
+  const [showDistrictDropdown, setShowDistrictDropdown] = useState(false);
+  const [isSearchingDistrict, setIsSearchingDistrict] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
   const lastDraftRef = useRef<BirthInput | null>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+  const cityDropdownRef = useRef<HTMLDivElement>(null);
+  const districtDropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     // Our own preview draft coming back must not overwrite what is being typed.
@@ -114,7 +124,9 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
     setBirthDate(currentInput.birthDate);
     setBirthTime(currentInput.birthTime);
     setSelectedLocation(currentInput.location);
-    setLocationQuery(formatLocationDisplay(currentInput.location));
+    setCityQuery(currentInput.location.city);
+    setDistrictQuery(currentInput.location.district || '');
+    setDistrictError(null);
   }, [currentInput]);
 
   useEffect(() => {
@@ -130,8 +142,11 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setShowLocationDropdown(false);
+      if (cityDropdownRef.current && !cityDropdownRef.current.contains(e.target as Node)) {
+        setShowCityDropdown(false);
+      }
+      if (districtDropdownRef.current && !districtDropdownRef.current.contains(e.target as Node)) {
+        setShowDistrictDropdown(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -139,41 +154,94 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!showLocationDropdown) return;
-    const trimmed = locationQuery.trim();
-    if (trimmed.length < 2 || trimmed === formatLocationDisplay(selectedLocation)) {
-      setLocationResults(PRESET_LOCATIONS);
+    if (!showCityDropdown) return;
+    const trimmed = cityQuery.trim();
+    if (trimmed.length < 2) {
+      setCityResults(PRESET_LOCATIONS);
       return;
     }
 
     const timer = setTimeout(async () => {
-      setIsSearchingLocation(true);
+      setIsSearchingCity(true);
       const found = await searchLocations(trimmed);
-      setLocationResults(found.length > 0 ? found : PRESET_LOCATIONS);
-      setIsSearchingLocation(false);
-    }, 320);
+      setCityResults(found.length > 0 ? found : PRESET_LOCATIONS);
+      setIsSearchingCity(false);
+    }, 300);
 
     return () => clearTimeout(timer);
-  }, [locationQuery, selectedLocation, showLocationDropdown]);
+  }, [cityQuery, showCityDropdown]);
 
-  const buildInput = (): BirthInput => ({
-    name: name.trim() || 'Misafir',
-    birthDate,
-    birthTime: unknownTime ? '12:00' : birthTime || '12:00',
-    timeUnknown: unknownTime,
-    location: selectedLocation,
-    houseSystem: 'placidus',
-    ayanamsa: 'lahiri',
-  });
+  useEffect(() => {
+    if (!showDistrictDropdown || unknownDistrict) return;
+    const trimmed = districtQuery.trim();
+    const cityHint = cityQuery.trim() || selectedLocation.city;
+
+    if (trimmed.length < 2) {
+      const hintLower = cityHint.toLocaleLowerCase('tr-TR');
+      const localDistricts = PRESET_LOCATIONS.filter(
+        (loc) => loc.district && loc.city.toLocaleLowerCase('tr-TR').includes(hintLower)
+      );
+      setDistrictResults(localDistricts);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearchingDistrict(true);
+      const found = await searchLocations(trimmed, cityHint);
+      setDistrictResults(found);
+      setIsSearchingDistrict(false);
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [districtQuery, cityQuery, selectedLocation.city, showDistrictDropdown, unknownDistrict]);
+
+  const applyLocationSelection = (loc: LocationCoordinates) => {
+    setSelectedLocation(loc);
+    setCityQuery(loc.city);
+    setDistrictQuery(loc.district || '');
+    if (loc.district) {
+      setUnknownDistrict(false);
+      setDistrictError(null);
+    }
+    setShowCityDropdown(false);
+    setShowDistrictDropdown(false);
+  };
+
+  const buildInput = (): BirthInput => {
+    const cleanDistrict = unknownDistrict ? undefined : districtQuery.trim() || selectedLocation.district;
+    return {
+      name: name.trim() || 'Misafir',
+      birthDate,
+      birthTime: unknownTime ? '12:00' : birthTime || '12:00',
+      timeUnknown: unknownTime,
+      location: {
+        ...selectedLocation,
+        city: cityQuery.trim() || selectedLocation.city,
+        district: cleanDistrict,
+      },
+      houseSystem: 'placidus',
+      ayanamsa: 'lahiri',
+    };
+  };
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!unknownDistrict && !districtQuery.trim()) {
+      setDistrictError('Doğum haritasında yükselen ve ev dereceleri için doğduğun ilçeyi yaz veya listeden seç.');
+      return;
+    }
+    setDistrictError(null);
     const payload = buildInput();
     onSaveProfile(payload, relationTag);
     onSubmit(payload, unknownTime);
   };
 
   const handleQuickSave = () => {
+    if (!unknownDistrict && !districtQuery.trim()) {
+      setDistrictError('Kaydetmek için önce doğduğun ilçeyi yaz veya “İlçeyi bilmiyorum” kutusunu işaretle.');
+      return;
+    }
+    setDistrictError(null);
     const payload = buildInput();
     onSaveProfile(payload, relationTag);
     setSavedNotice(true);
@@ -299,49 +367,144 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             />
           </div>
 
-          <div className="relative" ref={dropdownRef}>
-            <label htmlFor="ritual-location" className="text-xs font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
-              <span>Doğduğun İlçe / Şehir</span>
-            </label>
-            <div className="relative">
-              <input
-                id="ritual-location"
-                type="text"
-                value={locationQuery}
-                onFocus={() => setShowLocationDropdown(true)}
-                onChange={(e) => {
-                  setLocationQuery(e.target.value);
-                  setShowLocationDropdown(true);
-                }}
-                placeholder="İlçe veya şehir yaz"
-                className="w-full h-11 bg-[#060C12] border border-[#D4AF37]/24 rounded-xl pl-3.5 pr-9 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
-              />
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA2A5] pointer-events-none">
-                {isSearchingLocation ? <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" /> : <Search className="w-4 h-4" />}
+          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="relative" ref={cityDropdownRef}>
+              <label htmlFor="ritual-city" className="text-xs font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
+                <span>Doğduğun İl / Şehir</span>
+              </label>
+              <div className="relative">
+                <input
+                  id="ritual-city"
+                  type="text"
+                  value={cityQuery}
+                  onFocus={() => setShowCityDropdown(true)}
+                  onChange={(e) => {
+                    const nextCity = e.target.value;
+                    setCityQuery(nextCity);
+                    setShowCityDropdown(true);
+                    if (nextCity.trim().toLocaleLowerCase('tr-TR') !== selectedLocation.city.toLocaleLowerCase('tr-TR')) {
+                      setDistrictQuery('');
+                    }
+                  }}
+                  placeholder="Örn: İstanbul, Ankara, Samsun"
+                  required
+                  className="w-full h-11 bg-[#060C12] border border-[#D4AF37]/24 rounded-xl pl-3.5 pr-9 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA2A5] pointer-events-none">
+                  {isSearchingCity ? <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" /> : <Search className="w-4 h-4" />}
+                </div>
               </div>
+              {showCityDropdown && (
+                <div className="absolute z-30 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-[#0B141A] border border-[#D4AF37]/35 shadow-2xl divide-y divide-[#D4AF37]/10">
+                  {cityResults.map((loc, idx) => (
+                    <button
+                      key={`city_${loc.city}_${loc.district || ''}_${idx}`}
+                      type="button"
+                      onClick={() => applyLocationSelection(loc)}
+                      className="w-full h-11 text-left px-3.5 text-xs hover:bg-[#D4AF37]/15 flex items-center justify-between gap-2 cursor-pointer"
+                    >
+                      <span className="min-w-0">
+                        <span className="text-[#F4EFE0] block truncate">{formatLocationDisplay(loc)}</span>
+                        <span className="text-[10px] font-mono text-[#7F878B] block">{formatCoordinatesShort(loc)}</span>
+                      </span>
+                      <span className="text-[10px] font-mono text-[#9AA2A5] shrink-0">
+                        {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: loc }))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            {showLocationDropdown && (
-              <div className="absolute z-30 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-[#0B141A] border border-[#D4AF37]/35 shadow-2xl divide-y divide-[#D4AF37]/10">
-                {locationResults.map((loc, idx) => (
-                  <button
-                    key={`${loc.city}_${loc.district || ''}_${idx}`}
-                    type="button"
-                    onClick={() => {
-                      setSelectedLocation(loc);
-                      setLocationQuery(formatLocationDisplay(loc));
-                      setShowLocationDropdown(false);
-                    }}
-                    className="w-full h-10 text-left px-3.5 text-xs hover:bg-[#D4AF37]/15 flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <span className="text-[#F4EFE0] truncate">{formatLocationDisplay(loc)}</span>
-                    <span className="text-[10px] font-mono text-[#9AA2A5]">
-                      {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: loc }))}
-                    </span>
-                  </button>
-                ))}
+
+            <div className="relative" ref={districtDropdownRef}>
+              <label htmlFor="ritual-district" className="text-xs font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-[#F2D680]" />
+                <span>Doğduğun İlçe</span>
+                {!unknownDistrict && <span className="text-[10px] text-[#34D399] font-normal">(önerilen)</span>}
+              </label>
+              <div className="relative">
+                <input
+                  id="ritual-district"
+                  type="text"
+                  value={districtQuery}
+                  disabled={unknownDistrict}
+                  onFocus={() => setShowDistrictDropdown(true)}
+                  onChange={(e) => {
+                    setDistrictQuery(e.target.value);
+                    setDistrictError(null);
+                    setShowDistrictDropdown(true);
+                  }}
+                  placeholder={unknownDistrict ? 'İl merkezi kullanılacak' : 'Örn: Kadıköy, Çankaya, Atakum'}
+                  className={`w-full h-11 bg-[#060C12] border rounded-xl pl-3.5 pr-9 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none disabled:opacity-40 ${
+                    districtError
+                      ? 'border-[#FB7185] focus:border-[#FB7185]'
+                      : !unknownDistrict && !districtQuery.trim()
+                      ? 'border-[#F2D680]/55 focus:border-[#D4AF37]'
+                      : 'border-[#D4AF37]/24 focus:border-[#D4AF37]'
+                  }`}
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA2A5] pointer-events-none">
+                  {isSearchingDistrict ? <Loader2 className="w-4 h-4 animate-spin text-[#D4AF37]" /> : <Search className="w-4 h-4" />}
+                </div>
               </div>
-            )}
+              <label className="mt-1.5 inline-flex items-center gap-2 text-xs text-[#9AA2A5] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={unknownDistrict}
+                  onChange={(e) => {
+                    setUnknownDistrict(e.target.checked);
+                    if (e.target.checked) {
+                      setDistrictError(null);
+                      setShowDistrictDropdown(false);
+                    }
+                  }}
+                  className="accent-[#D4AF37]"
+                />
+                <span>İlçeyi bilmiyorum (il merkezini al)</span>
+              </label>
+              {districtError && (
+                <p className="mt-1 text-[11px] text-[#FDA4AF] leading-snug">{districtError}</p>
+              )}
+              {!districtError && !unknownDistrict && !districtQuery.trim() && (
+                <p className="mt-1 text-[11px] text-[#F2D680]/85 leading-snug">
+                  Yükselen ve ev dereceleri konuma göre değişir; doğduğun ilçeyi yazıp listeden seç.
+                </p>
+              )}
+              {showDistrictDropdown && !unknownDistrict && (
+                <div className="absolute z-30 left-0 right-0 mt-1 max-h-52 overflow-y-auto rounded-xl bg-[#0B141A] border border-[#D4AF37]/35 shadow-2xl divide-y divide-[#D4AF37]/10">
+                  {districtResults.length > 0 ? (
+                    districtResults.map((loc, idx) => (
+                      <button
+                        key={`dist_${loc.city}_${loc.district || ''}_${idx}`}
+                        type="button"
+                        onClick={() => applyLocationSelection(loc)}
+                        className="w-full h-11 text-left px-3.5 text-xs hover:bg-[#D4AF37]/15 flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="min-w-0">
+                          <span className="text-[#F4EFE0] block truncate">
+                            {loc.district ? `${loc.district} · ` : ''}
+                            {loc.city} ({loc.country})
+                          </span>
+                          <span className="text-[10px] font-mono text-[#7F878B] block">
+                            {formatCoordinatesShort(loc)}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-mono text-[#9AA2A5] shrink-0">
+                          {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: loc }))}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <div className="px-3.5 py-2.5 text-[11px] text-[#9AA2A5]">
+                      {isSearchingDistrict
+                        ? 'İlçe koordinatları aranıyor...'
+                        : 'İlçe adını yazmaya devam et (ör. Kadıköy, Seyhan, Bodrum).'}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div>
@@ -530,8 +693,12 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         <div className="glass-card rounded-xl px-4 py-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/12 text-[11px]">
             <span className="font-semibold text-[#F4EFE0]">{name.trim() || 'Misafir'}</span>
-            <span className="text-[#9AA2A5]">{formatIsoDateTr(birthDate)} · {formatLocationDisplay(selectedLocation)} ·{' '}
+            <span className="text-[#9AA2A5] text-right">
+              {formatIsoDateTr(birthDate)} · {formatLocationDisplay({ ...selectedLocation, city: cityQuery.trim() || selectedLocation.city, district: unknownDistrict ? undefined : districtQuery.trim() || selectedLocation.district })} ·{' '}
               {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: selectedLocation }))}
+              <span className="block font-mono text-[10px] text-[#7F878B]">
+                {formatCoordinatesShort(selectedLocation)}
+              </span>
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">

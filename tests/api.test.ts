@@ -121,7 +121,7 @@ describe('API', () => {
         yield { event_type: 'interaction.completed' };
       };
       create.mockImplementation(({ model }) =>
-        model === 'gemini-4-hydrogen' ? new Promise(() => {}) : Promise.resolve(stream())
+        model === 'gemini-3.5-flash-lite' ? new Promise(() => {}) : Promise.resolve(stream())
       );
       const ask = async () => {
         const text = (await post('/api/oracle-stream', { dossierText: 'x' })).text();
@@ -131,7 +131,7 @@ describe('API', () => {
       expect(await ask()).toContain('"done"');
       expect(await ask()).toContain('"done"');
       expect(create.mock.calls.map(([req]) => req.model)).toEqual([
-        'gemini-4-hydrogen',
+        'gemini-3.5-flash-lite',
         'gemini-helium',
         'gemini-helium',
       ]);

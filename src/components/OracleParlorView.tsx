@@ -53,6 +53,7 @@ import {
 } from '../services/fortuneNarrativeEngine';
 import {
   PRESET_LOCATIONS,
+  formatCoordinatesShort,
   formatLocationDisplay,
   searchLocations,
 } from '../services/locationService';
@@ -1328,7 +1329,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setPartnerLocQuery(e.target.value);
                         setShowPartnerLocDropdown(true);
                       }}
-                      placeholder="İlçe / şehir"
+                      placeholder="İlçe ve şehir (ör. Kadıköy, İstanbul)"
                       className="w-full bg-[#060B10] border border-[#D4AF37]/22 rounded-xl pl-3 pr-9 h-10 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
                     />
                     <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA2A5] pointer-events-none">
@@ -1349,9 +1350,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               setPartnerLocQuery(formatLocationDisplay(loc));
                               setShowPartnerLocDropdown(false);
                             }}
-                            className="w-full text-left px-3 py-2 text-xs text-[#F4EFE0] hover:bg-[#D4AF37]/18 cursor-pointer"
+                            className="w-full text-left px-3 py-2 text-xs text-[#F4EFE0] hover:bg-[#D4AF37]/18 cursor-pointer flex items-center justify-between gap-2"
                           >
-                            {formatLocationDisplay(loc)}
+                            <span className="truncate">{formatLocationDisplay(loc)}</span>
+                            <span className="text-[10px] font-mono text-[#7F878B] shrink-0">
+                              {formatCoordinatesShort(loc)}
+                            </span>
                           </button>
                         ))}
                       </div>

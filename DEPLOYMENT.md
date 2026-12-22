@@ -7,7 +7,7 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
 | Değişken | Zorunlu mu? | Açıklama |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | Evet | Gemini API anahtarın (sunucu tarafındaki `/api/*` uç noktalarında kullanılır). |
-| `GEMINI_MODEL` | Hayır | Varsayılan hızlı ve güçlü zincir (`gemini-4-hydrogen` → `gemini-helium` → `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite`) hazırdır. İstersen buradan farklı bir Gemini model adı tanımlayarak önceliği değiştirebilirsin. |
+| `GEMINI_MODEL` | Hayır | Varsayılan hızlı ve güçlü zincir (`gemini-3.5-flash-lite` → `gemini-helium` → `gemini-4-hydrogen` → `gemini-3.1-flash-lite`) hazırdır. İstersen buradan farklı bir Gemini model adı tanımlayarak önceliği değiştirebilirsin. |
 | `APP_URL` | Hayır | Yayın adresi (isteğe bağlı). |
 
 ## 1. GitHub ile Otomatik Senkronizasyon
