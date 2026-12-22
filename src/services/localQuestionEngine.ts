@@ -1,11 +1,11 @@
 import type { BirthInput, DrawnCardState, FortuneDossier } from '../types';
 import { analyzeTarotResonance } from './deepSynthesisEngine';
 import type { PersonalSignal } from './personalSignalEngine';
-import { buildTimeframeForecasts } from './timeframeForecastEngine';
+import { buildTimeframeForecasts, type TimeframeForecast } from './timeframeForecastEngine';
 
 type TopicId = 'love' | 'money' | 'career' | 'family' | 'study' | 'health' | 'friends';
 
-interface Topic {
+export interface Topic {
   id: TopicId;
   label: string;
   pattern: RegExp;
@@ -101,7 +101,7 @@ function relevance(signal: PersonalSignal, topic: Topic): number {
   return (byPoint ? 1 : 0) + (byHouse ? 2 : 0);
 }
 
-function signalsAbout(dossier: FortuneDossier, topic?: Topic, span?: Span): PersonalSignal[] {
+export function signalsAbout(dossier: FortuneDossier, topic?: Topic, span?: Span): PersonalSignal[] {
   const { past, current, upcoming, natal } = dossier.signals;
   const days = span && SPAN_DAYS[span];
   const dated = days
@@ -131,6 +131,16 @@ function leastTold(signals: PersonalSignal[], told: string[]): PersonalSignal[] 
     .map((x) => x.signal);
 }
 
+/** The forecast of the period a question names, if it names one. */
+export function spanForecast(
+  dossier: FortuneDossier,
+  birthInput: BirthInput,
+  span?: Span
+): TimeframeForecast | null {
+  const index = span && FORECAST_INDEX[span];
+  return index === undefined ? null : buildTimeframeForecasts(birthInput, dossier)[index];
+}
+
 export interface LocalAnswer {
   text: string;
   basis: string;
@@ -157,9 +167,7 @@ export function answerQuestion(
   const second = fresh.find(
     (s) => s !== first && (!s.window || s.window.natalId !== first.window?.natalId)
   );
-  const index = span && FORECAST_INDEX[span];
-  const forecast =
-    index !== undefined && birthInput ? buildTimeframeForecasts(birthInput, dossier)[index] : null;
+  const forecast = birthInput ? spanForecast(dossier, birthInput, span) : null;
   if (!first && !forecast) return null;
 
   const parts: (string | undefined)[] = [];

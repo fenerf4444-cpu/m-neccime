@@ -486,7 +486,6 @@ export interface KarmicProfile {
   mainLifeExamNarrative: string;
   soulCompassNarrative: string;
   karmicTraps: string[];
-  promptSummary: string;
 }
 
 import type { HellenisticProfile, LiveMysticSky } from './services/hellenisticEngine';

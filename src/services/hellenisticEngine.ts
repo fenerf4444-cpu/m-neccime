@@ -58,7 +58,6 @@ export interface HellenisticProfile {
   profection: ProfectionInsight;
   patterns: AspectPatternSummary[];
   fixedStarContacts: FixedStarContact[];
-  promptSummary: string;
 }
 
 const HOUSE_TITLES: Record<number, string> = {
@@ -480,28 +479,6 @@ export function buildHellenisticProfile(
     }
   }
 
-  const patternText =
-    patterns.length > 0
-      ? patterns.map((pat) => `- ${pat.label}: ${pat.meaning}`).join('\n')
-      : '- Belirgin Stelyum veya T-Kare kalıbı yok; enerji haritaya dağılmış.';
-
-  const starText =
-    fixedStarContacts.length > 0
-      ? fixedStarContacts
-          .map((s) => `- ${s.starName} (${s.nature}) × ${s.planetTr}: ${s.starMeaning}`)
-          .join('\n')
-      : '- Kraliyet veya sert sabit yıldızlarla birebir sıkı kavuşum yok.';
-
-  const promptSummary = `HELLENİSTİK HARİTA YAPISI, PROFEKSİYON VE KALIPLAR (STELLİUM MOTORU):
-- Harita Mezhebi (Sect): ${sect}
-- Harita Yöneticisi: ${chartRulerSummary}
-- Yıllık Profeksiyon ve Yılın Efendisi: ${profection.summary}
-- Şans Noktası (Pars Fortunae): ${fortuneSign.nameTr} (${HOUSE_TITLES[fortuneHouse]}) | Ruh Noktası (Pars Spiritus): ${spiritSign.nameTr} (${HOUSE_TITLES[spiritHouse]})
-- Harita Kalıpları:
-${patternText}
-- Sabit Yıldız Temasları:
-${starText}`;
-
   return {
     sect,
     chartRulerTr: chartRulerPlanet.nameTr,
@@ -516,7 +493,6 @@ ${starText}`;
     profection,
     patterns,
     fixedStarContacts,
-    promptSummary,
   };
 }
 

@@ -27,7 +27,7 @@ import {
 import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
 import { getDailyCosmicWeather } from './services/dailyTransits';
-import { buildDeepSynthesis } from './services/deepSynthesisEngine';
+import { buildReadingFocus } from './services/readingBriefEngine';
 import {
   AiVoicePersonaId,
   speakTurkish,
@@ -619,11 +619,12 @@ export const App: React.FC = () => {
       const activeArchive = payload.archiveOverride ?? latestContextRef.current.archiveRecords;
       const archiveMemory = buildArchiveAiMemory(activeDossier, activeArchive, activeBirth);
       const accuracyCalibration = buildAccuracyAiCalibration(latestContextRef.current.reminders);
-      const expertBlock = buildDeepSynthesis(
-        activeBirth,
+      const expertBlock = buildReadingFocus(
         activeDossier,
+        activeBirth,
+        payload.userMessage ?? '',
         payload.attachedCards
-      ).promptExpertBlock;
+      );
 
       const msgId = `oracle_${Date.now()}`;
       const session = sessionRef.current;

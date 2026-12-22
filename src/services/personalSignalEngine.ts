@@ -58,6 +58,8 @@ export interface PersonalSignal {
   planetIds: string[];
   houseNumbers: number[];
   window?: TransitWindow;
+  /** Peak of the previous pass of the same transit, when there was one. */
+  earlierPeak?: Date;
 }
 
 export interface PersonalSignalReport {
@@ -69,7 +71,6 @@ export interface PersonalSignalReport {
   natal: PersonalSignal[];
   numerology: PersonalSignal[];
   all: PersonalSignal[];
-  promptBlock: string;
 }
 
 const DAY_MS = 86400000;
@@ -587,8 +588,8 @@ export function describeWindowArea(w: TransitWindow): string {
 }
 
 /** Slow planets often cross the same point two or three times; the earlier pass is worth naming. */
-function describeEarlierPass(w: TransitWindow, all: TransitWindow[]): string {
-  const earlier = all
+function findEarlierPass(w: TransitWindow, all: TransitWindow[]): TransitWindow | undefined {
+  return all
     .filter(
       (o) =>
         o.transitId === w.transitId &&
@@ -597,7 +598,6 @@ function describeEarlierPass(w: TransitWindow, all: TransitWindow[]): string {
         o.end < w.start
     )
     .at(-1);
-  return earlier ? `Aynı etki ${formatDayTr(earlier.peak, true)} civarında da yaşandı.` : '';
 }
 
 function transitSignal(
@@ -612,18 +612,21 @@ function transitSignal(
     horizon === 'today'
       ? `${capitalize(clause)}. Bu etki ${formatDayTr(w.start, true)} – ${formatDayTr(w.end, true)} arasında sürüyor.`
       : `${formatDayTr(w.peak, true)} civarında ${clause}.`;
+  const earlier = findEarlierPass(w, all);
+  const echo = earlier ? `Aynı etki ${formatDayTr(earlier.peak, true)} civarında da yaşandı.` : '';
   const distance = Math.abs(w.peak.getTime() - now.getTime()) / DAY_MS;
   return {
     id: '',
     horizon,
     basis: describeWindowBasis(w),
     title: describeWindowHeadline(w, tense),
-    story: [opening, describeEarlierPass(w, all)].filter(Boolean).join(' '),
+    story: [opening, echo].filter(Boolean).join(' '),
     advice: describeWindowAdvice(w),
     weight: windowWeight(w) / (1 + distance / 150),
     planetIds: w.natalId === 'asc' || w.natalId === 'mc' ? [w.transitId] : [w.transitId, w.natalId],
     houseNumbers: w.natalHouse ? [w.natalHouse] : [],
     window: w,
+    earlierPeak: earlier?.peak,
   };
 }
 
@@ -789,25 +792,5 @@ export function buildPersonalSignals(params: {
   );
   const lead = transitLead || [...natal, ...numbers].sort((a, b) => b.weight - a.weight)[0];
 
-  const line = (s: PersonalSignal) => `- [${s.id}] ${s.basis}. Anlamı: ${s.story}`;
-  const section = (title: string, list: PersonalSignal[]) =>
-    list.length > 0 ? `${title}:\n${list.map(line).join('\n')}` : '';
-
-  const promptBlock = [
-    'KİŞİYE ÖZEL SİNYALLER (HESAPLANMIŞ TARİH VE AÇILAR; OKUMANIN ANA KAYNAĞI):',
-    `BUGÜNÜN TARİHİ: ${formatDayTr(now, true)}`,
-    `AÇILIŞ SİNYALİ: [${lead.id}]`,
-    timeUnknown
-      ? 'DOĞUM SAATİ BİLİNMİYOR: ev, yükselen, tepe noktası ve Ay derecesi hesaplanamaz. Bunlardan söz etme.'
-      : '',
-    section('ŞU AN ETKİN', current),
-    section('SON 12 AYDA YAŞANAN', past),
-    section('ÖNÜMÜZDEKİ 12 AY', upcoming),
-    section('DOĞUŞTAN GELEN', natal),
-    section('SAYILAR VE YAŞ DÖNGÜSÜ', numbers),
-  ]
-    .filter(Boolean)
-    .join('\n');
-
-  return { lead, past, current, upcoming, natal, numerology: numbers, all, promptBlock };
+  return { lead, past, current, upcoming, natal, numerology: numbers, all };
 }

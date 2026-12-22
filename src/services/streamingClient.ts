@@ -8,6 +8,30 @@ function describeFailure(failure: { error?: string; retryAt?: string }, fallback
   return `${message} ${day} saat ${when} civarında yenilenir.`;
 }
 
+const RETRY_DELAYS_MS = [1_000, 3_000];
+
+/** A dropped connection is usually over in a moment, so the request is sent again before giving up. */
+async function postWithRetry(url: string, payload: unknown, signal?: AbortSignal): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+        body: JSON.stringify(payload),
+        signal,
+      });
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (attempt >= RETRY_DELAYS_MS.length) {
+        throw new Error(
+          'Yapay zekâ sunucusuna ulaşılamadı. İnternet bağlantını, VPN ya da reklam engelleyiciyi kontrol et.'
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
+    }
+  }
+}
+
 export interface SseCallbacks<TMeta = Record<string, unknown>> {
   onDelta: (textChunk: string, accumulated: string) => void;
   onDone: (fullText: string, meta: TMeta) => void;
@@ -24,12 +48,7 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
   callbacks: SseCallbacks<TMeta>,
   signal?: AbortSignal
 ): Promise<void> {
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify(payload),
-    signal,
-  });
+  const res = await postWithRetry(url, payload, signal);
 
   if (!res.ok) {
     let errMsg = 'Sunucu yanıt vermekte gecikti. Lütfen tekrar dene.';
