@@ -31,6 +31,10 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
    - Functions Directory: `netlify/functions` (`api.ts`)
 3. **Site configuration → Environment variables** kısmına `GEMINI_API_KEY` (ve istersen `GEMINI_MODEL`) değerini ekle ve **Deploy site** et.
 
+Kendi anahtarın yoksa Netlify, Gemini isteklerini takım kredinden ödeyebilir. Kredi bitince takımdaki **bütün siteler durur**, bu yüzden varsayılan olarak kapalıdır. Bilerek açmak için `ALLOW_NETLIFY_AI_GATEWAY=true` ekle.
+
+Google girişi için yayın adresini Firebase Console'da **Authentication → Settings → Authorized domains** listesine ekle.
+
 ## 4. Yerel Bilgisayarda Çalıştırma
 ```bash
 cp .env.example .env

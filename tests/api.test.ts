@@ -37,6 +37,18 @@ describe('API', () => {
     expect((await res.json()).narration).toBe('Merhaba');
   });
 
+  it('does not spend Netlify team credits unless allowed', async () => {
+    vi.stubEnv('NETLIFY_AI_GATEWAY_KEY', 'k');
+    vi.stubEnv('GOOGLE_GEMINI_BASE_URL', 'https://gateway.example');
+    create.mockResolvedValue(answer);
+    const ask = () => post('/api/oracle', { mode: 'chat', dossierText: 'x' });
+    expect((await ask()).status).toBe(503);
+    expect(create).not.toHaveBeenCalled();
+    vi.stubEnv('ALLOW_NETLIFY_AI_GATEWAY', 'true');
+    expect((await ask()).status).toBe(200);
+    vi.unstubAllEnvs();
+  });
+
   it('falls through to the next model when one is missing or returns broken JSON', async () => {
     create
       .mockRejectedValueOnce(new Error('404 NOT_FOUND model'))
