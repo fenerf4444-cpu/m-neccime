@@ -55,6 +55,7 @@ import {
   PRESET_LOCATIONS,
   formatCoordinatesShort,
   formatLocationDisplay,
+  resolveTypedLocation,
   searchLocations,
 } from '../services/locationService';
 import {
@@ -226,6 +227,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   const [partnerLocResults, setPartnerLocResults] = useState<LocationCoordinates[]>(PRESET_LOCATIONS);
   const [showPartnerLocDropdown, setShowPartnerLocDropdown] = useState(false);
   const [isSearchingPartnerLoc, setIsSearchingPartnerLoc] = useState(false);
+  const [isResolvingPartnerLoc, setIsResolvingPartnerLoc] = useState(false);
+  const [partnerLocError, setPartnerLocError] = useState<string | null>(null);
 
   const partnerDropdownRef = useRef<HTMLDivElement>(null);
   const scrollEndRef = useRef<HTMLDivElement>(null);
@@ -346,15 +349,36 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
     }
   };
 
-  const handleLoveSubmit = (e: React.FormEvent) => {
+  /** Coordinates for the typed partner place, or null when it has no exact match. */
+  const resolvePartnerLocation = async (): Promise<LocationCoordinates | null> => {
+    const typed = partnerLocQuery.trim();
+    if (typed === formatLocationDisplay(partnerLocation)) return partnerLocation;
+    const parts = typed.replace(/\s*\([^)]*\)\s*$/, '').split(',').map((p) => p.trim()).filter(Boolean);
+    return parts.length > 1
+      ? resolveTypedLocation(partnerLocation, parts[1], parts[0])
+      : resolveTypedLocation(partnerLocation, parts[0] ?? '');
+  };
+
+  const handleLoveSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isThinking) return;
+    if (isThinking || isResolvingPartnerLoc) return;
+    setPartnerLocError(null);
+    setIsResolvingPartnerLoc(true);
+    const location = await resolvePartnerLocation();
+    setIsResolvingPartnerLoc(false);
+    if (!location) {
+      setPartnerLocError('Bu yerin konumunu bulamadım. “İlçe, şehir” biçiminde yaz veya listeden seç.');
+      return;
+    }
+    setPartnerLocation(location);
+    setPartnerLocQuery(formatLocationDisplay(location));
+    setShowPartnerLocDropdown(false);
     playOrbChime();
     const partnerInput: BirthInput = {
       name: partnerName.trim() || 'Aklımdaki Kişi',
       birthDate: partnerDate,
       birthTime: partnerUnknownTime ? '12:00' : partnerTime || '12:00',
-      location: partnerLocation,
+      location,
       houseSystem: 'placidus',
       ayanamsa: 'lahiri',
       timeUnknown: partnerUnknownTime,
@@ -1316,6 +1340,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setPartnerTime(n.input.birthTime);
                         setPartnerUnknownTime(Boolean(n.input.timeUnknown));
                         setPartnerLocation(n.input.location);
+                        setPartnerLocError(null);
                         setPartnerLocQuery(formatLocationDisplay(n.input.location));
                       }}
                       className="px-2.5 h-7 rounded-lg border border-[#D4AF37]/22 bg-[#0D1A1F] hover:border-[#34D399] text-[11px] text-[#F4EFE0] whitespace-nowrap shrink-0 cursor-pointer"
@@ -1342,6 +1367,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       onFocus={() => setShowPartnerLocDropdown(true)}
                       onChange={(e) => {
                         setPartnerLocQuery(e.target.value);
+                        setPartnerLocError(null);
                         setShowPartnerLocDropdown(true);
                       }}
                       placeholder="İlçe ve şehir (ör. Kadıköy, İstanbul)"
@@ -1362,6 +1388,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                             type="button"
                             onClick={() => {
                               setPartnerLocation(loc);
+                              setPartnerLocError(null);
                               setPartnerLocQuery(formatLocationDisplay(loc));
                               setShowPartnerLocDropdown(false);
                             }}
@@ -1406,9 +1433,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                   </div>
                 </div>
 
+                {partnerLocError && (
+                  <p role="alert" className="text-[11px] text-[#FDA4AF] leading-snug">{partnerLocError}</p>
+                )}
+
                 <button
                   type="submit"
-                  disabled={isThinking}
+                  disabled={isThinking || isResolvingPartnerLoc}
                   className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-xs font-bold cursor-pointer"
                 >
                   Uyum Analizini Başlat

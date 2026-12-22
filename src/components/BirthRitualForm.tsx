@@ -11,6 +11,7 @@ import {
   PRESET_LOCATIONS,
   formatCoordinatesShort,
   formatLocationDisplay,
+  resolveTypedLocation,
   searchLocations,
 } from '../services/locationService';
 import { AI_VOICE_PERSONAS, AiVoicePersonaId } from '../services/speechService';
@@ -109,6 +110,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   const [districtResults, setDistrictResults] = useState<LocationCoordinates[]>([]);
   const [showDistrictDropdown, setShowDistrictDropdown] = useState(false);
   const [isSearchingDistrict, setIsSearchingDistrict] = useState(false);
+  const [isResolvingLocation, setIsResolvingLocation] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
   /** Date, place and time (or "unknown") are all given, so a chart can be calculated. */
@@ -219,42 +221,58 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
     setShowDistrictDropdown(false);
   };
 
-  const buildInput = (): BirthInput => {
-    const cleanDistrict = unknownDistrict ? undefined : districtQuery.trim() || selectedLocation.district;
-    return {
-      name: name.trim() || 'Misafir',
-      birthDate,
-      birthTime: unknownTime ? '12:00' : birthTime || '12:00',
-      timeUnknown: unknownTime,
-      location: {
-        ...selectedLocation,
-        city: cityQuery.trim() || selectedLocation.city,
-        district: cleanDistrict,
-      },
-      houseSystem: 'placidus',
-      ayanamsa: 'lahiri',
-    };
-  };
+  const buildInput = (location: LocationCoordinates = selectedLocation): BirthInput => ({
+    name: name.trim() || 'Misafir',
+    birthDate,
+    birthTime: unknownTime ? '12:00' : birthTime || '12:00',
+    timeUnknown: unknownTime,
+    location,
+    houseSystem: 'placidus',
+    ayanamsa: 'lahiri',
+  });
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  /** The input with coordinates that belong to the typed place, or null after showing what to fix. */
+  const resolveInput = async (missingDistrictMessage: string): Promise<BirthInput | null> => {
+    if (isResolvingLocation) return null;
     if (!unknownDistrict && !districtQuery.trim()) {
-      setDistrictError('Doğum haritasında yükselen ve ev dereceleri için doğduğun ilçeyi yaz veya listeden seç.');
-      return;
+      setDistrictError(missingDistrictMessage);
+      return null;
     }
     setDistrictError(null);
-    const payload = buildInput();
+    setIsResolvingLocation(true);
+    const location = await resolveTypedLocation(
+      selectedLocation,
+      cityQuery,
+      unknownDistrict ? undefined : districtQuery
+    );
+    setIsResolvingLocation(false);
+    if (!location) {
+      setDistrictError(
+        unknownDistrict
+          ? 'Bu şehrin konumunu bulamadım. Şehri listeden seç.'
+          : 'Bu ilçenin konumunu bulamadım. Listeden seç veya “İlçeyi bilmiyorum” kutusunu işaretle.'
+      );
+      return null;
+    }
+    setSelectedLocation(location);
+    return buildInput(location);
+  };
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const payload = await resolveInput(
+      'Doğum haritasında yükselen ve ev dereceleri için doğduğun ilçeyi yaz veya listeden seç.'
+    );
+    if (!payload) return;
     onSaveProfile(payload, relationTag);
     onSubmit(payload, unknownTime);
   };
 
-  const handleQuickSave = () => {
-    if (!unknownDistrict && !districtQuery.trim()) {
-      setDistrictError('Kaydetmek için önce doğduğun ilçeyi yaz veya “İlçeyi bilmiyorum” kutusunu işaretle.');
-      return;
-    }
-    setDistrictError(null);
-    const payload = buildInput();
+  const handleQuickSave = async () => {
+    const payload = await resolveInput(
+      'Kaydetmek için önce doğduğun ilçeyi yaz veya “İlçeyi bilmiyorum” kutusunu işaretle.'
+    );
+    if (!payload) return;
     onSaveProfile(payload, relationTag);
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 1800);
@@ -392,6 +410,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                   onChange={(e) => {
                     const nextCity = e.target.value;
                     setCityQuery(nextCity);
+                    setDistrictError(null);
                     setShowCityDropdown(true);
                     if (nextCity.trim().toLocaleLowerCase('tr-TR') !== selectedLocation.city.toLocaleLowerCase('tr-TR')) {
                       setDistrictQuery('');
@@ -474,7 +493,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                 <span>İlçeyi bilmiyorum (il merkezini al)</span>
               </label>
               {districtError && (
-                <p className="mt-1 text-[11px] text-[#FDA4AF] leading-snug">{districtError}</p>
+                <p role="alert" className="mt-1 text-[11px] text-[#FDA4AF] leading-snug">{districtError}</p>
               )}
               {!districtError && !unknownDistrict && !districtQuery.trim() && (
                 <p className="mt-1 text-[11px] text-[#F2D680]/85 leading-snug">
@@ -706,7 +725,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/12 text-[11px]">
             <span className="font-semibold text-[#F4EFE0]">{name.trim() || 'Misafir'}</span>
             <span className="text-[#9AA2A5] text-right">
-              {formatIsoDateTr(birthDate)} · {formatLocationDisplay({ ...selectedLocation, city: cityQuery.trim() || selectedLocation.city, district: unknownDistrict ? undefined : districtQuery.trim() || selectedLocation.district })} ·{' '}
+              {formatIsoDateTr(birthDate)} · {formatLocationDisplay(selectedLocation)} ·{' '}
               {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: selectedLocation }))}
               <span className="block font-mono text-[10px] text-[#7F878B]">
                 {formatCoordinatesShort(selectedLocation)}
@@ -739,7 +758,8 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           <button
             type="button"
             onClick={handleQuickSave}
-            className="h-11 px-4 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#34D399] text-xs font-semibold text-[#F4EFE0] flex items-center justify-center gap-1.5 cursor-pointer"
+            disabled={isResolvingLocation}
+            className="disabled:opacity-60 h-11 px-4 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#34D399] text-xs font-semibold text-[#F4EFE0] flex items-center justify-center gap-1.5 cursor-pointer"
           >
             {savedNotice ? (
               <>
@@ -757,7 +777,8 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
 
           <button
             type="submit"
-            className="h-11 px-6 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B89226] hover:from-[#F2D680] hover:to-[#D4AF37] text-[#060A0E] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-[0_12px_28px_-8px_rgba(212,175,55,0.5)]"
+            disabled={isResolvingLocation}
+            className="disabled:opacity-60 h-11 px-6 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B89226] hover:from-[#F2D680] hover:to-[#D4AF37] text-[#060A0E] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer shadow-[0_12px_28px_-8px_rgba(212,175,55,0.5)]"
           >
             <span>Haritamı Aç</span>
             <ArrowRight className="w-4 h-4" />

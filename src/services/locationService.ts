@@ -85,3 +85,58 @@ export async function searchLocations(
     return localMatches;
   }
 }
+
+function normalizePlaceName(name: string | undefined): string {
+  return (name || '')
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .trim();
+}
+
+function isSamePlaceName(name: string | undefined, typed: string): boolean {
+  const target = normalizePlaceName(typed);
+  // Preset districts can carry two names, such as "Konak / Merkez".
+  return [name || '', ...(name || '').split('/')].some((part) => normalizePlaceName(part) === target);
+}
+
+/**
+ * Finds the coordinates for a city and district the person typed without picking from the list.
+ * Returns null when no exact match exists, so a chart is never cast for the earlier selection.
+ * Leave the district out to get the city centre.
+ */
+export async function resolveTypedLocation(
+  selected: LocationCoordinates,
+  city: string,
+  district?: string
+): Promise<LocationCoordinates | null> {
+  const typedCity = city.trim();
+  const typedDistrict = district?.trim() || '';
+  if (!typedCity) return null;
+
+  if (isSamePlaceName(selected.city, typedCity) && isSamePlaceName(selected.district, typedDistrict)) {
+    return selected;
+  }
+
+  if (typedDistrict) {
+    const found = await searchLocations(typedDistrict, typedCity);
+    return (
+      found.find(
+        (loc) => isSamePlaceName(loc.city, typedCity) && isSamePlaceName(loc.district, typedDistrict)
+      ) ?? null
+    );
+  }
+
+  const found = await searchLocations(typedCity);
+  const inCity = found.filter((loc) => isSamePlaceName(loc.city, typedCity));
+  const centre =
+    inCity.find((loc) => !loc.district || isSamePlaceName(loc.district, typedCity)) ??
+    inCity.find((loc) => isSamePlaceName(loc.district, 'merkez')) ??
+    inCity[0] ??
+    // Outside Türkiye the geocoder files a city under its state, such as Münih under Bavyera.
+    found.find((loc) => !loc.country.startsWith('Türkiye') && isSamePlaceName(loc.district, typedCity));
+  if (!centre) return null;
+  const isListedAsCity = isSamePlaceName(centre.city, typedCity);
+  return { ...centre, city: isListedAsCity ? centre.city : typedCity, district: undefined };
+}
