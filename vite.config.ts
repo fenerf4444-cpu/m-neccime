@@ -65,12 +65,30 @@ function aistudioMediaPlugin(): Plugin {
 }
 // LINT.ThenChange(//depot/google3/java/com/google/alkali/boq/makersuite/applet_dev_service/templates/initializers/react_theme/vite.config.ts:aistudio_media_plugin)
 
+function disableViteClientWsPlugin(): Plugin {
+  return {
+    name: 'vite-plugin-disable-client-ws',
+    apply: 'serve',
+    enforce: 'post',
+    transform(code, id) {
+      if (id.includes('vite/dist/client/client.mjs') || id.endsWith('/@vite/client')) {
+        return code.replace(
+          /transport\.connect\(createHMRHandler\(handleMessage\)\);?/,
+          '/* HMR WebSocket disabled in this runtime */'
+        );
+      }
+      return null;
+    },
+  };
+}
+
 export default defineConfig(() => {
   return {
     plugins: [
       react(),
       tailwindcss(),
       aistudioMediaPlugin(),
+      disableViteClientWsPlugin(),
       VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
@@ -140,7 +158,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -163,6 +181,7 @@ export default defineConfig(() => {
     },
     server: {
       hmr: false,
+      ws: false as const,
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };
