@@ -795,6 +795,7 @@ export function buildPersonalSignals(params: {
 
   const promptBlock = [
     'KİŞİYE ÖZEL SİNYALLER (HESAPLANMIŞ TARİH VE AÇILAR; OKUMANIN ANA KAYNAĞI):',
+    `BUGÜNÜN TARİHİ: ${formatDayTr(now, true)}`,
     `AÇILIŞ SİNYALİ: [${lead.id}]`,
     timeUnknown
       ? 'DOĞUM SAATİ BİLİNMİYOR: ev, yükselen, tepe noktası ve Ay derecesi hesaplanamaz. Bunlardan söz etme.'

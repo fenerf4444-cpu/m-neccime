@@ -68,6 +68,8 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
       if (evt.type === 'delta' && typeof evt.text === 'string' && evt.text.length > 0) {
         accumulated += evt.text;
         callbacks.onDelta(evt.text, accumulated);
+      } else if (evt.type === 'reset') {
+        accumulated = '';
       } else if (evt.type === 'done') {
         doneFired = true;
         callbacks.onDone(

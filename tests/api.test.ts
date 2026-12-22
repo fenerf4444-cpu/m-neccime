@@ -127,6 +127,21 @@ describe('API', () => {
     expect(text).not.toContain('"done"');
   });
 
+  it('lets another model start over when one stops half-way', async () => {
+    const stream = (events: object[]) =>
+      (async function* () {
+        yield* events;
+      })();
+    const delta = (text: string) => ({ event_type: 'step.delta', delta: { type: 'text', text } });
+    create
+      .mockResolvedValueOnce(stream([delta('Uzun bir cümlenin yarısında kesilen ilk cevap')]))
+      .mockResolvedValueOnce(stream([delta('Tam cevap burada.'), { event_type: 'interaction.completed' }]));
+    const text = await (await post('/api/oracle-stream', { dossierText: 'x' })).text();
+    const events = text.split('\n\n').filter(Boolean).map((line) => JSON.parse(line.slice(6)));
+    expect(events.map((e) => e.type)).toContain('reset');
+    expect(events.at(-1)).toMatchObject({ type: 'done', fullText: 'Tam cevap burada.' });
+  });
+
   it('moves on from a model that never starts answering, then skips it', async () => {
     vi.useFakeTimers();
     try {
