@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { buildReadingFocus } from '../services/readingBriefEngine';
 import { buildLocalTarotReading } from '../services/localQuestionEngine';
 import { motion, AnimatePresence } from 'motion/react';
 import { BirthInput, DrawnCardState, FortuneDossier, TarotCard, TarotSpreadConfig } from '../types';
@@ -151,7 +152,6 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
     setReadingResult(null);
     setStreamVerdict('');
 
-    const deepWithCards = buildDeepSynthesis(birthInput, dossier, drawn);
     const tarotSummary = drawn
       .map(
         (dc) =>
@@ -172,7 +172,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
           question: question.trim() || undefined,
           spreadName: activeSpread.nameTr,
           dossierText: dossier.promptDossierText,
-          expertBlock: deepWithCards.promptExpertBlock,
+          expertBlock: buildReadingFocus(dossier, birthInput, question, drawn),
           tarotSummary,
           archiveMemory,
           accuracyCalibration,

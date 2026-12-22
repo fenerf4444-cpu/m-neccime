@@ -76,7 +76,6 @@ export interface DeepSynthesisReport {
   crossSystemConflicts: string[];
   crossSystemReinforcements: string[];
   tarotAnalysis?: TarotCrossAnalysis;
-  promptExpertBlock: string;
 }
 
 const HOUSE_DOMAIN_TR: Record<number, string> = {
@@ -570,40 +569,6 @@ export function buildDeepSynthesis(
       ? analyzeTarotResonance(drawnCards, dossier)
       : undefined;
 
-  const promptExpertBlock = `=== DERİN ÇAPRAZ SENTEZ ALGORİTMASI (GERÇEK VERİ — SIFIR UYDURMA) ===
-NATAL İMZA & EVLER:
-- Baskın Element: ${dominantElement}${missingElement ? ` | EKSİK Element (Kör Nokta): ${missingElement}` : ' | Eksik element yok'} | Baskın Nitelik: ${dominantModality}
-${timeKnown ? `- Yükselen Yöneticisi: ${ascRulerPlacement}
-- Köşe (Angular) Gezegenler: ${angularPlanets.join(', ') || 'Yok'}
-` : ''}- Stelyum / Yoğunlaşma: ${stelliumSummary}
-- En Keskin 5 Açı (orb): ${tightestAspects.join(' ; ') || 'Yok'}
-- Doğumda Retro: ${retrogradePlanets.join(', ') || 'Yok'}${
-    timeKnown
-      ? `\n- En Güçlü Ev: ${strongestHouse?.house}. ev (${strongestHouse?.domainTitle}) | En Kırılgan Ev: ${fragileHouse ? `${fragileHouse.house}. ev (${fragileHouse.domainTitle})` : 'Belirgin yok'}`
-      : ''
-  }
-
-NUMEROLOJİ × KARAKTER:
-- Yaşam Yolu: ${lifePathDigit} | Kişisel Yıl: ${personalYearDigit} | Kişisel Ay: ${personalMonthDigit} | Kişisel Gün: ${personalDayDigit}
-- Karmik Borç Sayısı: ${dossier.numerology.karmicDebts.length} | Eksik Harf Özelliği: ${dossier.numerology.missingTraits.length}${timeKnown ? `\n- Human Design: ${dossier.humanDesign.energyType} (${dossier.humanDesign.profile}) · Otorite: ${dossier.humanDesign.innerAuthorityTr}` : ''}
-- Enneagram: Tip ${dossier.enneagram.type}w${dossier.enneagram.wing} (Korku: ${dossier.enneagram.info.coreFear})
-- Ebced Baskın Unsur: ${dossier.ebced.dominantElement} (Kebir: ${dossier.ebced.kebirTotal})
-
-ZAMANSAL GÖKYÜZÜ ÇEKİMLERİ (BUGÜN / 7 GÜN / 30 GÜN):
-- Bugün (${todayPull.dateLabel}): İvme ${todayPull.netMomentum >= 0 ? '+' : ''}${todayPull.netMomentum} | Çekim: ${todayPull.peakPullSummary} | Risk: ${todayPull.dominantRiskSummary}
-- Bu Hafta Zirve (${weekPeak.dateLabel}): ${weekPeak.peakPullSummary} (İvme +${weekPeak.netMomentum})
-- Bu Hafta Gerilim (${weekFriction.dateLabel}): ${weekFriction.dominantRiskSummary} (İvme ${weekFriction.netMomentum})
-- Bu Ay Zirve (${monthPeak.dateLabel}): ${monthPeak.peakPullSummary}
-- Bu Ay Gerilim (${monthFriction.dateLabel}): ${monthFriction.dominantRiskSummary}
-- Ay Fazı: ${dossier.liveSky.moonPhaseName}${timeKnown ? ` | Yıllık Profeksiyon Evi: ${dossier.hellenisticProfile.profection.profectedHouse}. ev (${HOUSE_DOMAIN_TR[dossier.hellenisticProfile.profection.profectedHouse] || ''})` : ''}
-
-ÇAPRAZ ÇATIŞMALAR:
-${conflicts.length > 0 ? conflicts.map((c) => `- ${c}`).join('\n') : '- Sistemler büyük ölçüde uyumlu akıyor.'}
-ÇAPRAZ ONAYLAR:
-${reinforcements.length > 0 ? reinforcements.map((r) => `- ${r}`).join('\n') : '- Tek yönlü baskın tekrar yok.'}${
-    tarotAnalysis ? `\n\n${tarotAnalysis.promptMatrixText}` : ''
-  }`;
-
   return {
     natalSignature: {
       dominantElement,
@@ -636,6 +601,5 @@ ${reinforcements.length > 0 ? reinforcements.map((r) => `- ${r}`).join('\n') : '
     crossSystemConflicts: conflicts,
     crossSystemReinforcements: reinforcements,
     tarotAnalysis,
-    promptExpertBlock,
   };
 }

@@ -1,16 +1,13 @@
 import { getBirthUtcOffset } from './timezoneService';
 import {
   BirthInput,
-  HouseCusp,
   PlanetId,
-  PlanetPosition,
   WesternChartResult,
   ZodiacSignInfo,
 } from '../types';
 import {
   ZODIAC_SIGNS,
   calculateAyanamsa,
-  calculateJulianDay,
   calculatePlanetaryPositions,
   getHouseForLongitude,
   normalizeDegrees,
@@ -70,7 +67,6 @@ export interface StelliumSynthesis {
   arabicParts: ArabicPartEntry[];
   midpointHits: MidpointHit[];
   progressions: SecondaryProgressionReport;
-  promptSummary: string;
 }
 
 const HOUSE_DOMAIN_SHORT: Record<number, string> = {
@@ -519,31 +515,9 @@ export function buildStelliumSynthesis(
   const midpointHits = computeMidpointContacts(chart);
   const progressions = computeSecondaryProgressions(input, chart);
 
-  const partsLines = arabicParts.map((ap) => `- ${ap.interpretation}`).join('\n');
-  const midpointLines =
-    midpointHits.length > 0
-      ? midpointHits.map((m) => `- ${m.bluntMeaning}`).join('\n')
-      : '- Doğum haritasında ana gezegen orta noktalarına doğrudan sıkı dokunan çarpışma yok.';
-  const progAspectLines =
-    progressions.progressedAspects.length > 0
-      ? progressions.progressedAspects.map((pa) => `- ${pa.meaning}`).join('\n')
-      : '- İlerletilmiş gezegenlerden doğuma milimetrik sert darbe yok; ana yönü Progresif Ay fazı belirliyor.';
-
-  const promptSummary = `STELLİUM İLERİ ANALİZ KATMANLARI (ARAP NOKTALARI, ORTA NOKTALAR VE İKİNCİL PROGRESYONLAR):
-1. GENİŞLETİLMİŞ ARAP NOKTALARI:
-${partsLines}
-
-2. KRİTİK GEZEGEN ORTA NOKTALARI (MİDPOİNTS):
-${midpointLines}
-
-3. İKİNCİL PROGRESYONLAR (GÜNCEL İÇSEL SAAT VE GELİŞİM DÖNGÜSÜ):
-- ${progressions.summary}
-${progAspectLines}`;
-
   return {
     arabicParts,
     midpointHits,
     progressions,
-    promptSummary,
   };
 }

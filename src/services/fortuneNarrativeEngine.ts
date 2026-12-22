@@ -1,6 +1,4 @@
 import {
-  AspectData,
-  AstrologicalChapterFact,
   BirthInput,
   FortuneDossier,
   HouseStrengthInsight,
@@ -12,6 +10,7 @@ import {
   WesternChartResult,
   ZodiacSignId,
 } from '../types';
+import { buildReadingBrief } from './readingBriefEngine';
 import { generateWesternChart } from './astronomyEngine';
 import { generateVedicChart } from './vedicEngine';
 import { computePersonalTransits, getCosmicWeatherForDate } from './dailyTransits';
@@ -128,41 +127,6 @@ const HOUSE_DOMAIN_TITLES: Record<number, string> = {
   11: 'Sosyal Çevre, Dostlar ve Büyük Hedefler Alanı',
   12: 'Bilinçaltı, Kayıplar, Gizli Düşmanlar ve Arınma Alanı',
 };
-
-function describeNatalAspectProjection(asp: AspectData, timeUnknown: boolean): string {
-  const label = (p: PlanetPosition) =>
-    timeUnknown ? p.nameTr : `${p.nameTr} (${HOUSE_DOMAIN_TITLES[p.house]})`;
-  const pair = `${label(asp.planet1)} — ${label(asp.planet2)}`;
-
-  if (asp.type === 'square') {
-    return `SERT KARE İZDÜŞÜM [${pair}]: İki alan arasında sürekli sürtüşme, sabırsızlık, dış engeller ve kriz anlarında ani kopuş ya da çatışma üretir.`;
-  }
-  if (asp.type === 'opposition') {
-    return `KARŞIT GERİLİM İZDÜŞÜMÜ [${pair}]: Karşındaki kişiler veya olaylarla iki uç arasında gidip gelme, güç çekişmesi ve yüzleşme yaratır.`;
-  }
-  if (asp.type === 'conjunction') {
-    return `YOĞUN KAVUŞUM İZDÜŞÜMÜ [${pair}]: İki gezegen enerjisini tek noktaya yığar; gölgesi abartılıysa kriz, doğru yönetilirse büyük odak gücü verir.`;
-  }
-  if (asp.type === 'trine') {
-    return `ÜÇGEN AKIŞ İZDÜŞÜMÜ [${pair}]: Bu iki yaşam alanı birbirini doğal ve zahmetsiz destekler, bazen aşırı rahatlığa bile itebilir.`;
-  }
-  return `SEKSTİL FIRSAT İZDÜŞÜMÜ [${pair}]: Doğru hamle yapıldığında iki alan arasında pratik çıkış kapısı açar.`;
-}
-
-function describeTransitFlavor(
-  transitName: string,
-  natalName: string,
-  natalArea: string,
-  nature: string
-): string {
-  if (nature === 'Uyumlu') {
-    return `${transitName} enerjisi doğuştan gelen ${natalName}${natalArea} yönünle uyumlu akıyor; doğru adımlarda fırsat kapısı açılır.`;
-  }
-  if (nature === 'Zorlayıcı') {
-    return `UYARI — ${transitName}, doğum haritandaki ${natalName}${natalArea} noktasına sert temas kuruyor; ertelenen pürüz, gerilim, kayıp riski veya sabır taşması çıkarabilir.`;
-  }
-  return `${transitName} tam da senin ${natalName}${natalArea} noktanın üzerinden geçiyor; bu konuda kaçınılmaz bir yüzleşme ve yeni döngü başlıyor.`;
-}
 
 function findPlanet(planets: PlanetPosition[], id: string): PlanetPosition | undefined {
   return planets.find((p) => p.id === id);
@@ -299,15 +263,6 @@ function buildKarmicProfile(
     karmicTraps.push('Statü/Otorite karması: Dışarıya güçlü görünme hırsı yüzünden özel hayatını ve ruh sağlığını yıpratma riski yüksek.');
   }
 
-  const satVedicNote = !timeUnknown && vedic.doshas.some((d) => d.isPresent && !d.isCancelled)
-    ? ' Vedik haritada aktif karma düğümleri de bu sorumluluğu derinleştiriyor.'
-    : '';
-
-  const promptSummary = `GEÇMİŞ YAŞAM KARMİK BORCU VE ANA YAŞAM SINAVI (GÜNEY AY DÜĞÜMÜ & SATÜRN):
-- Geçmiş Yaşam Karmik Borcu (Güney Ay Düğümü): ${pastLifeDebtNarrative}
-- Bu Yaşamdaki Ana Sınav (Satürn): ${mainLifeExamNarrative}${satVedicNote}
-- Ruhsal Çıkış Pusulası (Kuzey Ay Düğümü): ${soulCompassNarrative}
-- Tekrar Eden Karmik Tuzaklar: ${karmicTraps.join(' | ')}`;
 
   return {
     southNodeSignTr: ketu.tropicalSign.nameTr,
@@ -326,7 +281,6 @@ function buildKarmicProfile(
     mainLifeExamNarrative,
     soulCompassNarrative,
     karmicTraps,
-    promptSummary,
   };
 }
 
@@ -352,8 +306,6 @@ export function buildFortuneDossier(
   /** " (area)" suffix of a house, left out when the birth time is unknown. */
   const areaNote = (house: number) =>
     isTimeApproximate ? '' : ` (${HOUSE_DOMAIN_TITLES[house] || 'Yaşam Alanı'})`;
-  const findNatalHouse = (planetNameTr: string) =>
-    western.planets.find((p) => p.nameTr === planetNameTr)?.house || 1;
 
   const moonSidIdx = moonNatal.siderealSign.index;
 
@@ -364,7 +316,7 @@ export function buildFortuneDossier(
   const sensitivePlanet = sortedBala[sortedBala.length - 1];
 
   // Active Yogas & Doshas
-  const activeYogas = vedic.yogas.filter((y) => y.isPresent);
+
   const activeDoshas = vedic.doshas.filter((d) => d.isPresent);
 
   const nowSat = findPlanet(weatherToday.dailyTransits, 'saturn')!;
@@ -430,30 +382,11 @@ export function buildFortuneDossier(
     };
   });
 
-  const planetHousePlacementsText = western.planets
-    .filter((p) => p.id !== 'chiron' && (p.id !== 'moon' || moonSignCertain))
-    .map((p) => {
-      const domain = HOUSE_DOMAIN_TITLES[p.house] || 'Yaşam Alanı';
-      const dignityNote =
-        p.dignity === 'Düşüş' || p.dignity === 'Zararlı'
-          ? `${p.dignity} (zorlanan/yaralı konum — bu alanda sınanma ve hayal kırıklığı riski yüksek)`
-          : p.dignity === 'Yönetici' || p.dignity === 'Yücelim'
-          ? `${p.dignity} (çok güçlü konum)`
-          : 'Dengeli';
-      const retroNote = p.isRetrograde ? ', DOĞUMDA GERİ HAREKETTE (gecikme ve içe dönüklük)' : '';
-      return `- ${p.nameTr}: ${p.tropicalSign.nameTr} burcunda${isTimeApproximate ? '' : ` | ${domain}`} | Durum: ${dignityNote}${retroNote}`;
-    })
-    .join('\n');
-
   // Only the Moon moves far enough in a day to make its aspects unknown.
   const tightAspects = western.aspects
     .filter((a) => !isTimeApproximate || (a.planet1.id !== 'moon' && a.planet2.id !== 'moon'))
     .slice(0, 10);
   const hardAspects = tightAspects.filter((a) => a.nature === 'Zorlayıcı');
-  const aspectsProjectionText = tightAspects
-    .map((asp) => `- ${describeNatalAspectProjection(asp, isTimeApproximate)}`)
-    .join('\n');
-
   const shadowWarnings: string[] = [];
   if (hardAspects.length > 0) {
     hardAspects.slice(0, 3).forEach((a) => {
@@ -526,13 +459,6 @@ export function buildFortuneDossier(
     }`;
   }
 
-  const todayHardHits = todayTransits
-    .filter((t) => t.nature === 'Zorlayıcı')
-    .map((t) => describeTransitFlavor(t.transitPlanetTr, t.natalPlanetTr, areaNote(findNatalHouse(t.natalPlanetTr)), t.nature));
-  const locationLabel = input.location.district
-    ? `${input.location.district}, ${input.location.city}`
-    : input.location.city;
-
   const stellium = buildStelliumSynthesis(
     input,
     western,
@@ -556,44 +482,7 @@ export function buildFortuneDossier(
     shadowWarnings.push(hardMidHit.bluntMeaning);
   }
 
-  const chapterLines = (list: AstrologicalChapterFact[]) =>
-    list.map((c) => `- ${c.title}: ${c.story} (Dayanak: ${c.astrologicalBasis})`).join('\n');
-
-  const promptDossierText = [
-    `DANIŞAN TAM ADI: ${input.name || 'Misafir'} (Doğum yeri: ${locationLabel}${isTimeApproximate ? ', doğum saati bilinmiyor' : ''})`,
-    signals.promptBlock,
-    isTimeApproximate
-      ? `ASTROLOJİ KİMLİĞİ: Güneş ${sunNatal.tropicalSign.nameTr}${moonSignCertain ? `, Ay ${moonNatal.tropicalSign.nameTr}` : ''}, Baskın Element ${domElTr}.`
-      : `ASTROLOJİ KİMLİĞİ: Güneş ${sunNatal.tropicalSign.nameTr} (${HOUSE_DOMAIN_TITLES[sunNatal.house]}), Ay ${moonNatal.tropicalSign.nameTr} (${HOUSE_DOMAIN_TITLES[moonNatal.house]} · ${vedic.panchanga.nakshatraName}), Yükselen ${western.ascendant.sign.nameTr}, Tepe Noktası ${western.midheaven.sign.nameTr}, Baskın Element ${domElTr}.`,
-    numerology.promptSummary,
-    astroNumerologyBridge,
-    `BUGÜNÜN GÖKYÜZÜ (Ay fazı: ${weatherToday.moonPhaseName}, Ay burcu: ${weatherToday.moonSign}):\n${chapterLines(chapters.today.filter((c) => c.id.startsWith('today_')))}${
-      todayHardHits.length > 0 ? `\n- BUGÜNÜN SERT UYARILARI:\n${todayHardHits.map((h) => `  * ${h}`).join('\n')}` : ''
-    }`,
-    `AŞK VE İLİŞKİ VERİSİ:\n${chapterLines(chapters.love)}`,
-    `KARİYER VE KISMET VERİSİ:\n${chapterLines(chapters.career)}`,
-    `DOĞUM HARİTASI GEZEGEN YERLEŞİMLERİ:\n${planetHousePlacementsText}`,
-    `DOĞUMSAL AÇILAR (SERT VE DESTEKLEYİCİ):\n${aspectsProjectionText || '- Belirgin sıkı açı yok'}`,
-    `HARİTANIN GÖLGE, RİSK VE OLUMSUZ UYARILARI (ASLA SAKLAMA, DÜRÜSTÇE SÖYLE!):\n${shadowWarnings.map((w) => `- ${w}`).join('\n')}`,
-    karmicProfile.promptSummary,
-    ebced.promptSummary,
-    // Everything below is built from the ascendant, houses or the exact Moon.
-    ...(isTimeApproximate
-      ? []
-      : [
-          `EV KAPILARI VE ALAN GÜCÜ (ASHTAKAVARGA):\n${houseStrengths
-            .map((h) => `- ${h.domainTitle} (${h.signTr} burcunda): ${h.band}`)
-            .join('\n')}`,
-          `AKTİF VEDİK DÖNEM: ${dashaNow.mahaLordTr} ana döneminde, ${dashaNow.bhuktiLordTr} alt dönemi yaşanıyor. (${currentPeriodTheme})`,
-          `AKTİF VEDİK İŞARETLER: ${activeYogas.map((y) => y.name).join(', ') || 'Özel koruyucu yoga yok.'} ${isNowSadeSati ? 'Ay burcuna göre Sade Sati sınavı aktif.' : ''}`,
-          hellenisticProfile.promptSummary,
-          stellium.promptSummary,
-          humanDesign.promptSummary,
-        ]),
-    enneagram.promptSummary,
-  ].join('\n\n');
-
-  return {
+  const dossier: FortuneDossier = {
     personName: input.name || 'Misafir',
     isTimeApproximate,
     sunSignTr: sunNatal.tropicalSign.nameTr,
@@ -628,8 +517,10 @@ export function buildFortuneDossier(
     futureThemes: chapters.future,
     loveThemes: chapters.love,
     careerThemes: chapters.career,
-    promptDossierText,
+    promptDossierText: '',
   };
+  dossier.promptDossierText = buildReadingBrief(dossier, input);
+  return dossier;
 }
 
 export interface SynastryNarrativeReport {

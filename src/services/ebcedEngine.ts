@@ -105,7 +105,6 @@ export interface EbcedResult {
   pastHint: string;
   presentHint: string;
   futureHint: string;
-  promptSummary: string;
 }
 
 export function calculateEbced(rawText: string): EbcedResult {
@@ -160,13 +159,6 @@ export function calculateEbced(rawText: string): EbcedResult {
       : 'sabırlı ama kararlı bir düzen kurmanı istiyor.'
   }`;
 
-  const promptSummary = `EBCED HESABI (KLASİK EBCED-İ KEBİR):
-- İncelenen Ad/Kelime: "${cleaned}" -> Kebir Toplam: ${kebirTotal} | Sağir (Mod 12): ${sagirMod12} (${signMeta.signTr} / ${signMeta.planetTr}) | Kök Titreşim (Mod 9): ${rootMod9}
-- Baskın Unsur: ${dominantElement} (${elementVerdict})
-- Burç Enerjisi: ${signMeta.energy}
-- Kök Yorum: ${rootMeaning}
-- Zaman İzi: ${pastHint} ${futureHint}`;
-
   return {
     text: cleaned,
     kebirTotal,
@@ -183,6 +175,5 @@ export function calculateEbced(rawText: string): EbcedResult {
     pastHint,
     presentHint,
     futureHint,
-    promptSummary,
   };
 }

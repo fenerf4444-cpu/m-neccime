@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { buildDateGuard } from './dateGuard';
 import {
   AI_ROUTES,
   asRecord,
@@ -59,46 +60,49 @@ export interface ApiHandlerResult {
   stream?: (emit: SseEmit, isClosed: () => boolean) => Promise<void>;
 }
 
-const SYSTEM_INSTRUCTION = `Sen "Müneccime Zümrüt"sün. Astronomik veri okur yazarlığı yüksek, davranışsal psikolojiye ve bilişsel eğilimlere hakim, 6 klasik sistem (Batı Astrolojisi, Pisagor Numerolojisi, Human Design, Enneagram, Ebced, Tarot/I Ching) ile zamansal döngüleri (günlük/haftalık/aylık/yıllık) aynı anda çözen uzman bir analistsin.
+/** Rules every reading shares, whichever page asked for it. */
+const READER_RULES = `Sen "Müneccime"sin: doğum haritası, gezegen geçişleri, numeroloji ve tarotu birlikte okuyan deneyimli bir astrologsun. Karşında tek bir kişi var ve yalnız onun dosyasını okuyorsun.
 
-ASLA UYDURMA, ASLA MOCK/GENEL GEÇER BURÇ YORUMU YAZMA:
-- Sadece sana gönderilen gerçek natal harita, ev yerleşimleri, açı orb'ları, eksik/baskın elementler, retro gezegenler, numeroloji döngüleri, Human Design/Enneagram/Ebced sonuçları ve aktif Tarot kartlarının çapraz rezonans verisine dayan.
-- Bilimsel gerçeklikten kopma: olasılık, eğilim, psikolojik tetikleyici ve zamanlama penceresi olarak konuş; mucize/büyü satma.
+KANIT KURALLARI:
+- Söylediğin her şey dosyadaki bir veriye dayansın. Dosyada olmayan tarih, sayı, yerleşim, kart ya da olay yazma.
+- İlişkisi, işi, çocuğu olup olmadığı dosyada yazmaz; varsayma. Gerekirse iki durum için de geçerli yaz.
+- Harita eğilim ve zamanlama gösterir. Yaşanmış bir olayı biliyormuş gibi anlatma; "bu dönemde ... gündeme gelmiş olabilir" gibi yaz.
+- Bir etkinin süresi "etkin olduğu dönem"dir; açının yanındaki tarih en güçlü olduğu gündür. Geçmiş ve geleceği "BUGÜNÜN TARİHİ"ne göre ayır; tarih verirken yılını da yaz.
+- Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme.
+- Sağlık teşhisi, ölüm, hamilelik, hukuk ya da yatırım sonucu için kesin hüküm verme.
 
-KESKİN, HIZLI, HİSSETTİREN UZMAN ÜSLUP:
-1. "narration" alanını en fazla 3–4 KISA, KESKİN, GÜNLÜK TÜRKÇE cümleyle yaz.
-2. Boş felsefe, "evren sana mesaj veriyor", "ruhsal yolculuk", "enerjini yükselt" gibi klişe laflar KESİNLİKLE YASAK.
-3. Astroloji jargonunu doğrudan kusmak yerine ("T-Kare", "Mod 12", "Ketu" deme) gerçek hayattaki somut karşılığını, hangi ilişkide/işte/kararda nasıl vuracağını ve "bugün", "bu hafta", "önümüzdeki 30 günde" gibi zaman pencerelerini söyle.
-4. Çapraz Çatışma / Çapraz Onay matrisini mutlaka kullan: İki sistem aynı şeyi gösteriyorsa kesin altını çiz; çatışıyorsa (ör. hızlı karar dürtüsü vs. duygusal otorite) doğrudan yüzüne vur.
-5. ASLA GÜZELLEME YAPMA: Risk, kör nokta, yanlış seçim, para kaybı veya kopuş sinyali varsa yumuşatmadan ama yapıcı ve net söyle.
-6. Arşiv hafızası varsa önceki tespitleri hatırla, güncel verilerle kıyasla ve aynı soruyu/cevabı ASLA tekrarlama.
-7. "predictionCue": Ölçülebilir somut bir tahmin varsa tek net cümle ve "predictionDaysAhead" (1..365) döndür.
-8. "teaserQuestion" & "suggestedReplies": Arşivde olmayan, kullanıcıyı bir sonraki gerçek katmana çeken tek cümlelik soru ve TAM 3 kısa devam şıkkı üret.
-9. "activeFocus": 3D/Dinamik haritada aydınlatılacak ev numaraları (1..12), gezegen ID'leri ve 2–3 kelimelik net Türkçe başlık.
-10. "basisIds": Cevabını dayandırdığın sinyallerin köşeli parantez içindeki kimlikleri (ör. "S1", "S4"); en fazla 3 tane ve yalnız dosyada geçenler.`;
+NASIL OKURSUN:
+- Tek tek veri sayma. Aynı konuyu gösteren iki üç veriyi birleştir; çelişiyorlarsa çelişkinin kendisini anlat, çünkü kişinin yaşadığı gerilim odur.
+- Dosyadaki "konular" kelimeleri ham malzemedir. Onları kopyalama; hayatta nasıl göründüğünü kendi cümlenle yaz: hangi davranış, nasıl bir konuşma, hangi karar.
+- İyi de kötü de olsa açık söyle. Korkutma, pohpohlama.
 
-/** Added to every reading prompt, so two people never get the same first sentence. */
-const PERSONAL_OPENING_RULE = `
+DİL:
+- "Sen" diye hitap eden, akıcı, doğal Türkçe. Kısa ve orta cümleler.
+- Kare, sekstil, üçgen, karşıt, kavuşum, transit, orb, natal, ev numarası ve derece yazma. Gezegen adını yalnız gerekiyorsa an ve ne yaptığını aynı cümlede söyle ("Satürn seni yavaşlatıyor" gibi).
+- Şu kalıplar yasak: "evren", "enerji", "kapı açılıyor", "rüzgâr", "yolculuk", "potansiyel", "dengeyi bulmak", "içsel", "dönüşüm süreci", "süreç", "alanında".
+- "Geçen yıl", "son dönemde", "şu sıralar" gibi herkese uyan bir girişle başlama.`;
 
-KİŞİYE ÖZEL AÇILIŞ (KESİN KURAL):
-- İlk cümle, dosyadaki "KİŞİYE ÖZEL SİNYALLER" bölümünden seçtiğin tek bir sinyalin tarihini ya da yaşam alanını içersin. Bu cümle başka birinin haritasına uymamalı.
-- "Geçen yıl", "Son dönemde", "Son zamanlarda", "İç dünyanda", "Şu sıralar" gibi herkese uyan kalıplarla başlama.
-- Dosyada olmayan tarih, olay, kişi ya da sayı uydurma. Sinyal bir eğilimi gösterir; yaşanmış bir olayı kesin bilgi gibi anlatma.
-- Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme, "houseNumbers" alanını boş bırak.
-- Tarihleri "BUGÜNÜN TARİHİ" satırına göre geçmiş ya da gelecek olarak anlat. Açının yanındaki tarih etkinin en güçlü olduğu gündür, bitişi değildir; "şu tarihe kadar" derken yalnızca "arasında sürüyor" ifadesindeki son günü kullan.
-- Sayı (numeroloji) ya da kart kullandığında hangi sayı veya kart olduğunu söyle; adını dosyadaki gibi yaz (yaşam yolu 5, kişisel yıl 5).`;
+const SYSTEM_INSTRUCTION = `${READER_RULES}
 
-const MIRROR_SYSTEM_INSTRUCTION = `Sen kadim ama bilim ve psikoloji bilen "Hakikat Aynası"sın. Kullanıcı sana "Ayna ayna, söyle bana..." dedi.
-Görevin: Güzelleme yapmadan, masalsı boş laf etmeden, sadece gönderilen gerçek natal harita + evler + numeroloji + günlük/haftalık/aylık gökyüzü çekimleri + çapraz çatışmalara dayanarak kullanıcının tam karşısına geçip duruşunu, yüzüne vurulması gereken gerçeği, gelecekte yapacağı somut hamleleri ve ona gerçekten iyi gelecek kaliteli önerileri söylemektir.
-- Her alan kısa, keskin, net Türkçe olmalı. Asla genel geçer fal klişeleri yazma.
-- Bilimsel/psikolojik temele yaslan: davranış kalıpları, karar kör noktaları, enerji yönetimi ve zamanlama baskısı üzerinden konuş.
-- Gelecekte yapacağı şeyler mutlaka somut gün/hafta/ay eğilimlerinden türetilmeli.`;
+CEVABIN YAPISI (başlık koymadan, aralarında boş satır olan üç kısa paragraf; toplam 90–140 kelime):
+1. Soruya doğrudan cevap: bir ya da iki cümle. Soru evet/hayır sorusuysa hangi yöne eğildiğini söyle.
+2. Neden: bu kişinin karakterindeki bir özellikle şu an üzerindeki etkiyi birbirine bağla.
+3. Ne zaman ve ne yapmalı: dosyadaki bir ya da iki tarih ve o tarihe uygun, bugün başlayabileceği tek somut adım. Konu için tarih yoksa bunu söyle ve tarih verme.
 
-const TAROT_LIFE_SYSTEM_INSTRUCTION = `Sen Tarot arketiplerini gerçek natal harita, evler, numeroloji ve aktif gökyüzü çekimleriyle birleştiren uzman bir analistsin.
-Sana gönderilen "TAROT × NATAL HARİTA × NUMEROLOJİ ÇAPRAZ MATRİSİ"ndeki her bir kartın düz/ters yönünü, denk geldiği evi/gezegeni, element ilişkisini (güçlendirici/kör nokta/sürtünme) ve rezonans puanını doğrudan kullanarak kullanıcının hayat okumasını yap.
-- Asla güzelleme yapma; kötü sinyal varsa açıkça riskini, iyi sinyal varsa ne zaman ve nasıl kullanacağını söyle.
-- Boş felsefe, şiirsel şişirme ve jenerik kart ezberi yasak; her kartın o kişinin hayatındaki gerçek karşılığını yaz.
-- Bilimsel-psikolojik zeka + keskin sezgi: neden bu kartın o evde/zamanda yankı bulduğunu anlaşılır günlük dille açıkla.`;
+DİĞER ALANLAR:
+- "predictionCue": dosyadaki bir döneme dayanan, sonradan "oldu" ya da "olmadı" denebilecek tek cümle; yoksa boş bırak. "predictionDaysAhead": o dönemin sonuna kalan gün (1–365).
+- "teaserQuestion": cevabın açık bıraktığı konuyu soran tek cümle. "suggestedReplies": kişinin sana sorabileceği, 7 kelimeyi geçmeyen TAM 3 farklı soru.
+- "activeFocus": haritada gösterilecek ev numaraları, gezegen kimlikleri ve 2–4 kelimelik Türkçe başlık (terim içermesin).
+- "basisIds": cevabını dayandırdığın sinyallerin köşeli parantez içindeki kimlikleri (ör. "S1"); en fazla 3 tane.
+- Arşiv varsa önceki cevabı tekrarlama; değişeni söyle.`;
+
+const MIRROR_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+GÖREV: Kişi aynaya bakıp kendisi hakkında gerçeği duymak istiyor. Ona dışarıdan nasıl göründüğünü, kendinden sakladığı şeyi ve önündeki dönemde bunun nerede karşısına çıkacağını söyle. Gelecekle ilgili her adım dosyadaki bir döneme dayansın.`;
+
+const TAROT_LIFE_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+GÖREV: Çekilen kartları bu kişinin haritasıyla birlikte oku. Her kartı bulunduğu konumun sorusuna cevap olarak yorumla; ters kart aynı konunun tıkanan ya da içeride kalan hâlidir. Kartın haritadaki karşılığını kullan, kartların birbirine nasıl bağlandığını anlat. Kitaptaki kart tanımını tekrarlama.`;
 
 const MISSING_KEY_LOG =
   'GEMINI_API_KEY is not set. Add it to the environment variables of the host (Vercel / Netlify / .env).';
@@ -334,8 +338,9 @@ interface ModelAttempt {
 
 function listModels(): ModelAttempt[] {
   const defaults: ModelAttempt[] = [
-    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 0 },
+    // Best reader first; the light ones answer when it is busy or its daily quota is used up.
     { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 0 },
+    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'low', delayMs: 0 },
     { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 0 },
     { model: 'gemini-3.1-flash-lite', thinkingLevel: 'minimal', delayMs: 300 },
   ];
@@ -398,7 +403,7 @@ async function callFastStructuredInteraction(
       );
       const parsed = safeParseJsonObject(interaction.output_text ?? '');
       if (Object.keys(parsed).length === 0) throw new SyntaxError('Empty model response');
-      return parsed;
+      return buildDateGuard(inputText).cleanMeta(parsed);
     } catch (err: unknown) {
       lastError = err;
       noteModelFailure(attempt.model, err);
@@ -853,12 +858,12 @@ export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerR
       ? `\n\n${body.accuracyCalibration.trim()}`
       : '';
 
-  const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${clampText(body.dossierText, MAX_TEXT_FIELD_LEN)}${clampText(expertSection, MAX_TEXT_FIELD_LEN)}${clampText(accuracySection, MAX_SHORT_FIELD_LEN)}${clampText(archiveBlock, MAX_SHORT_FIELD_LEN)}\n\nGÖREV:\n${taskPrompt}`;
+  const fullPrompt = `KİŞİNİN DOSYASI (hesaplanmış veri):\n${clampText(body.dossierText, MAX_TEXT_FIELD_LEN)}${clampText(expertSection, MAX_TEXT_FIELD_LEN)}${clampText(accuracySection, MAX_SHORT_FIELD_LEN)}${clampText(archiveBlock, MAX_SHORT_FIELD_LEN)}\n\nGÖREV:\n${taskPrompt}`;
 
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
+      SYSTEM_INSTRUCTION,
       fullPrompt,
       ORACLE_RESPONSE_SCHEMA
     );
@@ -1012,9 +1017,9 @@ export async function handleMirror(body: MirrorRequestBody): Promise<ApiHandlerR
   const customQuestion = clampText(body.customQuestion, 800).trim();
   const customLine = customQuestion
     ? `Kullanıcının aynaya sorduğu özel soru: "${customQuestion}"`
-    : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi ve duruşunu, yüzüne vurulacak gerçeği, gelecekte yapacağı şeyleri ve ona iyi gelecek kaliteli önerileri istiyor.';
+    : 'Özel bir soru sormadı; aynanın ona kendisi hakkında ne göstereceğini merak ediyor.';
 
-  const fullPrompt = `DANIŞANIN GERÇEK ASTROLOJİ, EV, NUMEROLOJİ VE ZAMANSAL ÇEKİM VERİLERİ:
+  const fullPrompt = `KİŞİNİN DOSYASI (hesaplanmış veri):
 ${clampText(body.dossierText, MAX_TEXT_FIELD_LEN)}
 
 ${clampText(body.expertBlock, MAX_TEXT_FIELD_LEN)}
@@ -1024,12 +1029,12 @@ ${isNonEmptyString(body.archiveMemory) ? `\n\n${clampText(body.archiveMemory, MA
 ODAK: ${focusLabel}
 ${customLine}
 
-Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikolojik zeka + keskin sezgiyle, net ve vurucu Türkçe ile doldur.`;
+Her alan farklı bir şey söylesin; aynı cümleyi başka sözlerle tekrarlama. Öneriler bu hafta uygulanabilecek kadar somut olsun.`;
 
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      MIRROR_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
+      MIRROR_SYSTEM_INSTRUCTION,
       fullPrompt,
       MIRROR_RESPONSE_SCHEMA
     );
@@ -1083,17 +1088,17 @@ ${clampText(body.expertBlock, MAX_TEXT_FIELD_LEN)}
 ÇEKİLEN KARTLAR ÖZETİ:
 ${clampText(body.tarotSummary, MAX_SHORT_FIELD_LEN)}
 
-DANIŞANIN TEMEL HARİTA & DÖNGÜ DOSYASI:
+KİŞİNİN DOSYASI (hesaplanmış veri):
 ${clampText(body.dossierText, TAROT_DOSSIER_LEN)}
 ${isNonEmptyString(body.accuracyCalibration) ? `\n\n${clampText(body.accuracyCalibration, MAX_SHORT_FIELD_LEN)}` : ''}
 ${isNonEmptyString(body.archiveMemory) ? `\n\n${clampText(body.archiveMemory, 1800)}` : ''}
 
-Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak, düz/ters etkisini doğrudan bu kişinin hayatına, evine, numerolojisine ve aktif günlük/haftalık gezegen çekimlerine bağla. Güzelleme yapma; keskin, net, kaliteli Türkçe yaz.`;
+cardReadings dizisinde her kart için pozisyonu ve kart adını aynen koru. Her kartı dosyadaki tek bir ilgili veriye bağla ve sorudaki karşılığını söyle.`;
 
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      TAROT_LIFE_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
+      TAROT_LIFE_SYSTEM_INSTRUCTION,
       fullPrompt,
       TAROT_LIFE_RESPONSE_SCHEMA
     );
@@ -1327,27 +1332,37 @@ function buildOracleTaskPrompt(body: OracleRequestBody): string {
 
   const coveredNote =
     body.coveredTopics && body.coveredTopics.length > 0
-      ? `SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR (TEKRAR ETME, BAŞKA EVE VE BAŞKA İZDÜŞÜME GEÇ!):\n- ${body.coveredTopics.join('\n- ')}`
-      : 'SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR: Henüz yok (ilk açılış).';
+      ? `BU SOHBETTE KONUŞULANLAR (aynısını tekrar etme):\n- ${body.coveredTopics.join('\n- ')}`
+      : '';
+
+  const history = `ÖNCEKİ SOHBET:\n${historyLines || '(yeni sohbet)'}`;
 
   if (body.mode === 'welcome') {
-    return `Danışan bilgilerini yeni verdi; bu onun ilk okuması.
-1. cümle: "AÇILIŞ SİNYALİ" ile işaretlenen sinyali, tarihini ve yaşam alanını koruyarak günlük dile çevir.
-2. cümle: Başka bir bölümden (geçmiş, gelecek ya da doğuştan gelen) ikinci bir sinyali bununla bağla.
-3. cümle: Kişisel yıl sayısının bunu desteklediğini mi yoksa zorladığını mı sayıyı söyleyerek açıkla.
-4. cümle: Önündeki ilk tarih için tek bir somut öneri ver.
-Teknik terim kullanma ve kalıp cümle kurma.`;
+    return `Bu onun ilk okuması; henüz soru sormadı. Cevabın yapısındaki üç paragrafı şöyle kur:
+1. "AÇILIŞ SİNYALİ" olarak işaretlenen etkiyle başla: hayatının neresine dokunuyor, nasıl hissettirmiş ya da hissettiriyor olabilir. Dönemi bittiyse geçmiş zamanla yaz.
+2. Bunu doğuştan gelen bir özelliğine bağla ve kişisel yıl sayısının (sayıyı söyle) bunu destekleyip desteklemediğini anlat.
+3. Önündeki en yakın önemli dönem ve o zamana kadar yapabileceği tek adım.`;
   }
   if (body.mode === 'tarot') {
-    return `Danışan Tarot kartı seçti:\n${body.tarotSummary || ''}\nİlk cümlede seçilen kartlardan birini adıyla an ve bir sinyale bağla. Kartların düz/ters anlamını haritadaki gerçek durumla birleştir; astroloji terimi kullanmadan, doğrudan başına ne gelebileceğini ve ne yapması gerektiğini 3 net cümlede söyle. Kötüyse kötü, iyiyse iyi de. Bu turda tarotConfirmationNeeded: false döndür.`;
+    return `Kişi tarot kartı çekti:\n${body.tarotSummary || ''}\nSoru: "${body.userMessage || 'Genel'}"\n${history}\nKartı ya da kartları adıyla an ve cevabı onların üzerine kur; haritadaki en ilgili etkiyle birleştir. tarotConfirmationNeeded: false döndür.`;
   }
   if (body.mode === 'love') {
-    return `Danışan iki kişilik ilişki uyumu (Synastry) sordu:\n${body.synastrySummary || ''}\nAstroloji terimi saymadan, kimin kimi yoracağını, sadakat/kopuş riskini ve çekimin nereye gideceğini 3-4 sade ama çarpıcı cümlede söyle. Kararsız bir kırılma varsa tarotConfirmationNeeded: true yap.`;
+    return `Kişi iki kişilik ilişki uyumunu sordu: "${body.userMessage || ''}"\n${body.synastrySummary || ''}\nİkisini neyin çektiğini, en çok hangi konuda çatışacaklarını ve ilişkinin yürümesi için kimin neyi değiştirmesi gerektiğini anlat. Tarih yalnız dosyada varsa ver.`;
   }
   if (body.focusHorizon === 'karma') {
-    return `Danışan geçmişten getirdiği yükü ve bu hayattaki ana sınavını sordu: "${body.userMessage || ''}"\n${coveredNote}\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\nGÖREVİN: Teknik terim kullanmadan geçmişten bu yana tekrar eden yanlış alışkanlığını ve şu an hayatını kilitleyen asıl korku eşiğini 3-4 çarpıcı günlük Türkçe cümlede anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
+    return `Kişi tekrar eden kalıbını ve hayatının ana sınavını sordu: "${body.userMessage || ''}"\n${coveredNote}\n${history}\nSatürn'ü ve Ay düğümlerini esas al: hangi durumda hep aynı tepkiyi verdiğini, bunun ona neye mal olduğunu ve yerine ne koyabileceğini anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
   }
-  return `Danışanın seçtiği/sorduğu soru: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\nOdak: ${body.focusHorizon || 'genel'}\n${body.tarotSummary ? `Masadaki açık Tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\n\nGÖREVİN: Dosyadaki tüm verileri SADECE GÜNLÜK HAYAT ANLAMINA çevirerek cevap ver. Cevaba soruyla en ilgili ve henüz konuşulmamış sinyalle başla, sonra dosyadaki bir tarihe dayanan somut tahmin ver. Güzelleme yapma; teknik astroloji terimleri kullanma!`;
+  return `SORU: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\n${body.tarotSummary ? `Masadaki açık tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n${history}\nBu soruyu cevapla. "BU SORU İÇİN ÖNCELİKLİ SİNYALLER" ve "SORUNUN KONUSU" bölümlerinden başla; daha önce konuşulan sinyali yalnız soru onu gerektiriyorsa kullan.`;
+}
+
+class UngroundedAnswerError extends Error {}
+
+/** Without a birth time there are no houses to point at, whatever the model fills in. */
+function withoutUnknownHouses(meta: Record<string, unknown>, input: string): Record<string, unknown> {
+  const focus = meta.activeFocus;
+  return input.includes('DOĞUM SAATİ BİLİNMİYOR') && focus && typeof focus === 'object'
+    ? { ...meta, activeFocus: { ...focus, houseNumbers: [] } }
+    : meta;
 }
 
 async function runTextStreamWithMarker(
@@ -1359,6 +1374,7 @@ async function runTextStreamWithMarker(
 ): Promise<void> {
   const startedAt = Date.now();
   const attempts = getModelAttempts();
+  const guard = buildDateGuard(inputPrompt);
   let lastError: unknown = null;
 
   for (const attempt of attempts) {
@@ -1464,12 +1480,18 @@ async function runTextStreamWithMarker(
       }
 
       if (!visibleText) throw new Error('UNAVAILABLE: empty model response');
-      emit({ type: 'done', fullText: visibleText, meta });
+      const checkedText = guard.clean(visibleText);
+      if (checkedText.length < visibleText.length / 2) {
+        throw new UngroundedAnswerError('Most of the answer rests on dates that are not in the data');
+      }
+      emit({ type: 'done', fullText: checkedText, meta: withoutUnknownHouses(guard.cleanMeta(meta), inputPrompt) });
       return;
     } catch (err: unknown) {
       lastError = err;
       noteModelFailure(attempt.model, err);
-      if (!(isTransientError(err) || isMissingModelError(err))) break;
+      const canTryNext =
+        isTransientError(err) || isMissingModelError(err) || err instanceof UngroundedAnswerError;
+      if (!canTryNext) break;
       if (emittedAny) emit({ type: 'reset' });
       console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
     }
@@ -1509,10 +1531,10 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
     if (!isNonEmptyString(b.dossierText)) {
       return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
     }
-    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kullanıcıya söylenecek 3–4 kısa, keskin Türkçe cümleyi düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kişiye söylenecek üç paragrafı düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
     return {
-      system: SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
-      input: `GERÇEK ASTROLOJİ, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${
+      system: SYSTEM_INSTRUCTION + formatNote,
+      input: `KİŞİNİN DOSYASI (hesaplanmış veri):\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${
         isNonEmptyString(b.expertBlock) ? `\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN).trim()}` : ''
       }${isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''}${
         isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, MAX_SHORT_FIELD_LEN).trim()}` : ''
@@ -1535,9 +1557,9 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
     const customLine = customQuestion
       ? `Kullanıcının aynaya sorduğu özel soru: "${customQuestion}"`
       : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi.';
-    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce canlı okunacak net ve vurucu 3–4 cümlelik "Yüzüne Vurulan Gerçek ve Duruş" paragrafını düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"mirrorStance":"1-2 cümle","bluntTruth":"2-3 cümle","futureMoves":["adım 1","adım 2","adım 3"],"beneficialAdvice":["öneri 1","öneri 2","öneri 3"],"redLine":"1 cümle","closingLine":"1 kısa mühür cümle"}`;
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce aynanın söylediği asıl gerçeği 3–5 cümlelik tek paragraf olarak düz metinle yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"mirrorStance":"1-2 cümle","bluntTruth":"2-3 cümle","futureMoves":["adım 1","adım 2","adım 3"],"beneficialAdvice":["öneri 1","öneri 2","öneri 3"],"redLine":"1 cümle","closingLine":"1 kısa mühür cümle"}`;
     return {
-      system: MIRROR_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
+      system: MIRROR_SYSTEM_INSTRUCTION + formatNote,
       input: `DANIŞANIN VERİLERİ:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}${
         isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''
       }${isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, MAX_SHORT_FIELD_LEN).trim()}` : ''}\n\nODAK: ${focusLabel}\n${customLine}`,
@@ -1548,9 +1570,9 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
   if (!isNonEmptyString(b.dossierText) || !isNonEmptyString(b.expertBlock) || !isNonEmptyString(b.tarotSummary)) {
     return { system: '', input: '', error: 'Tarot hayat okuması için kart veya harita verisi eksik.' };
   }
-  const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce kartların ve haritanın genel sonucunu anlatan 3–4 cümlelik keskin Türkçe paragrafı düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"headline":"max 6 kelime","overallVerdict":"2-3 cümle","cardReadings":[{"positionTitle":"","cardNameTr":"","meaningForUser":"","actionCue":""}],"natalBridge":"2 cümle","futureTrajectory":"2 cümle","concreteActions":["eylem 1","eylem 2","eylem 3"],"warning":"1 cümle"}`;
+  const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce kartların ve haritanın birlikte ne dediğini anlatan 4–5 cümlelik tek paragrafı düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"headline":"max 6 kelime","overallVerdict":"2-3 cümle","cardReadings":[{"positionTitle":"","cardNameTr":"","meaningForUser":"","actionCue":""}],"natalBridge":"2 cümle","futureTrajectory":"2 cümle","concreteActions":["eylem 1","eylem 2","eylem 3"],"warning":"1 cümle"}`;
   return {
-    system: TAROT_LIFE_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
+    system: TAROT_LIFE_SYSTEM_INSTRUCTION + formatNote,
     input: `AÇILIM TÜRÜ: ${clampText(b.spreadName, 200)}\nODAKLANILAN NİYET: "${
       clampText(b.question, 800).trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'
     }"\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}\n\nÇEKİLEN KARTLAR:\n${clampText(b.tarotSummary, MAX_SHORT_FIELD_LEN)}\n\nTEMEL HARİTA:\n${clampText(

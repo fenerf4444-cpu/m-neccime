@@ -224,7 +224,6 @@ export interface EnneagramDossier {
   wing: number;
   source: 'test' | 'chart_estimate';
   info: EnneagramTypeInfo;
-  promptSummary: string;
 }
 
 export function loadSavedEnneagram(input: BirthInput): { type: number; wing: number } | null {
@@ -315,20 +314,10 @@ export function buildEnneagramDossier(
   const info = ENNEAGRAM_TYPES[chosen.type] || ENNEAGRAM_TYPES[6];
   const source: EnneagramDossier['source'] = saved ? 'test' : 'chart_estimate';
 
-  const promptSummary = `ENNEAGRAM MİZAÇ PROFİLİ (${source === 'test' ? 'Öz-gözlem testiyle doğrulandı' : 'Doğum haritası ön tahmini'}):
-- Tip ${info.type}w${chosen.wing} (${info.titleTr})
-- Temel Korku: ${info.coreFear}
-- Temel Arzu: ${info.coreDesire}
-- Kör Nokta: ${info.blindSpot}
-- Stres Tepkisi (Tip ${info.stressArrow}): ${info.stressBehavior}
-- Gelişim Yolu (Tip ${info.growthArrow}): ${info.growthBehavior}
-- Geçmiş Hata: ${info.pastTrap} | Net Kural: ${info.futureRule}`;
-
   return {
     type: info.type,
     wing: chosen.wing,
     source,
     info,
-    promptSummary,
   };
 }

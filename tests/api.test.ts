@@ -109,7 +109,7 @@ describe('API', () => {
       expect(request.input).toContain('AÇILIŞ SİNYALİ');
       expect(request.input).toContain('aSON');
       expect(request.input).not.toMatch(/hayal kırıklığını, yorgunluğu|nereden bildin/);
-      expect(request.system_instruction).toContain('KİŞİYE ÖZEL AÇILIŞ');
+      expect(request.system_instruction).toContain('KANIT KURALLARI');
     }
   });
 
@@ -142,6 +142,22 @@ describe('API', () => {
     expect(events.at(-1)).toMatchObject({ type: 'done', fullText: 'Tam cevap burada.' });
   });
 
+  it('asks another model when an answer rests on invented dates', async () => {
+    const stream = async function* (text: string) {
+      yield { event_type: 'step.delta', delta: { type: 'text', text } };
+      yield { event_type: 'interaction.completed' };
+    };
+    create
+      .mockImplementationOnce(async () => stream('5 Haziran 2027 günü terfi alacaksın.'))
+      .mockImplementationOnce(async () => stream('3 Mart 2027 sonrası rahatlarsın.'));
+    const text = await (
+      await post('/api/oracle-stream', { dossierText: 'etkin olduğu dönem 3 Mart 2027' })
+    ).text();
+    const events = text.split('\n\n').filter(Boolean).map((line) => JSON.parse(line.slice(6)));
+    expect(events.map((e) => e.type)).toContain('reset');
+    expect(events.at(-1)).toMatchObject({ type: 'done', fullText: '3 Mart 2027 sonrası rahatlarsın.' });
+  });
+
   it('moves on from a model that never starts answering, then skips it', async () => {
     vi.useFakeTimers();
     try {
@@ -150,7 +166,7 @@ describe('API', () => {
         yield { event_type: 'interaction.completed' };
       };
       create.mockImplementation(({ model }) =>
-        model === 'gemini-3.5-flash-lite' ? new Promise(() => {}) : Promise.resolve(stream())
+        model === 'gemini-helium' ? new Promise(() => {}) : Promise.resolve(stream())
       );
       const ask = async () => {
         const text = (await post('/api/oracle-stream', { dossierText: 'x' })).text();
@@ -160,9 +176,9 @@ describe('API', () => {
       expect(await ask()).toContain('"done"');
       expect(await ask()).toContain('"done"');
       expect(create.mock.calls.map(([req]) => req.model)).toEqual([
+        'gemini-helium',
         'gemini-3.5-flash-lite',
-        'gemini-helium',
-        'gemini-helium',
+        'gemini-3.5-flash-lite',
       ]);
     } finally {
       vi.useRealTimers();
@@ -197,9 +213,9 @@ describe('API', () => {
       expect((await post('/api/oracle', { dossierText: 'x' })).status).toBe(200);
     }
     expect(create.mock.calls.map(([r]) => r.model)).toEqual([
+      'gemini-helium',
       'gemini-3.5-flash-lite',
-      'gemini-helium',
-      'gemini-helium',
+      'gemini-3.5-flash-lite',
     ]);
   });
 

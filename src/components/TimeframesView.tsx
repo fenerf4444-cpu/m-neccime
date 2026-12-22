@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { buildReadingFocus } from '../services/readingBriefEngine';
 import { buildLocalMirror } from '../services/localQuestionEngine';
 import { motion } from 'motion/react';
 import { BirthInput, FortuneDossier } from '../types';
@@ -150,7 +151,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
           focus: chosenFocus,
           customQuestion: mirrorQuestion.trim() || undefined,
           dossierText: dossier.promptDossierText,
-          expertBlock: deepSynthesis.promptExpertBlock,
+          expertBlock: buildReadingFocus(dossier, birthInput, `${mirrorQuestion} ${chosenFocus}`),
           archiveMemory,
           accuracyCalibration,
         },

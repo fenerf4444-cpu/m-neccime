@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
-import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
 import { buildLocalReading } from '../src/services/localReadingEngine';
 import { SAMPLE_INPUT } from './fixtures/person';
 
@@ -27,8 +27,8 @@ describe('local reading', () => {
 
   it('keeps AI prompts inside the server limits', () => {
     expect(dossier.promptDossierText.length).toBeLessThan(40_000);
-    expect(
-      buildDeepSynthesis(SAMPLE_INPUT, dossier, undefined).promptExpertBlock.length
-    ).toBeLessThan(24_000);
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'Bu yıl aşk hayatım nasıl?').length).toBeLessThan(
+      24_000
+    );
   });
 });

@@ -36,7 +36,6 @@ export interface NumerologyDossier {
   matrixCounts: Record<number, number>;
   currentCycleNature: 'atılgangiriş' | 'sabırbekleyiş' | 'sınavvedüzen' | 'değişimfırtınası' | 'hasatvegüç' | 'kapanışveeleme';
   numerologyShadowWarning: string;
-  promptSummary: string;
 }
 
 const CYCLE_SHADOW_WARNINGS: Record<number, string> = {
@@ -471,23 +470,6 @@ export function buildNumerologyDossier(
   const monthObj = PERSONAL_MONTH_THEMES[curPersonalMonth] || PERSONAL_MONTH_THEMES[1];
   const dayObj = PERSONAL_DAY_THEMES[curPersonalDay] || PERSONAL_DAY_THEMES[1];
 
-  const promptSummary = `TAM KAPSAMLI PİSAGOR NUMEROLOJİ ANALİZİ (İsim + Doğum Tarihi):
-- Yaşam Yolu ${lifePathNum}: ${lpInfo.archetype} — ${lpInfo.story}
-- İsim Sayısı ${exprNum}: ${exprStory}
-- Ruh Arzusu ${soulNum}: ${soulStory}
-- Dışarıdan Nasıl Görünüyorsun: ${personalityStory}
-- Doğum Günü Hediyesi: ${birthDayGiftStory}
-- Olgunluk & İkinci Bahar Rotası: ${maturityStory}
-- Şu Anki Hayat Evresi (Zirve & Sınav): ${activePinnacleStory} | ${previousPinnacleStory} | Asıl sınav: ${activeChallengeStory}
-- Karmik Borçlar: ${karmicDebts.length > 0 ? karmicDebts.join(' / ') : 'Özel karmik borç kilidi yok; akış kendi iradene bağlı.'}
-- İsimdeki Eksik Titreşimler (Kör Noktalar): ${missingTraits.slice(0, 3).join(' | ') || 'İsmindeki harfler tüm ana dengeleri taşıyor.'}
-- Bu Yılın Gölge/Tuzak Riski: ${shadowWarn}
-- Geçen Yıl Döngüsü: ${pastYearStory}
-- Bu Yıl Döngüsü (kişisel yıl ${curPersonalYear}): ${curYearStory}
-- Gelecek Yıl Döngüsü: ${futYearStory}
-- Bu Ayki Enerjin (${curPersonalMonth} · ${monthObj.tag}): ${monthObj.story}
-- Bugünkü Enerjin (${curPersonalDay} · ${dayObj.tag}): ${dayObj.story}`;
-
   return {
     numbers: {
       lifePath: lifePathNum,
@@ -521,6 +503,5 @@ export function buildNumerologyDossier(
     matrixCounts,
     currentCycleNature: mapCycleNature(curPersonalYear),
     numerologyShadowWarning: shadowWarn,
-    promptSummary,
   };
 }

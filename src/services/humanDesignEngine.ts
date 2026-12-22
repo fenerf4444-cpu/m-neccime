@@ -176,7 +176,6 @@ export interface HumanDesignDossier {
   bluntRule: string;
   pastPattern: string;
   futureAdvice: string;
-  promptSummary: string;
 }
 
 function longitudeToGateLine(lon: number): { gate: number; line: number } {
@@ -361,17 +360,6 @@ export function buildHumanDesignDossier(input: BirthInput): HumanDesignDossier {
   const incarnationCrossTr = `Kapı ${pSun.gate}/${pEarth.gate} | ${dSun.gate}/${dEarth.gate}`;
   const activeChannels = activeChannelDefs.map((c) => ({ gates: c.gates, nameTr: c.nameTr }));
 
-  const promptSummary = `HUMAN DESIGN (GERÇEK 88° TASARIM + KİŞİLİK HESABI):
-- Enerji Tipi: ${energyType} | Profil: ${profileKey} (${profileMeta.title})
-- Strateji: ${typeMeta.strategyTr}
-- Karar Mekanizması (Otorite): ${innerAuthorityTr} -> ${authorityRuleTr}
-- Yanlış Yola Girdiğin Alarm (Not-Self): ${typeMeta.notSelfTr} | Doğru Yoldaki His: ${typeMeta.signatureTr}
-- Tanımlı Merkezler: ${definedCenters.map((c) => HD_CENTER_NAMES_TR[c]).join(', ') || 'Hiçbiri (Tam Reflektör)'}
-- Aktif Kanallar: ${activeChannels.map((c) => `${c.gates[0]}-${c.gates[1]} ${c.nameTr}`).join(', ') || 'Yok'}
-- Net Kural: ${typeMeta.bluntRule}
-- Geçmiş Hata Kalıbı: ${typeMeta.pastPattern}
-- Gelecek Tavsiyesi: ${typeMeta.futureAdvice}`;
-
   return {
     energyType,
     profile: profileKey,
@@ -392,6 +380,5 @@ export function buildHumanDesignDossier(input: BirthInput): HumanDesignDossier {
     bluntRule: typeMeta.bluntRule,
     pastPattern: typeMeta.pastPattern,
     futureAdvice: typeMeta.futureAdvice,
-    promptSummary,
   };
 }

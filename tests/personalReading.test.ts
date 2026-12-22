@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { getPlanetLongitude, calculateJulianDay } from '../src/services/astronomyEngine';
 import { drawDailyCard, getDailyCard } from '../src/services/dailyCardService';
 import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
@@ -146,7 +147,7 @@ describe('unknown birth time', () => {
     const rest = dossier.promptDossierText.replace(rule, '');
     expect(rest).not.toMatch(housey);
     expect(rest).not.toMatch(houseTitle);
-    expect(buildDeepSynthesis(input, dossier).promptExpertBlock).not.toMatch(housey);
+    expect(buildReadingFocus(dossier, input, 'Bu yıl işim nasıl gidecek?')).not.toMatch(housey);
   });
 });
 
