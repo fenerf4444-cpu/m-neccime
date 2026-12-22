@@ -128,13 +128,55 @@ function getAudioAi(): GoogleGenAI | null {
 const ttsAudioCache = new Map<string, string>();
 const tarotImageCache = new Map<string, { buffer: Buffer; contentType: string }>();
 
+const DEFAULT_LLM_TIMEOUT_MS = 28000;
+const MAX_TEXT_FIELD_LEN = 24000;
+const MAX_SHORT_FIELD_LEN = 4000;
+const MAX_WEB_BODY_BYTES = 1024 * 1024;
+const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
+
+function isNonEmptyString(val: unknown): val is string {
+  return typeof val === 'string' && val.trim().length > 0;
+}
+
+function clampText(val: unknown, maxLen: number): string {
+  if (typeof val !== 'string') return '';
+  return val.slice(0, maxLen);
+}
+
+function safeParseJsonObject(rawText: string): Record<string, unknown> {
+  const cleaned = rawText
+    .trim()
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+  const parsed: unknown = JSON.parse(cleaned || '{}');
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Model returned non-object JSON payload');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timeout after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function isTransientError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timeout/i.test(msg);
+  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timeout|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+    msg
+  );
 }
 
 function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] {
@@ -170,20 +212,24 @@ async function callFastStructuredInteraction(
       await sleep(attempt.delayMs);
     }
     try {
-      const interaction = await ai.interactions.create({
-        model: attempt.model,
-        input: inputText,
-        system_instruction: systemInstruction,
-        generation_config: {
-          thinking_level: attempt.thinkingLevel,
-        },
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema,
-        },
-        store: false,
-      });
+      const interaction = await withTimeout(
+        ai.interactions.create({
+          model: attempt.model,
+          input: inputText,
+          system_instruction: systemInstruction,
+          generation_config: {
+            thinking_level: attempt.thinkingLevel,
+          },
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema,
+          },
+          store: false,
+        }),
+        DEFAULT_LLM_TIMEOUT_MS,
+        attempt.model
+      );
       return (interaction.output_text ?? '{}').trim();
     } catch (err: unknown) {
       lastError = err;
@@ -399,7 +445,7 @@ function getTimezoneOffsetHours(timeZone?: string, lon?: number): number {
 }
 
 export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult> {
-  const q = rawQuery.trim();
+  const q = clampText(rawQuery, 120).trim();
   if (q.length < 2) {
     return { status: 200, json: { results: [] } };
   }
@@ -530,7 +576,15 @@ export async function handleTarotImage(rawFileName: string): Promise<ApiHandlerR
       return { status: 404, empty: true };
     }
 
+    const contentLength = Number(imgResp.headers.get('content-length') || '0');
+    if (contentLength > MAX_IMAGE_BYTES) {
+      return { status: 413, empty: true };
+    }
+
     const arrayBuf = await imgResp.arrayBuffer();
+    if (arrayBuf.byteLength > MAX_IMAGE_BYTES) {
+      return { status: 413, empty: true };
+    }
     const buffer = Buffer.from(arrayBuf);
     if (tarotImageCache.size < 100) {
       tarotImageCache.set(fileName, { buffer, contentType });
@@ -552,13 +606,14 @@ export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerR
     return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
   }
 
-  if (!body || !body.dossierText) {
+  if (!body || typeof body !== 'object' || !isNonEmptyString(body.dossierText)) {
     return { status: 400, json: { error: 'Astrolojik dosya bilgisi eksik.' } };
   }
 
-  const historyLines = (body.history || [])
+  const historyLines = (Array.isArray(body.history) ? body.history : [])
     .slice(-10)
-    .map((h) => `${h.sender === 'oracle' ? 'Müneccime' : 'Danışan'}: ${h.text}`)
+    .filter((h) => h && typeof h.text === 'string')
+    .map((h) => `${h.sender === 'oracle' ? 'Müneccime' : 'Danışan'}: ${clampText(h.text, 1000)}`)
     .join('\n');
 
   const coveredNote =
@@ -608,7 +663,7 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
       ? `\n\n${body.accuracyCalibration.trim()}`
       : '';
 
-  const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${body.dossierText}${expertSection}${accuracySection}${archiveBlock}\n\nGÖREV:\n${taskPrompt}`;
+  const fullPrompt = `GERÇEK ASTROLOJİ, KARMA, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${clampText(body.dossierText, MAX_TEXT_FIELD_LEN)}${clampText(expertSection, MAX_TEXT_FIELD_LEN)}${clampText(accuracySection, MAX_SHORT_FIELD_LEN)}${clampText(archiveBlock, MAX_SHORT_FIELD_LEN)}\n\nGÖREV:\n${taskPrompt}`;
 
   try {
     const rawText = await callFastStructuredInteraction(
@@ -617,7 +672,7 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
       fullPrompt,
       ORACLE_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
+    const parsed = safeParseJsonObject(rawText);
 
     return {
       status: 200,
@@ -707,32 +762,36 @@ export async function handleTts(body: { text?: string; voice?: string }): Promis
   }
 
   try {
-    const interaction = await audioAi.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: clippedText,
-          annotations: [
+    const interaction = await withTimeout(
+      audioAi.interactions.create({
+        model: 'gemini-3.8-flash-lite-tts',
+        input: [
+          {
+            type: 'text',
+            text: clippedText,
+            annotations: [
+              {
+                type: 'speech_metadata',
+                style:
+                  'Warm, expressive, wise Turkish mystic storyteller, clear natural Istanbul Turkish pronunciation, engaging cadence',
+              },
+            ],
+          },
+        ],
+        response_format: { type: 'audio' },
+        generation_config: {
+          speech_config: [
             {
-              type: 'speech_metadata',
-              style:
-                'Warm, expressive, wise Turkish mystic storyteller, clear natural Istanbul Turkish pronunciation, engaging cadence',
+              language: 'tr-TR',
+              voice,
             },
           ],
         },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'tr-TR',
-            voice,
-          },
-        ],
-      },
-      store: false,
-    });
+        store: false,
+      }),
+      DEFAULT_LLM_TIMEOUT_MS,
+      'tts'
+    );
 
     const audio = interaction.output_audio;
     if (!audio?.data) {
@@ -763,21 +822,22 @@ export async function handleMirror(body: MirrorRequestBody): Promise<ApiHandlerR
     return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
   }
 
-  if (!body?.dossierText || !body?.expertBlock) {
+  if (!body || typeof body !== 'object' || !isNonEmptyString(body.dossierText) || !isNonEmptyString(body.expertBlock)) {
     return { status: 400, json: { error: 'Ayna analizi için harita ve sentez verisi eksik.' } };
   }
 
-  const focusLabel = body.focus?.trim() || 'genel hayat, gelecek hamleleri ve kör noktalar';
-  const customLine = body.customQuestion?.trim()
-    ? `Kullanıcının aynaya sorduğu özel soru: "${body.customQuestion.trim()}"`
+  const focusLabel = clampText(body.focus, 300).trim() || 'genel hayat, gelecek hamleleri ve kör noktalar';
+  const customQuestion = clampText(body.customQuestion, 800).trim();
+  const customLine = customQuestion
+    ? `Kullanıcının aynaya sorduğu özel soru: "${customQuestion}"`
     : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi ve duruşunu, yüzüne vurulacak gerçeği, gelecekte yapacağı şeyleri ve ona iyi gelecek kaliteli önerileri istiyor.';
 
   const fullPrompt = `DANIŞANIN GERÇEK ASTROLOJİ, EV, NUMEROLOJİ VE ZAMANSAL ÇEKİM VERİLERİ:
-${body.dossierText}
+${clampText(body.dossierText, MAX_TEXT_FIELD_LEN)}
 
-${body.expertBlock}
-${body.accuracyCalibration ? `\n\n${body.accuracyCalibration}` : ''}
-${body.archiveMemory ? `\n\n${body.archiveMemory}` : ''}
+${clampText(body.expertBlock, MAX_TEXT_FIELD_LEN)}
+${isNonEmptyString(body.accuracyCalibration) ? `\n\n${clampText(body.accuracyCalibration, MAX_SHORT_FIELD_LEN)}` : ''}
+${isNonEmptyString(body.archiveMemory) ? `\n\n${clampText(body.archiveMemory, MAX_SHORT_FIELD_LEN)}` : ''}
 
 ODAK: ${focusLabel}
 ${customLine}
@@ -791,7 +851,7 @@ Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikol
       fullPrompt,
       MIRROR_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
+    const parsed = safeParseJsonObject(rawText);
     return {
       status: 200,
       json: {
@@ -826,25 +886,31 @@ export async function handleTarotLife(body: TarotLifeRequestBody): Promise<ApiHa
     return { status: 500, json: { error: MISSING_KEY_MESSAGE } };
   }
 
-  if (!body?.dossierText || !body?.expertBlock || !body?.tarotSummary) {
+  if (
+    !body ||
+    typeof body !== 'object' ||
+    !isNonEmptyString(body.dossierText) ||
+    !isNonEmptyString(body.expertBlock) ||
+    !isNonEmptyString(body.tarotSummary)
+  ) {
     return {
       status: 400,
       json: { error: 'Tarot hayat okuması için kart veya harita verisi eksik.' },
     };
   }
 
-  const fullPrompt = `AÇILIM TÜRÜ: ${body.spreadName}
-ODAKLANILAN NİYET / SORU: "${body.question?.trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'}"
+  const fullPrompt = `AÇILIM TÜRÜ: ${clampText(body.spreadName, 200)}
+ODAKLANILAN NİYET / SORU: "${clampText(body.question, 800).trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'}"
 
-${body.expertBlock}
+${clampText(body.expertBlock, MAX_TEXT_FIELD_LEN)}
 
 ÇEKİLEN KARTLAR ÖZETİ:
-${body.tarotSummary}
+${clampText(body.tarotSummary, MAX_SHORT_FIELD_LEN)}
 
 DANIŞANIN TEMEL HARİTA & DÖNGÜ DOSYASI:
-${body.dossierText.slice(0, 4500)}
-${body.accuracyCalibration ? `\n\n${body.accuracyCalibration}` : ''}
-${body.archiveMemory ? `\n\n${body.archiveMemory.slice(0, 1800)}` : ''}
+${clampText(body.dossierText, 4500)}
+${isNonEmptyString(body.accuracyCalibration) ? `\n\n${clampText(body.accuracyCalibration, MAX_SHORT_FIELD_LEN)}` : ''}
+${isNonEmptyString(body.archiveMemory) ? `\n\n${clampText(body.archiveMemory, 1800)}` : ''}
 
 Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak, düz/ters etkisini doğrudan bu kişinin hayatına, evine, numerolojisine ve aktif günlük/haftalık gezegen çekimlerine bağla. Güzelleme yapma; keskin, net, kaliteli Türkçe yaz.`;
 
@@ -855,7 +921,7 @@ Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak,
       fullPrompt,
       TAROT_LIFE_RESPONSE_SCHEMA
     );
-    const parsed = JSON.parse(rawText);
+    const parsed = safeParseJsonObject(rawText);
     return {
       status: 200,
       json: {
@@ -945,23 +1011,30 @@ async function runTextStreamWithMarker(
   ai: GoogleGenAI,
   systemInstruction: string,
   inputPrompt: string,
-  emit: SseEmit
+  emit: SseEmit,
+  isCancelled: () => boolean = () => false
 ): Promise<void> {
   const attempts = getModelAttempts();
   let lastError: unknown = null;
 
   for (const attempt of attempts) {
+    if (isCancelled()) return;
     if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    if (isCancelled()) return;
     let emittedAny = false;
     try {
-      const stream = await ai.interactions.create({
-        model: attempt.model,
-        input: inputPrompt,
-        system_instruction: systemInstruction,
-        generation_config: { thinking_level: attempt.thinkingLevel },
-        stream: true,
-        store: false,
-      });
+      const stream = await withTimeout(
+        ai.interactions.create({
+          model: attempt.model,
+          input: inputPrompt,
+          system_instruction: systemInstruction,
+          generation_config: { thinking_level: attempt.thinkingLevel },
+          stream: true,
+          store: false,
+        }),
+        DEFAULT_LLM_TIMEOUT_MS,
+        attempt.model
+      );
 
       let fullRaw = '';
       let emittedLen = 0;
@@ -969,6 +1042,7 @@ async function runTextStreamWithMarker(
       const holdback = STREAM_META_MARKER.length + 2;
 
       for await (const event of stream) {
+        if (isCancelled()) return;
         if (event.event_type === 'step.delta' && event.delta.type === 'text' && event.delta.text) {
           fullRaw += event.delta.text;
           if (!hitMarker) {
@@ -993,6 +1067,7 @@ async function runTextStreamWithMarker(
         }
       }
 
+      if (isCancelled()) return;
       const markerIdx = fullRaw.indexOf(STREAM_META_MARKER);
       const visibleText = (markerIdx >= 0 ? fullRaw.slice(0, markerIdx) : fullRaw).trim();
       if (markerIdx < 0 && fullRaw.length > emittedLen) {
@@ -1007,7 +1082,7 @@ async function runTextStreamWithMarker(
           .replace(/\s*```$/i, '')
           .trim();
         try {
-          meta = JSON.parse(jsonPart) as Record<string, unknown>;
+          meta = safeParseJsonObject(jsonPart);
         } catch {
           meta = {};
         }
@@ -1045,52 +1120,64 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
   input: string;
   error?: string;
 } {
+  if (!body || typeof body !== 'object') {
+    return { system: '', input: '', error: 'Geçersiz istek gövdesi.' };
+  }
+
   if (kind === 'oracle') {
     const b = body as OracleRequestBody;
-    if (!b?.dossierText) return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
+    if (!isNonEmptyString(b.dossierText)) {
+      return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
+    }
     const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kullanıcıya söylenecek 3–4 kısa, keskin Türkçe cümleyi düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
     return {
       system: SYSTEM_INSTRUCTION + formatNote,
-      input: `GERÇEK ASTROLOJİ, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${b.dossierText}${
-        b.expertBlock?.trim() ? `\n\n${b.expertBlock.trim()}` : ''
-      }${b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''}${
-        b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.trim()}` : ''
-      }\n\nGÖREV:\n${buildOracleTaskPrompt(b)}`,
+      input: `GERÇEK ASTROLOJİ, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${
+        isNonEmptyString(b.expertBlock) ? `\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN).trim()}` : ''
+      }${isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''}${
+        isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, MAX_SHORT_FIELD_LEN).trim()}` : ''
+      }\n\nGÖREV:\n${buildOracleTaskPrompt({
+        ...b,
+        history: Array.isArray(b.history)
+          ? b.history.filter((h) => h && typeof h.text === 'string').slice(-10)
+          : [],
+      })}`,
     };
   }
 
   if (kind === 'mirror') {
     const b = body as MirrorRequestBody;
-    if (!b?.dossierText || !b?.expertBlock) {
+    if (!isNonEmptyString(b.dossierText) || !isNonEmptyString(b.expertBlock)) {
       return { system: '', input: '', error: 'Ayna analizi için harita ve sentez verisi eksik.' };
     }
-    const focusLabel = b.focus?.trim() || 'genel hayat, gelecek hamleleri ve kör noktalar';
-    const customLine = b.customQuestion?.trim()
-      ? `Kullanıcının aynaya sorduğu özel soru: "${b.customQuestion.trim()}"`
+    const focusLabel = clampText(b.focus, 300).trim() || 'genel hayat, gelecek hamleleri ve kör noktalar';
+    const customQuestion = clampText(b.customQuestion, 800).trim();
+    const customLine = customQuestion
+      ? `Kullanıcının aynaya sorduğu özel soru: "${customQuestion}"`
       : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi.';
     const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce canlı okunacak net ve vurucu 3–4 cümlelik "Yüzüne Vurulan Gerçek ve Duruş" paragrafını düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"mirrorStance":"1-2 cümle","bluntTruth":"2-3 cümle","futureMoves":["adım 1","adım 2","adım 3"],"beneficialAdvice":["öneri 1","öneri 2","öneri 3"],"redLine":"1 cümle","closingLine":"1 kısa mühür cümle"}`;
     return {
       system: MIRROR_SYSTEM_INSTRUCTION + formatNote,
-      input: `DANIŞANIN VERİLERİ:\n${b.dossierText}\n\n${b.expertBlock}${
-        b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''
-      }${b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.trim()}` : ''}\n\nODAK: ${focusLabel}\n${customLine}`,
+      input: `DANIŞANIN VERİLERİ:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}${
+        isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''
+      }${isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, MAX_SHORT_FIELD_LEN).trim()}` : ''}\n\nODAK: ${focusLabel}\n${customLine}`,
     };
   }
 
   const b = body as TarotLifeRequestBody;
-  if (!b?.dossierText || !b?.expertBlock || !b?.tarotSummary) {
+  if (!isNonEmptyString(b.dossierText) || !isNonEmptyString(b.expertBlock) || !isNonEmptyString(b.tarotSummary)) {
     return { system: '', input: '', error: 'Tarot hayat okuması için kart veya harita verisi eksik.' };
   }
   const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce kartların ve haritanın genel sonucunu anlatan 3–4 cümlelik keskin Türkçe paragrafı düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"headline":"max 6 kelime","overallVerdict":"2-3 cümle","cardReadings":[{"positionTitle":"","cardNameTr":"","meaningForUser":"","actionCue":""}],"natalBridge":"2 cümle","futureTrajectory":"2 cümle","concreteActions":["eylem 1","eylem 2","eylem 3"],"warning":"1 cümle"}`;
   return {
     system: TAROT_LIFE_SYSTEM_INSTRUCTION + formatNote,
-    input: `AÇILIM TÜRÜ: ${b.spreadName}\nODAKLANILAN NİYET: "${
-      b.question?.trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'
-    }"\n\n${b.expertBlock}\n\nÇEKİLEN KARTLAR:\n${b.tarotSummary}\n\nTEMEL HARİTA:\n${b.dossierText.slice(
-      0,
+    input: `AÇILIM TÜRÜ: ${clampText(b.spreadName, 200)}\nODAKLANILAN NİYET: "${
+      clampText(b.question, 800).trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'
+    }"\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}\n\nÇEKİLEN KARTLAR:\n${clampText(b.tarotSummary, MAX_SHORT_FIELD_LEN)}\n\nTEMEL HARİTA:\n${clampText(
+      b.dossierText,
       4500
-    )}${b.accuracyCalibration?.trim() ? `\n\n${b.accuracyCalibration.trim()}` : ''}${
-      b.archiveMemory?.trim() ? `\n\n${b.archiveMemory.slice(0, 1800)}` : ''
+    )}${isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''}${
+      isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, 1800)}` : ''
     }`,
   };
 }
@@ -1118,14 +1205,21 @@ function attachExpressStreamRoute(
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
 
-    const emit: SseEmit = (evt) => {
+    let clientClosed = false;
+    res.on('close', () => {
       if (!res.writableEnded) {
+        clientClosed = true;
+      }
+    });
+
+    const emit: SseEmit = (evt) => {
+      if (!clientClosed && !res.writableEnded) {
         res.write(`data: ${JSON.stringify(evt)}\n\n`);
       }
     };
 
     try {
-      await runTextStreamWithMarker(ai, built.system, built.input, emit);
+      await runTextStreamWithMarker(ai, built.system, built.input, emit, () => clientClosed);
     } finally {
       if (!res.writableEnded) {
         res.end();
@@ -1265,7 +1359,14 @@ function normalizeApiPath(rawPathname: string): string {
 }
 
 async function readJsonBody<T>(req: globalThis.Request): Promise<T> {
+  const declaredLen = Number(req.headers.get('content-length') || '0');
+  if (declaredLen > MAX_WEB_BODY_BYTES) {
+    throw new Error('İstek gövdesi çok büyük.');
+  }
   const text = await req.text();
+  if (text.length > MAX_WEB_BODY_BYTES) {
+    throw new Error('İstek gövdesi çok büyük.');
+  }
   if (!text) return {} as T;
   return JSON.parse(text) as T;
 }

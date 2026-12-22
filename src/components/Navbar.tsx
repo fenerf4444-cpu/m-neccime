@@ -50,7 +50,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8">
         <div className="h-11 sm:h-12 flex items-center justify-between gap-2">
           {/* Left Zone: Back Button + Compact Gold Wordmark */}
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+          <div className="flex items-center gap-1.5 min-w-0">
             {canGoBack && onGoBack && (
               <button
                 type="button"
@@ -89,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <circle cx="14" cy="14" r="2.8" fill="#10B981" stroke="#F2D680" strokeWidth="0.9" />
                 <circle cx="14" cy="14" r="1.1" fill="#060A0E" />
               </svg>
-              <span className="font-retro italic text-[17px] sm:text-xl font-semibold tracking-wide text-[#F4EFE0] whitespace-nowrap">
+              <span className="font-retro italic text-[16px] sm:text-xl font-semibold tracking-wide text-[#F4EFE0] truncate">
                 Müneccime
               </span>
             </div>

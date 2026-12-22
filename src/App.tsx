@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   BirthInput,
@@ -74,11 +74,16 @@ import {
 import { StarfieldCanvas } from './components/StarfieldCanvas';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
-import { FortuneTellerStage } from './components/FortuneTellerStage';
 import { BirthRitualForm } from './components/BirthRitualForm';
-import { OracleParlorView } from './components/OracleParlorView';
 import { ShareCardModal } from './components/ShareCardModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+const FortuneTellerStage = lazy(() =>
+  import('./components/FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
+);
+const OracleParlorView = lazy(() =>
+  import('./components/OracleParlorView').then((m) => ({ default: m.OracleParlorView }))
+);
 
 interface OracleApiResponse {
   mood?: OracleMood;
@@ -774,7 +779,7 @@ export const App: React.FC = () => {
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
   return (
-    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative">
+    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-hidden">
       <StarfieldCanvas />
 
       {/* Subtle Midnight Emerald, Indigo & Amber Cosmic Glows */}
@@ -834,28 +839,36 @@ export const App: React.FC = () => {
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-7 items-start">
                 <div className="lg:col-span-5 order-2 lg:order-1">
-                  <FortuneTellerStage
-                    dossier={dossier}
-                    mood="smiling"
-                    horizon="overview"
-                    isThinking={false}
-                    isSpeaking={isSpeaking}
-                    onAskAboutPlacement={() => {
-                      if (!hasStartedReading) {
-                        handleBirthRitualSubmit(birthInput, isTimeApprox);
-                      } else {
-                        handleSelectTab('chat');
-                      }
-                    }}
-                    onTouchOrb={() => {
-                      if (!hasStartedReading) {
-                        handleBirthRitualSubmit(birthInput, isTimeApprox);
-                      } else {
-                        handleSelectTab('chat');
-                      }
-                    }}
-                    onStopSpeaking={handleStopSpeaking}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="glass-panel rounded-2xl aspect-[4/5] max-h-[520px] w-full flex items-center justify-center text-xs text-[#F2D680]/80">
+                        Kozmik sahne hazırlanıyor...
+                      </div>
+                    }
+                  >
+                    <FortuneTellerStage
+                      dossier={dossier}
+                      mood="smiling"
+                      horizon="overview"
+                      isThinking={false}
+                      isSpeaking={isSpeaking}
+                      onAskAboutPlacement={() => {
+                        if (!hasStartedReading) {
+                          handleBirthRitualSubmit(birthInput, isTimeApprox);
+                        } else {
+                          handleSelectTab('chat');
+                        }
+                      }}
+                      onTouchOrb={() => {
+                        if (!hasStartedReading) {
+                          handleBirthRitualSubmit(birthInput, isTimeApprox);
+                        } else {
+                          handleSelectTab('chat');
+                        }
+                      }}
+                      onStopSpeaking={handleStopSpeaking}
+                    />
+                  </Suspense>
                 </div>
 
                 <div className="lg:col-span-7 order-1 lg:order-2">
@@ -885,53 +898,61 @@ export const App: React.FC = () => {
               </div>
             </div>
           ) : (
-            <OracleParlorView
-              activeTab={activeTab}
-              onChangeTab={handleSelectTab}
-              birthInput={birthInput}
-              dossier={dossier}
-              messages={messages}
-              mood={oracleMood}
-              horizon={oracleHorizon}
-              activeFocus={activeFocus}
-              activeCards={activeCards}
-              activeSynastry={activeSynastry}
-              isThinking={isThinking}
-              isSpeaking={isSpeaking}
-              speakingMsgId={speakingMsgId}
-              reminders={reminders}
-              dueReminders={dueReminders}
-              archiveRecords={archiveRecords}
-              onDeleteArchiveRecord={(id) => {
-                setArchiveRecords(deleteArchiveRecord(id, birthInput));
-                const user = latestContextRef.current.cloudUser;
-                if (user?.emailVerified) {
-                  void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
-                }
-              }}
-              onClearArchive={() => {
-                const toDelete = archiveRecords.map((r) => r.id);
-                setArchiveRecords(clearArchiveForProfile(birthInput));
-                const user = latestContextRef.current.cloudUser;
-                if (user?.emailVerified) {
-                  for (const id of toDelete) {
+            <Suspense
+              fallback={
+                <div className="glass-panel sm:rounded-2xl p-8 flex items-center justify-center text-xs text-[#F2D680]/85">
+                  Fal odası hazırlanıyor...
+                </div>
+              }
+            >
+              <OracleParlorView
+                activeTab={activeTab}
+                onChangeTab={handleSelectTab}
+                birthInput={birthInput}
+                dossier={dossier}
+                messages={messages}
+                mood={oracleMood}
+                horizon={oracleHorizon}
+                activeFocus={activeFocus}
+                activeCards={activeCards}
+                activeSynastry={activeSynastry}
+                isThinking={isThinking}
+                isSpeaking={isSpeaking}
+                speakingMsgId={speakingMsgId}
+                reminders={reminders}
+                dueReminders={dueReminders}
+                archiveRecords={archiveRecords}
+                onDeleteArchiveRecord={(id) => {
+                  setArchiveRecords(deleteArchiveRecord(id, birthInput));
+                  const user = latestContextRef.current.cloudUser;
+                  if (user?.emailVerified) {
                     void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
                   }
-                }
-              }}
-              onAddReminder={handleAddReminder}
-              onResolveReminder={handleResolveReminder}
-              onSnoozeReminder={handleSnoozeReminder}
-              onDeleteReminder={handleDeleteReminder}
-              onShareCard={setShareCardPayload}
-              onSetSynastry={setActiveSynastry}
-              onSendPrompt={handleSendPrompt}
-              onSpeakMessage={handleSpeakMessage}
-              onStopSpeaking={handleStopSpeaking}
-              onResetSession={() => startWelcomeReading(dossier, birthInput, archiveRecords)}
-              onRetryLast={handleRetryLast}
-              onEnneagramUpdated={() => setEnneagramVersion((v) => v + 1)}
-            />
+                }}
+                onClearArchive={() => {
+                  const toDelete = archiveRecords.map((r) => r.id);
+                  setArchiveRecords(clearArchiveForProfile(birthInput));
+                  const user = latestContextRef.current.cloudUser;
+                  if (user?.emailVerified) {
+                    for (const id of toDelete) {
+                      void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
+                    }
+                  }
+                }}
+                onAddReminder={handleAddReminder}
+                onResolveReminder={handleResolveReminder}
+                onSnoozeReminder={handleSnoozeReminder}
+                onDeleteReminder={handleDeleteReminder}
+                onShareCard={setShareCardPayload}
+                onSetSynastry={setActiveSynastry}
+                onSendPrompt={handleSendPrompt}
+                onSpeakMessage={handleSpeakMessage}
+                onStopSpeaking={handleStopSpeaking}
+                onResetSession={() => startWelcomeReading(dossier, birthInput, archiveRecords)}
+                onRetryLast={handleRetryLast}
+                onEnneagramUpdated={() => setEnneagramVersion((v) => v + 1)}
+              />
+            </Suspense>
           )}
         </main>
 
