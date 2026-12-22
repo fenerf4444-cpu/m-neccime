@@ -1,0 +1,209 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --bg-void: #060A0E;
+    --bg-emerald: #071312;
+    --bg-glass: rgba(11, 18, 24, 0.72);
+    --bg-glass-elevated: rgba(16, 25, 33, 0.84);
+    --ink-primary: #F4EFE0;
+    --ink-secondary: #B9B2A0;
+    --ink-muted: #7F878B;
+    --gold: #D4AF37;
+    --gold-bright: #F2D680;
+    --emerald-accent: #34D399;
+    --indigo-glow: #4F46E5;
+    --amber-glow: #D97706;
+    --rose-warn: #FB7185;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #060A0E;
+    background-image:
+      radial-gradient(ellipse 80% 55% at 15% 0%, rgba(16, 86, 74, 0.24), transparent 62%),
+      radial-gradient(ellipse 70% 50% at 88% 10%, rgba(67, 56, 202, 0.22), transparent 60%),
+      radial-gradient(ellipse 65% 45% at 50% 100%, rgba(180, 118, 22, 0.14), transparent 65%);
+    background-attachment: fixed;
+    color: #F4EFE0;
+    letter-spacing: 0.01em;
+  }
+
+  /* Luxury Editorial Serif mapped to Fraunces */
+  .font-cinzel,
+  .font-retro {
+    font-family: 'Fraunces', Georgia, serif;
+    font-variation-settings: "SOFT" 70, "WONK" 0;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #D4AF37;
+    outline-offset: 2px;
+  }
+
+  select option {
+    background-color: #0C141A;
+    color: #F4EFE0;
+  }
+}
+
+/* Cosmic Glassmorphism Utilities */
+.glass-panel {
+  background: linear-gradient(155deg, rgba(14, 23, 30, 0.80) 0%, rgba(8, 15, 20, 0.72) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  box-shadow: 0 22px 54px -22px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 240, 194, 0.06);
+}
+
+.glass-card {
+  background: linear-gradient(160deg, rgba(19, 30, 39, 0.68) 0%, rgba(10, 18, 24, 0.62) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 175, 55, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 194, 0.05);
+}
+
+/* Tactile Torn Paper Collage Frame Utility */
+.torn-paper-frame {
+  clip-path: polygon(
+    0% 1.2%, 4% 0.2%, 10% 1.4%, 17% 0.3%, 24% 1.1%, 32% 0.2%, 41% 1.2%, 50% 0.3%, 60% 1.3%, 69% 0.2%, 78% 1.1%, 87% 0.4%, 94% 1.2%, 100% 0.2%,
+    99.3% 12%, 100% 24%, 99.1% 38%, 100% 52%, 99.2% 67%, 100% 82%, 99.4% 94%, 100% 99%,
+    93% 99.6%, 85% 98.7%, 76% 99.7%, 67% 98.8%, 57% 99.7%, 48% 98.6%, 39% 99.6%, 30% 98.8%, 21% 99.7%, 12% 98.9%, 4% 99.6%, 0% 98.8%,
+    0.7% 86%, 0% 72%, 0.8% 58%, 0% 44%, 0.7% 30%, 0% 16%
+  );
+}
+
+/* Custom 3D Perspective for Tarot Cards */
+.perspective {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes goldFoilSweep {
+  0% {
+    transform: translateX(-130%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(160%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.gold-foil-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(242, 214, 128, 0.08) 30%,
+    rgba(255, 244, 198, 0.55) 50%,
+    rgba(212, 175, 55, 0.14) 70%,
+    transparent 100%
+  );
+  animation: goldFoilSweep 1.15s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Sleek Gold Time-Scrubber Slider */
+input[type='range'].cosmic-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, rgba(79, 70, 229, 0.55), rgba(212, 175, 55, 0.85), rgba(16, 185, 129, 0.55));
+  outline: none;
+}
+
+input[type='range'].cosmic-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #FFF4CC 0%, #D4AF37 55%, #8F6B13 100%);
+  border: 2px solid #060A0E;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.65);
+  cursor: pointer;
+}
+
+input[type='range'].cosmic-slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background: radial-gradient(circle at 35% 35%, #FFF4CC 0%, #D4AF37 55%, #8F6B13 100%);
+  border: 2px solid #060A0E;
+  box-shadow: 0 0 12px rgba(212, 175, 55, 0.65);
+  cursor: pointer;
+}
+
+/* Midnight & Gold Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(6, 10, 14, 0.6);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(212, 175, 55, 0.28);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 175, 55, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.28rem, env(safe-area-inset-bottom));
+}
+
+button, a, input, select {
+  -webkit-tap-highlight-color: transparent;
+}

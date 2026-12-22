@@ -1,0 +1,133 @@
+import { BirthInput, SavedBirthProfile, SavedTarotReading } from '../types';
+
+const STORAGE_KEY = 'kozmik_portal_profiles_v2';
+const TAROT_JOURNAL_KEY = 'kozmik_portal_tarot_journal_v1';
+
+export const DEFAULT_BIRTH_INPUT: BirthInput = {
+  name: 'Harita A · İstanbul',
+  birthDate: '1995-05-15',
+  birthTime: '14:30',
+  location: {
+    city: 'İstanbul',
+    country: 'Türkiye',
+    latitude: 41.0082,
+    longitude: 28.9784,
+    timezone: 3,
+  },
+  houseSystem: 'placidus',
+  ayanamsa: 'lahiri',
+};
+
+const SEED_PROFILES: SavedBirthProfile[] = [
+  {
+    id: 'default-istanbul',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    input: DEFAULT_BIRTH_INPUT,
+  },
+  {
+    id: 'ankara-chart',
+    createdAt: '2026-01-02T00:00:00.000Z',
+    input: {
+      name: 'Harita B · Ankara',
+      birthDate: '1991-11-08',
+      birthTime: '06:45',
+      location: {
+        city: 'Ankara',
+        country: 'Türkiye',
+        latitude: 39.9334,
+        longitude: 32.8597,
+        timezone: 3,
+      },
+      houseSystem: 'placidus',
+      ayanamsa: 'lahiri',
+    },
+  },
+];
+
+export function loadSavedProfiles(): SavedBirthProfile[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_PROFILES));
+      return SEED_PROFILES;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+  } catch {
+    // Fallback to starter profiles if storage is unavailable
+  }
+  return SEED_PROFILES;
+}
+
+export function saveBirthProfile(input: BirthInput): SavedBirthProfile[] {
+  const profiles = loadSavedProfiles();
+  const cleanName = input.name.trim() || 'İsimsiz Harita';
+  const existingIdx = profiles.findIndex(
+    (p) => p.input.name.toLowerCase() === cleanName.toLowerCase()
+  );
+
+  const entry: SavedBirthProfile = {
+    id: existingIdx >= 0 ? profiles[existingIdx].id : `prof-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    input: { ...input, name: cleanName },
+  };
+
+  const next =
+    existingIdx >= 0
+      ? profiles.map((p, idx) => (idx === existingIdx ? entry : p))
+      : [entry, ...profiles];
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota errors
+  }
+  return next;
+}
+
+export function deleteBirthProfile(id: string): SavedBirthProfile[] {
+  const profiles = loadSavedProfiles();
+  const filtered = profiles.filter((p) => p.id !== id);
+  const finalProfiles = filtered.length > 0 ? filtered : SEED_PROFILES;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(finalProfiles));
+  } catch {
+    // Ignore
+  }
+  return finalProfiles;
+}
+
+export function loadTarotJournal(): SavedTarotReading[] {
+  try {
+    const raw = localStorage.getItem(TAROT_JOURNAL_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTarotReading(entry: SavedTarotReading): SavedTarotReading[] {
+  const current = loadTarotJournal();
+  const next = [entry, ...current].slice(0, 20);
+  try {
+    localStorage.setItem(TAROT_JOURNAL_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore
+  }
+  return next;
+}
+
+export function deleteTarotReading(id: string): SavedTarotReading[] {
+  const current = loadTarotJournal();
+  const next = current.filter((item) => item.id !== id);
+  try {
+    localStorage.setItem(TAROT_JOURNAL_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore
+  }
+  return next;
+}

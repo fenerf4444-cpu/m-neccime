@@ -1,0 +1,7 @@
+{
+  "name": "Kozmik Astroloji ve Tarot Portalı",
+  "description": "Profesyonel Batı & Vedik astroloji hesaplama motoru, interaktif natal chart, Vimshottari dasa, Shadbala, Panchanga ve 78 kartlık Rider-Waite Tarot açılımları.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+

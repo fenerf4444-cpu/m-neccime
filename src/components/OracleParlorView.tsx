@@ -1,0 +1,1371 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
+import {
+  BirthInput,
+  DrawnCardState,
+  FortuneDossier,
+  LocationCoordinates,
+  OracleActiveFocus,
+  OracleMessage,
+  OracleMood,
+  OracleTimeHorizon,
+  TarotCard,
+} from '../types';
+import { FortuneTellerStage } from './FortuneTellerStage';
+import { TarotCardVisual } from './TarotCardVisual';
+import { InteractiveTarotFan } from './InteractiveTarotFan';
+import { CosmicBentoWidgets } from './CosmicBentoWidgets';
+import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
+import { TimeframesView } from './TimeframesView';
+import { TarotLifeReadingView } from './TarotLifeReadingView';
+import { MagazineTwinsView } from './MagazineTwinsView';
+import { RemindersView } from './RemindersView';
+import { ArchiveView } from './ArchiveView';
+import { SystemsHubView } from './SystemsHubView';
+import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
+import { cryptoRandomBool, cryptoRandomInt, cryptoShuffle } from '../services/deepSynthesisEngine';
+import {
+  buildSynastryNarrative,
+  SynastryNarrativeReport,
+} from '../services/fortuneNarrativeEngine';
+import {
+  PRESET_LOCATIONS,
+  formatLocationDisplay,
+  searchLocations,
+} from '../services/locationService';
+import {
+  playOrbChime,
+  playTarotCardChime,
+  playAstrolabeTick,
+} from '../services/ambientAudioService';
+import { hapticTick } from '../services/hapticService';
+import {
+  QUESTION_CATEGORIES,
+  QuestionCategoryId,
+  buildPersonalizedQuestionDeck,
+} from '../services/questionDeckEngine';
+import {
+  PredictionReminder,
+  computeDueDateIso,
+} from '../services/predictionReminderService';
+import { ArchiveRecord } from '../services/archiveMemoryService';
+import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
+import collageOracleMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
+import {
+  Send,
+  Layers,
+  Sparkles,
+  Volume2,
+  VolumeX,
+  Heart,
+  RotateCcw,
+  X,
+  Search,
+  Loader2,
+  ChevronRight,
+  BellRing,
+  BellPlus,
+  Check,
+  HelpCircle,
+  LayoutGrid,
+} from 'lucide-react';
+
+interface OracleParlorViewProps {
+  activeTab: WorkspaceTabId;
+  onChangeTab: (tab: WorkspaceTabId) => void;
+  birthInput: BirthInput;
+  dossier: FortuneDossier;
+  messages: OracleMessage[];
+  mood: OracleMood;
+  horizon: OracleTimeHorizon;
+  activeFocus?: OracleActiveFocus;
+  activeCards?: DrawnCardState[];
+  activeSynastry?: SynastryNarrativeReport | null;
+  isThinking: boolean;
+  isSpeaking: boolean;
+  speakingMsgId: string | null;
+  reminders: PredictionReminder[];
+  dueReminders: PredictionReminder[];
+  archiveRecords: ArchiveRecord[];
+  onDeleteArchiveRecord: (id: string) => void;
+  onClearArchive: () => void;
+  onAddReminder: (params: {
+    title: string;
+    predictionText: string;
+    dueDate: string;
+    timeframeLabel: string;
+    source: 'oracle' | 'timeframe' | 'custom';
+  }) => void;
+  onResolveReminder: (id: string, status: 'true' | 'false') => void;
+  onSnoozeReminder: (id: string, days: number) => void;
+  onDeleteReminder: (id: string) => void;
+  onSetSynastry: (report: SynastryNarrativeReport | null) => void;
+  onSendPrompt: (
+    userMessage: string,
+    horizon?: OracleTimeHorizon,
+    tarotCards?: DrawnCardState[],
+    synastrySummary?: string
+  ) => void;
+  onSpeakMessage: (msgId: string, fullText: string) => void;
+  onStopSpeaking: () => void;
+  onResetSession: () => void;
+  onRetryLast: () => void;
+  onEnneagramUpdated?: () => void;
+}
+
+const YEAR_DOOR_PLAIN: Record<number, string> = {
+  1: 'Bu yıl kendi adını, duruşunu ve tek başına alacağın cesur kararları öne çıkarıyor.',
+  2: 'Bu yıl ana konu para biriktirmek, emeğinin karşılığını almak ve maddi değerini büyütmek.',
+  3: 'Bu yıl kritik telefonlar, sözleşmeler, kısa yolculuklar ve yakın çevre hareketli.',
+  4: 'Bu yıl ev, aile düzeni, taşınma veya yuva kurma meseleleri merkezde.',
+  5: 'Bu yıl aşk heyecanı, yeni karşılaşmalar ve yaratıcı üretimler öne çıkıyor.',
+  6: 'Bu yıl iş tempon, çalışma düzenin ve beden sağlığına koyacağın sınırlar belirleyici.',
+  7: 'Bu yıl ciddi ilişki, evlilik, ortaklık ve karşı tarafla açık yüzleşme yılı.',
+  8: 'Bu yıl ortak paralar, borç-alacak dengesi ve köklü dönüşümler çalışıyor.',
+  9: 'Bu yıl uzak yollar, resmi/hukuki işler, eğitim ve ufkunu açan adımlar devrede.',
+  10: 'Bu yıl iş hayatın, statün, patronlarla dengen ve itibarın parlıyor.',
+  11: 'Bu yıl arkadaş çevren, sosyal ağların ve büyük hedeflerindeki destekçiler öne çıkıyor.',
+  12: 'Bu yıl perde arkasında dönen işler, gizli rekabetler ve dinlenme ihtiyacı var.',
+};
+
+export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
+  activeTab,
+  onChangeTab,
+  birthInput,
+  dossier,
+  messages,
+  mood,
+  horizon,
+  activeFocus,
+  activeCards,
+  activeSynastry,
+  isThinking,
+  isSpeaking,
+  speakingMsgId,
+  reminders,
+  dueReminders,
+  archiveRecords,
+  onDeleteArchiveRecord,
+  onClearArchive,
+  onAddReminder,
+  onResolveReminder,
+  onSnoozeReminder,
+  onDeleteReminder,
+  onSetSynastry,
+  onSendPrompt,
+  onSpeakMessage,
+  onStopSpeaking,
+  onResetSession,
+  onRetryLast,
+  onEnneagramUpdated,
+}) => {
+  const [activeQuestionCat, setActiveQuestionCat] = useState<QuestionCategoryId>('chart_hooks');
+  const [inputValue, setInputValue] = useState('');
+  const [showCardDrawer, setShowCardDrawer] = useState(false);
+  const [showMobileQuestions, setShowMobileQuestions] = useState(false);
+  const [showMobileBento, setShowMobileBento] = useState(false);
+  const [targetCardCount, setTargetCardCount] = useState<1 | 3>(3);
+  const [showLoveDrawer, setShowLoveDrawer] = useState(false);
+  const [shuffledDeck, setShuffledDeck] = useState<TarotCard[]>([]);
+  const [pickedCards, setPickedCards] = useState<DrawnCardState[]>([]);
+  const [inspectedChatCard, setInspectedChatCard] = useState<DrawnCardState | null>(null);
+  const [savedOracleMsgIds, setSavedOracleMsgIds] = useState<Record<string, boolean>>({});
+
+  const questionDeck = useMemo(
+    () => buildPersonalizedQuestionDeck(dossier, archiveRecords),
+    [dossier, archiveRecords]
+  );
+
+  const visibleQuestions = useMemo(
+    () => questionDeck.filter((q) => q.category === activeQuestionCat),
+    [activeQuestionCat, questionDeck]
+  );
+
+  // Partner Synastry Inputs
+  const [partnerName, setPartnerName] = useState('');
+  const [partnerDate, setPartnerDate] = useState('1994-06-15');
+  const [partnerTime, setPartnerTime] = useState('12:00');
+  const [partnerUnknownTime, setPartnerUnknownTime] = useState(true);
+  const [partnerLocation, setPartnerLocation] = useState<LocationCoordinates>(PRESET_LOCATIONS[0]);
+  const [partnerLocQuery, setPartnerLocQuery] = useState(formatLocationDisplay(PRESET_LOCATIONS[0]));
+  const [partnerLocResults, setPartnerLocResults] = useState<LocationCoordinates[]>(PRESET_LOCATIONS);
+  const [showPartnerLocDropdown, setShowPartnerLocDropdown] = useState(false);
+  const [isSearchingPartnerLoc, setIsSearchingPartnerLoc] = useState(false);
+
+  const partnerDropdownRef = useRef<HTMLDivElement>(null);
+  const scrollEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (activeTab === 'chat') {
+      scrollEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }
+  }, [messages, isThinking, showCardDrawer, showLoveDrawer, activeTab]);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (partnerDropdownRef.current && !partnerDropdownRef.current.contains(e.target as Node)) {
+        setShowPartnerLocDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!showPartnerLocDropdown) return;
+    const trimmed = partnerLocQuery.trim();
+    if (trimmed.length < 2 || trimmed === formatLocationDisplay(partnerLocation)) {
+      setPartnerLocResults(PRESET_LOCATIONS);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsSearchingPartnerLoc(true);
+      const found = await searchLocations(trimmed);
+      setPartnerLocResults(found.length > 0 ? found : PRESET_LOCATIONS);
+      setIsSearchingPartnerLoc(false);
+    }, 320);
+
+    return () => clearTimeout(timer);
+  }, [partnerLocQuery, partnerLocation, showPartnerLocDropdown]);
+
+  const drawFanPool = () => cryptoShuffle(TAROT_DECK).slice(0, 7);
+
+  const openInlineTarot = (count: 1 | 3 = 3) => {
+    hapticTick();
+    playTarotCardChime(0);
+    setTargetCardCount(count);
+    setShuffledDeck(drawFanPool());
+    setPickedCards([]);
+    setShowLoveDrawer(false);
+    setShowMobileBento(false);
+    setShowMobileQuestions(false);
+    setShowCardDrawer(true);
+  };
+
+  const handleAutoSingleTarotConfirm = () => {
+    if (isThinking) return;
+    playTarotCardChime(2);
+    const randomCard = TAROT_DECK[cryptoRandomInt(TAROT_DECK.length)];
+    const spread = TAROT_SPREADS.find((s) => s.id === 'single') || TAROT_SPREADS[0];
+    const drawn: DrawnCardState[] = [
+      {
+        card: randomCard,
+        isReversed: cryptoRandomBool(0.32),
+        position: spread.positions[0],
+        isFlipped: true,
+      },
+    ];
+    setShowCardDrawer(false);
+    onSendPrompt(
+      'Doğrulama kartını çektim; iyi ya da kötü kesin gerçeği sade dille söyle.',
+      'tarot',
+      drawn
+    );
+  };
+
+  const openInlineLove = () => {
+    hapticTick();
+    playAstrolabeTick('house');
+    setShowCardDrawer(false);
+    setShowMobileBento(false);
+    setShowMobileQuestions(false);
+    setShowLoveDrawer((prev) => !prev);
+  };
+
+  const handlePickInlineCard = (card: TarotCard) => {
+    if (pickedCards.some((c) => c.card.id === card.id) || pickedCards.length >= targetCardCount) {
+      return;
+    }
+
+    playTarotCardChime(pickedCards.length);
+    const spread =
+      targetCardCount === 1
+        ? TAROT_SPREADS.find((s) => s.id === 'single') || TAROT_SPREADS[0]
+        : TAROT_SPREADS.find((s) => s.id === 'past_present_future') || TAROT_SPREADS[2];
+
+    const pos = spread.positions[pickedCards.length] || spread.positions[0];
+    const next: DrawnCardState[] = [
+      ...pickedCards,
+      {
+        card,
+        isReversed: cryptoRandomBool(0.32),
+        position: pos,
+        isFlipped: true,
+      },
+    ];
+    setPickedCards(next);
+
+    if (next.length === targetCardCount) {
+      setTimeout(() => {
+        playOrbChime();
+        setShowCardDrawer(false);
+        onSendPrompt(
+          targetCardCount === 1
+            ? 'Tek doğrulama kartını seçtim; haritamla birleştirip kesin gerçeği söyle!'
+            : 'Üç Tarot kartı seçtim; gerçek hayatımdaki karşılığını en net şekilde söyle!',
+          'tarot',
+          next
+        );
+      }, 950);
+    }
+  };
+
+  const handleLoveSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isThinking) return;
+    playOrbChime();
+    const partnerInput: BirthInput = {
+      name: partnerName.trim() || 'Aklımdaki Kişi',
+      birthDate: partnerDate,
+      birthTime: partnerUnknownTime ? '12:00' : partnerTime || '12:00',
+      location: partnerLocation,
+      houseSystem: 'placidus',
+      ayanamsa: 'lahiri',
+    };
+    const report = buildSynastryNarrative(birthInput, partnerInput);
+    onSetSynastry(report);
+    setShowLoveDrawer(false);
+    onChangeTab('chat');
+    onSendPrompt(
+      `${report.personBName} ile ilişkimiz yürür mü yoksa birbirimizi yıpratır mıyız? Haritalarımızın gerçek uyumunu ve risklerini acımadan söyle.`,
+      'love',
+      undefined,
+      report.promptSummary
+    );
+  };
+
+  const handleStartNotableSynastry = (notable: NotableProfileEntry) => {
+    if (isThinking) return;
+    playOrbChime();
+    const report = buildSynastryNarrative(birthInput, notable.input);
+    onSetSynastry(report);
+    onChangeTab('chat');
+    onSendPrompt(
+      `Haritamı ünlü ${notable.name} ile yan yana koydum. Neden bu kadar benziyoruz veya nerede çatışırız? Kısa ve net yorumla.`,
+      'love',
+      undefined,
+      report.promptSummary
+    );
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = inputValue.trim();
+    if (!trimmed || isThinking) return;
+    playOrbChime();
+    setInputValue('');
+    onSendPrompt(trimmed);
+  };
+
+  const handleQuickReply = (replyText: string) => {
+    if (isThinking) return;
+    const lower = replyText.toLowerCase();
+    if (lower.includes('tek kart') || lower.includes('teyit')) {
+      openInlineTarot(1);
+      return;
+    }
+    if (lower.includes('kart çek') || lower.includes('tarot')) {
+      openInlineTarot(3);
+      return;
+    }
+    if ((lower.includes('uyum') && lower.includes('bak')) || lower.includes('synastry')) {
+      openInlineLove();
+      return;
+    }
+    playOrbChime();
+    let nextHorizon: OracleTimeHorizon | undefined;
+    if (lower.includes('geçen') || lower.includes('geçmiş')) nextHorizon = 'past';
+    else if (lower.includes('bugün') || lower.includes('hafta')) nextHorizon = 'today';
+    else if (lower.includes('gelecek') || lower.includes('bu ay') || lower.includes('bu yıl'))
+      nextHorizon = 'future';
+    else if (lower.includes('sınav') || lower.includes('alışkanlık') || lower.includes('karm'))
+      nextHorizon = 'karma';
+    else if (lower.includes('aşk') || lower.includes('kalp') || lower.includes('eski'))
+      nextHorizon = 'love';
+    else if (lower.includes('iş') || lower.includes('kariyer') || lower.includes('para'))
+      nextHorizon = 'career';
+
+    onSendPrompt(replyText, nextHorizon);
+  };
+
+  const handleSaveOraclePrediction = (msg: OracleMessage) => {
+    playOrbChime();
+    const cue = msg.predictionCue?.trim() || msg.text.slice(0, 180).trim();
+    const days = msg.predictionDaysAhead && msg.predictionDaysAhead > 0 ? msg.predictionDaysAhead : 7;
+    onAddReminder({
+      title: msg.activeFocus?.aspectLabel
+        ? `Fal Notu · ${msg.activeFocus.aspectLabel}`
+        : 'Müneccime Tahmini',
+      predictionText: cue,
+      dueDate: computeDueDateIso(days),
+      timeframeLabel: days <= 2 ? 'Bugün / Yarın' : days <= 8 ? 'Bu Hafta' : 'Önümüzdeki Günler',
+      source: 'oracle',
+    });
+    setSavedOracleMsgIds((prev) => ({ ...prev, [msg.id]: true }));
+  };
+
+  const yearDoorPlain =
+    YEAR_DOOR_PLAIN[dossier.hellenisticProfile.profection.profectedHouse] ||
+    YEAR_DOOR_PLAIN[10];
+
+  const renderPlainLifeLedger = () => (
+    <div className="glass-panel rounded-2xl divide-y divide-[#D4AF37]/12 overflow-hidden">
+      <section className="p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] font-semibold text-[#F2D680]">
+            Bu Yıl Açılan Ana Kapı
+          </span>
+          <button
+            type="button"
+            disabled={isThinking}
+            onClick={() => {
+              playOrbChime();
+              onChangeTab('chat');
+              onSendPrompt(
+                'Bu yıl hayatımda açılan ana kapı benim için gerçek hayatta ne demek? İş, para ve aşkta başıma ne gelir, kısa ve net söyle.',
+                'future'
+              );
+            }}
+            className="text-[11px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
+          >
+            <span>Sor</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <p className="text-xs text-[#E5DFD0] leading-relaxed">{yearDoorPlain}</p>
+      </section>
+
+      <section className="p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-retro italic text-sm font-bold text-[#F4EFE0] truncate">
+            {dossier.numerologyArchetype}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              playOrbChime();
+              onChangeTab('chat');
+              onResetSession();
+            }}
+            className="text-[11px] text-[#9AA2A5] hover:text-[#F2D680] flex items-center gap-1 cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+            <span>Tazele</span>
+          </button>
+        </div>
+
+        <dl className="grid grid-cols-3 gap-2 py-2 border-y border-[#D4AF37]/12 text-[11px]">
+          <div>
+            <dt className="text-[#8F9699]">Güneş</dt>
+            <dd className="font-semibold text-[#F4EFE0] truncate">{dossier.sunSignTr}</dd>
+          </div>
+          <div>
+            <dt className="text-[#8F9699]">Ay</dt>
+            <dd className="font-semibold text-[#F4EFE0] truncate">{dossier.moonSignTr}</dd>
+          </div>
+          <div>
+            <dt className="text-[#8F9699]">Yükselen</dt>
+            <dd className="font-semibold text-[#F2D680] truncate">{dossier.ascendantSignTr}</dd>
+          </div>
+        </dl>
+
+        <p className="text-xs text-[#B9B2A0] leading-relaxed">
+          {dossier.shadowWarnings[0] || dossier.numerologySummary}
+        </p>
+
+        <div className="text-[11px] text-[#6EE7B7] font-medium flex flex-wrap gap-x-2">
+          <span>HD: {dossier.humanDesign.energyType}</span>
+          <span>·</span>
+          <span>Tip {dossier.enneagram.type}w{dossier.enneagram.wing}</span>
+          <span>·</span>
+          <span className="font-mono">Ebced {dossier.ebced.kebirTotal}</span>
+        </div>
+      </section>
+
+      {activeSynastry && (
+        <section className="p-4 space-y-2 bg-[#312E81]/18">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <span className="text-[11px] font-semibold text-[#F2D680] block">
+                Uyum · {activeSynastry.personAName} &amp; {activeSynastry.personBName}
+              </span>
+              <h4 className="font-retro italic text-sm font-bold text-[#F4EFE0]">
+                {activeSynastry.headline}
+              </h4>
+            </div>
+            <button
+              type="button"
+              onClick={() => onSetSynastry(null)}
+              aria-label="İlişki modundan çık"
+              className="text-[#9AA2A5] hover:text-[#F4EFE0] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          <p className="text-xs text-[#B9B2A0] leading-relaxed">{activeSynastry.chemistrySummary}</p>
+        </section>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-0 sm:space-y-3">
+      {/* Desktop Top Navigation Tabs (>= lg) — Exact Requested Order: Fal, Harita, Zaman, Sistem, Ünlü, Arşiv */}
+      <nav
+        role="tablist"
+        aria-label="Çalışma Alanı Sekmeleri"
+        className="hidden lg:flex items-center justify-between gap-2 p-1.5 glass-panel rounded-2xl"
+      >
+        <div className="flex items-center gap-1.5 flex-1 overflow-x-auto no-scrollbar">
+          {PRIMARY_WORKSPACE_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const badge = tab.id === 'archive' && archiveRecords.length > 0 ? archiveRecords.length : undefined;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  hapticTick();
+                  playAstrolabeTick('house');
+                  onChangeTab(tab.id);
+                }}
+                className={`h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap border ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#D4AF37] to-[#B89226] text-[#060A0E] border-[#F2D680] shadow-[0_0_18px_-4px_rgba(212,175,55,0.6)]'
+                    : 'bg-transparent border-transparent text-[#B9B2A0] hover:text-[#F4EFE0] hover:bg-[#D4AF37]/10'
+                }`}
+              >
+                <img
+                  src={tab.imgSrc}
+                  alt={tab.desktopLabel}
+                  referrerPolicy="no-referrer"
+                  className={`w-6 h-6 rounded-md object-cover border ${
+                    isActive ? 'border-[#060A0E]/45' : 'border-[#D4AF37]/30 opacity-90'
+                  }`}
+                />
+                <span>{tab.desktopLabel}</span>
+                {badge && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                      isActive ? 'bg-[#060A0E] text-[#F2D680]' : 'bg-[#D4AF37]/20 text-[#F2D680]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* TAB 2: Harita (Dynamic Natal Chart + Time-Scrubber + Bottom Sheet) */}
+      {activeTab === 'stage' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+          <div className="lg:col-span-7">
+            <FortuneTellerStage
+              dossier={dossier}
+              mood={mood}
+              horizon={horizon}
+              activeFocus={activeFocus}
+              activeCards={activeCards}
+              activeSynastry={activeSynastry}
+              isThinking={isThinking}
+              isSpeaking={isSpeaking}
+              onAskAboutPlacement={(text, h) => {
+                onChangeTab('chat');
+                onSendPrompt(text, h || 'overview');
+              }}
+              onTouchOrb={() => {
+                onChangeTab('chat');
+                onSendPrompt(
+                  'Haritamda henüz konuşmadığımız bir alanı tara; gizli risk veya fırsat neyse kısa ve net söyle.',
+                  'overview'
+                );
+              }}
+              onStopSpeaking={onStopSpeaking}
+            />
+          </div>
+          <div className="lg:col-span-5 space-y-4 px-2.5 sm:px-0 pb-4 lg:pb-0">
+            <CosmicBentoWidgets
+              dossier={dossier}
+              birthDate={birthInput.birthDate}
+              onAskDailyCard={(name, meaning) => {
+                onChangeTab('chat');
+                onSendPrompt(`Günün kartım "${name}" (${meaning}) çıktı. Haritamla birleştirip bugünkü net gerçeği 2-3 kısa cümlede söyle.`, 'today');
+              }}
+              onOpenSynastry={() => {
+                onChangeTab('chat');
+                openInlineLove();
+              }}
+            />
+            {renderPlainLifeLedger()}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Tarot Life Reading */}
+      {activeTab === 'tarot' && (
+        <TarotLifeReadingView
+          birthInput={birthInput}
+          dossier={dossier}
+          archiveRecords={archiveRecords}
+          isSpeaking={isSpeaking}
+          onSpeakText={onSpeakMessage}
+          onStopSpeaking={onStopSpeaking}
+          onContinueInChat={(prompt, drawnCards) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'tarot', drawnCards);
+          }}
+        />
+      )}
+
+      {/* TAB 4: Zamanlar + Ayna Ayna Söyle Bana */}
+      {activeTab === 'timeline' && (
+        <TimeframesView
+          birthInput={birthInput}
+          dossier={dossier}
+          archiveRecords={archiveRecords}
+          isThinking={isThinking}
+          isSpeaking={isSpeaking}
+          onSpeakText={onSpeakMessage}
+          onStopSpeaking={onStopSpeaking}
+          onAddReminder={(params) => onAddReminder(params)}
+          onAskOracle={(prompt) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'future');
+          }}
+        />
+      )}
+
+      {/* TAB 4: 6 Sistem */}
+      {activeTab === 'systems' && (
+        <SystemsHubView
+          birthInput={birthInput}
+          dossier={dossier}
+          isThinking={isThinking}
+          onEnneagramUpdated={() => onEnneagramUpdated?.()}
+          onAskOracle={(prompt) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'overview');
+          }}
+        />
+      )}
+
+      {/* TAB 5: Ünlü Kader İkizin */}
+      {activeTab === 'magazine' && (
+        <MagazineTwinsView
+          birthInput={birthInput}
+          dossier={dossier}
+          isThinking={isThinking}
+          onStartNotableSynastry={handleStartNotableSynastry}
+          onAskOracle={(prompt) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'overview');
+          }}
+        />
+      )}
+
+      {/* TAB 6 (LAST): Arşiv */}
+      {activeTab === 'archive' && (
+        <ArchiveView
+          birthInput={birthInput}
+          dossier={dossier}
+          records={archiveRecords}
+          isThinking={isThinking}
+          onDeleteRecord={onDeleteArchiveRecord}
+          onClearArchive={onClearArchive}
+          onAskOracle={(prompt) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'today');
+          }}
+          onSavePredictionFromArchive={(rec) => {
+            onAddReminder({
+              title: rec.topicLabel ? `Arşiv · ${rec.topicLabel}` : 'Arşiv Tahmini',
+              predictionText: rec.predictionCue || rec.answer.slice(0, 160),
+              dueDate: rec.predictionDueDate || computeDueDateIso(7),
+              timeframeLabel: 'Arşivden Aktarım',
+              source: 'oracle',
+            });
+            onChangeTab('reminders');
+          }}
+        />
+      )}
+
+      {/* Reminders (accessible from Navbar Bell icon & Timeframes & Archive) */}
+      {activeTab === 'reminders' && (
+        <RemindersView
+          reminders={reminders}
+          isThinking={isThinking}
+          onAddReminder={(params) => onAddReminder(params)}
+          onResolveReminder={onResolveReminder}
+          onSnoozeReminder={onSnoozeReminder}
+          onDeleteReminder={onDeleteReminder}
+          onAskOracle={(prompt) => {
+            onChangeTab('chat');
+            onSendPrompt(prompt, 'today');
+          }}
+        />
+      )}
+
+      {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
+      {activeTab === 'chat' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+          {/* Desktop Left Column: Glassmorphism Bento-Grid + Summary */}
+          <aside className="hidden lg:block lg:col-span-5 space-y-4 lg:sticky lg:top-16">
+            <CosmicBentoWidgets
+              dossier={dossier}
+              birthDate={birthInput.birthDate}
+              onAskDailyCard={(name, meaning) =>
+                onSendPrompt(
+                  `Günün kartım "${name}" (${meaning}) çıktı. Haritamla birleştirip bugünkü net gerçeği 2-3 kısa cümlede söyle.`,
+                  'today'
+                )
+              }
+              onOpenSynastry={openInlineLove}
+              onOpenChart={() => onChangeTab('stage')}
+            />
+            {renderPlainLifeLedger()}
+          </aside>
+
+          {/* Main Full-Height Dark Glass Chat Salon (NO top identity strip!) */}
+          <section className="lg:col-span-7 glass-panel sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-99px)] sm:h-[calc(100dvh-124px)] lg:h-auto lg:min-h-[700px] lg:max-h-[860px]">
+            {/* Compact Single-Row Salon Header */}
+            <div className="border-b border-[#D4AF37]/16 bg-[#071016]/75 shrink-0">
+              <div className="px-2.5 sm:px-4 h-11 flex items-center justify-between gap-1.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-7 h-7 rounded-full overflow-hidden border border-[#D4AF37]/75 shrink-0">
+                    <img
+                      src={collageOracleMuseImg}
+                      alt="Müneccime Zümrüt"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover object-top scale-125"
+                    />
+                  </div>
+                  <span className="font-retro italic text-sm font-semibold text-[#F4EFE0] truncate">
+                    Müneccime
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticTick();
+                      setShowMobileQuestions(false);
+                      setShowCardDrawer(false);
+                      setShowLoveDrawer(false);
+                      setShowMobileBento((p) => !p);
+                    }}
+                    className={`lg:hidden h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer ${
+                      showMobileBento
+                        ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
+                        : 'bg-[#0D171E] text-[#F2D680] border-[#D4AF37]/25'
+                    }`}
+                  >
+                    <LayoutGrid className="w-3 h-3" />
+                    <span>Özet</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticTick();
+                      setShowMobileBento(false);
+                      setShowCardDrawer(false);
+                      setShowLoveDrawer(false);
+                      setShowMobileQuestions((prev) => !prev);
+                    }}
+                    className={`lg:hidden h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer ${
+                      showMobileQuestions
+                        ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
+                        : 'bg-[#0D171E] text-[#F4EFE0] border-[#D4AF37]/20'
+                    }`}
+                  >
+                    <HelpCircle className="w-3 h-3" />
+                    <span>Soru</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={openInlineLove}
+                    className={`h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
+                      showLoveDrawer
+                        ? 'bg-[#10B981] text-[#060A0E] border-[#6EE7B7]'
+                        : 'bg-[#0D171E] text-[#F4EFE0] border-[#D4AF37]/20 hover:border-[#34D399]/55'
+                    }`}
+                  >
+                    <Heart className="w-3 h-3 text-[#FB7185]" />
+                    <span>Uyum</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={() => openInlineTarot(3)}
+                    className={`h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
+                      showCardDrawer
+                        ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
+                        : 'bg-[#0D171E] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37]/15'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>Tarot</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Mobile Collapsible Bento-Grid Summary Drawer */}
+              {showMobileBento && (
+                <div className="lg:hidden px-2.5 pb-2.5 pt-1 border-t border-[#D4AF37]/12">
+                  <CosmicBentoWidgets
+                    dossier={dossier}
+                    birthDate={birthInput.birthDate}
+                    onAskDailyCard={(name, meaning) => {
+                      setShowMobileBento(false);
+                      onSendPrompt(
+                        `Günün kartım "${name}" (${meaning}) çıktı. Haritamla birleştirip bugünkü net gerçeği 2-3 kısa cümlede söyle.`,
+                        'today'
+                      );
+                    }}
+                    onOpenSynastry={openInlineLove}
+                    onOpenChart={() => {
+                      setShowMobileBento(false);
+                      onChangeTab('stage');
+                    }}
+                  />
+                </div>
+              )}
+
+              {/* Question Categories & Quick Deck */}
+              <div
+                className={`${
+                  showMobileQuestions ? 'block' : 'hidden lg:block'
+                } px-2.5 sm:px-4 pb-2.5 pt-1.5 space-y-1.5 border-t border-[#D4AF37]/10`}
+              >
+                <div
+                  role="tablist"
+                  aria-label="Soru Kategorileri"
+                  className="flex overflow-x-auto no-scrollbar gap-1"
+                >
+                  {QUESTION_CATEGORIES.map((cat) => {
+                    const isActive = activeQuestionCat === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        onClick={() => {
+                          hapticTick();
+                          setActiveQuestionCat(cat.id);
+                        }}
+                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          isActive
+                            ? 'bg-[#D4AF37] text-[#060A0E]'
+                            : 'bg-[#0C161D] text-[#9AA2A5] hover:text-[#F4EFE0] border border-[#D4AF37]/14'
+                        }`}
+                      >
+                        {cat.title}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:flex-wrap sm:overflow-visible">
+                  {visibleQuestions.map((q) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      disabled={isThinking}
+                      onClick={() => {
+                        playOrbChime();
+                        setShowMobileQuestions(false);
+                        onSendPrompt(q.prompt, q.horizon);
+                      }}
+                      className={`h-7 px-2.5 rounded-md text-[11px] font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
+                        q.isPersonalized
+                          ? 'bg-[#0F1E1C] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#060A0E]'
+                          : 'bg-[#0A131A] text-[#B9B2A0] border-[#D4AF37]/14 hover:border-[#D4AF37]/40 hover:text-[#F4EFE0]'
+                      }`}
+                    >
+                      {q.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Due Reminder Alert Strip */}
+            {dueReminders.length > 0 && (
+              <div className="px-3.5 py-2 bg-[#D4AF37]/12 border-b border-[#D4AF37]/25 flex items-center justify-between gap-2 text-xs shrink-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <BellRing className="w-3.5 h-3.5 text-[#F2D680] shrink-0" />
+                  <span className="text-[#F4EFE0] truncate">
+                    Günü gelen <strong>{dueReminders.length}</strong> tahminin var — tuttu mu?
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onChangeTab('reminders')}
+                  className="h-7 px-2.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Kontrol Et
+                </button>
+              </div>
+            )}
+
+            {/* Consultation Thread */}
+            <div className="flex-1 overflow-y-auto px-3 sm:px-5 py-3.5 sm:py-5 space-y-4">
+              <AnimatePresence initial={false}>
+                {messages.map((msg, idx) => {
+                  const isLastOracle = msg.sender === 'oracle' && idx === messages.length - 1;
+                  const isThisSpeaking = isSpeaking && speakingMsgId === msg.id;
+                  const isSaved = Boolean(savedOracleMsgIds[msg.id]);
+
+                  if (msg.sender === 'user') {
+                    return (
+                      <motion.div
+                        key={msg.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.16 }}
+                        className="flex justify-end"
+                      >
+                        <div className="max-w-[85%] bg-gradient-to-br from-[#0F766E]/65 to-[#065F46]/65 text-[#F4EFE0] border border-[#34D399]/35 rounded-2xl rounded-tr-sm px-3.5 py-2 text-sm leading-relaxed shadow-md">
+                          {msg.text}
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
+                  const speechPayload = msg.teaserQuestion
+                    ? `${msg.text}. ${msg.teaserQuestion}`
+                    : msg.text;
+
+                  return (
+                    <motion.div
+                      key={msg.id}
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="space-y-2.5"
+                    >
+                      <div
+                        className={
+                          msg.isError
+                            ? 'rounded-2xl p-4 border bg-[#FB7185]/12 border-[#FB7185]/45 text-[#FDA4AF]'
+                            : isLastOracle
+                            ? 'glass-card rounded-2xl p-4 sm:p-5 border-[#D4AF37]/42 shadow-[0_14px_38px_-18px_rgba(212,175,55,0.28)]'
+                            : 'px-1 py-3 border-b border-[#D4AF37]/12'
+                        }
+                      >
+                        <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[#D4AF37]/14">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="font-retro italic text-sm font-semibold text-[#F2D680] whitespace-nowrap">
+                              Müneccime
+                            </span>
+                            {msg.activeFocus?.aspectLabel && (
+                              <span className="text-[11px] text-[#9AA2A5] truncate">
+                                · {msg.activeFocus.aspectLabel}
+                              </span>
+                            )}
+                          </div>
+
+                          {!msg.isError && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isSaved}
+                                onClick={() => handleSaveOraclePrediction(msg)}
+                                className={`h-7 px-2 rounded-lg text-[11px] font-medium flex items-center gap-1 cursor-pointer ${
+                                  isSaved
+                                    ? 'text-[#6EE7B7] bg-[#10B981]/15'
+                                    : 'text-[#9AA2A5] hover:text-[#F2D680] hover:bg-[#D4AF37]/10'
+                                }`}
+                              >
+                                {isSaved ? <Check className="w-3 h-3" /> : <BellPlus className="w-3 h-3" />}
+                                <span className="hidden sm:inline">{isSaved ? 'Takipte' : 'Hatırlat'}</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  isThisSpeaking
+                                    ? onStopSpeaking()
+                                    : onSpeakMessage(msg.id, speechPayload)
+                                }
+                                className="h-7 px-2 rounded-lg text-[11px] font-medium text-[#9AA2A5] hover:text-[#F2D680] hover:bg-[#D4AF37]/10 flex items-center gap-1 cursor-pointer"
+                              >
+                                {isThisSpeaking ? (
+                                  <>
+                                    <VolumeX className="w-3 h-3 text-[#FB7185]" />
+                                    <span className="text-[#FB7185]">Sustur</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Volume2 className="w-3 h-3" />
+                                    <span>Dinle</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        {msg.drawnCards && msg.drawnCards.length > 0 && (
+                          <div
+                            className={
+                              msg.drawnCards.length === 1
+                                ? 'flex justify-center mb-4'
+                                : 'flex overflow-x-auto no-scrollbar gap-2.5 pb-1 mb-4 sm:grid sm:grid-cols-3'
+                            }
+                          >
+                            {msg.drawnCards.map((dc, cIdx) => (
+                              <button
+                                key={dc.card.id}
+                                type="button"
+                                onClick={() => {
+                                  playTarotCardChime(cIdx);
+                                  setInspectedChatCard(dc);
+                                }}
+                                className="glass-card p-3 rounded-xl flex flex-col items-center text-center gap-2 cursor-pointer hover:border-[#D4AF37]/60 shrink-0 min-w-[144px] sm:min-w-0"
+                              >
+                                <span className="text-[10px] font-semibold text-[#F2D680]">
+                                  {dc.position.titleTr}
+                                </span>
+                                <TarotCardVisual
+                                  card={dc.card}
+                                  isReversed={dc.isReversed}
+                                  foilShimmer
+                                  size={msg.drawnCards!.length === 1 ? 'lg' : 'sm'}
+                                />
+                                <span className="font-retro italic text-xs text-[#F4EFE0]">
+                                  {dc.card.nameTr}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="space-y-2.5 text-sm sm:text-[15px] text-[#EDE7D8] leading-[1.72] max-w-prose">
+                          {msg.text.split('\n\n').map((para, pIdx) => (
+                            <p
+                              key={pIdx}
+                              className={
+                                pIdx === 0 && !msg.isError
+                                  ? 'first-letter:font-retro first-letter:italic first-letter:text-3xl first-letter:font-bold first-letter:text-[#F2D680] first-letter:float-left first-letter:mr-2 first-letter:leading-[0.88] first-letter:mt-0.5'
+                                  : undefined
+                              }
+                            >
+                              {para}
+                            </p>
+                          ))}
+                        </div>
+
+                        {msg.teaserQuestion && (
+                          <div className="mt-4 border-y border-[#D4AF37]/30 py-2.5 px-2 bg-[#D4AF37]/6">
+                            <p className="font-retro italic text-sm text-[#F2D680] leading-relaxed">
+                              “{msg.teaserQuestion}”
+                            </p>
+                          </div>
+                        )}
+
+                        {isLastOracle && msg.tarotConfirmationNeeded && !isThinking && (
+                          <div className="mt-3.5 pt-3 border-t border-[#D4AF37]/16 space-y-2">
+                            <p className="text-xs text-[#FDA4AF]">
+                              {msg.tarotConfirmationReason ||
+                                'Haritada iki yönlü sinyal var; kesin karar için tek kart seç.'}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openInlineTarot(1)}
+                                className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold cursor-pointer"
+                              >
+                                Yelpazeden Kart Seç
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleAutoSingleTarotConfirm}
+                                className="h-9 px-3.5 rounded-lg bg-[#0D1A1C] border border-[#D4AF37]/35 text-[#F4EFE0] text-xs font-semibold cursor-pointer"
+                              >
+                                Küre Çeksin
+                              </button>
+                            </div>
+                          </div>
+                        )}
+
+                        {msg.isError && (
+                          <div className="mt-3 flex justify-end">
+                            <button
+                              type="button"
+                              onClick={onRetryLast}
+                              disabled={isThinking}
+                              className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Tekrar Dene</span>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {isLastOracle &&
+                        msg.suggestedReplies &&
+                        msg.suggestedReplies.length > 0 &&
+                        !isThinking && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {msg.suggestedReplies.map((reply, rIdx) => (
+                              <button
+                                key={rIdx}
+                                type="button"
+                                onClick={() => handleQuickReply(reply)}
+                                className="group h-8 px-3 rounded-xl border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-xs font-semibold text-[#F2D680] flex items-center gap-1 transition-colors cursor-pointer"
+                              >
+                                <span>{reply}</span>
+                                <ChevronRight className="w-3 h-3 opacity-75" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+
+              {isThinking && (
+                <div className="glass-card rounded-xl px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#F2D680]">
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>6 sistem ve arşiv hafızası çapraz okunuyor...</span>
+                </div>
+              )}
+
+              <div ref={scrollEndRef} />
+            </div>
+
+            {/* Interactive Curved Haptic Tarot Card Fan */}
+            {showCardDrawer && (
+              <InteractiveTarotFan
+                deck={shuffledDeck}
+                pickedCards={pickedCards}
+                targetCount={targetCardCount}
+                onChangeTargetCount={(count) => {
+                  setPickedCards([]);
+                  setTargetCardCount(count);
+                }}
+                onPickCard={handlePickInlineCard}
+                onShuffle={() => {
+                  setPickedCards([]);
+                  setShuffledDeck(drawFanPool());
+                }}
+                onClose={() => setShowCardDrawer(false)}
+              />
+            )}
+
+            {/* Inline 2-Person Synastry Drawer */}
+            {showLoveDrawer && (
+              <form
+                onSubmit={handleLoveSubmit}
+                className="p-3.5 sm:p-4 border-t border-[#D4AF37]/25 bg-[#081218]/95 space-y-3 shrink-0"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-retro italic text-sm sm:text-base font-bold text-[#F4EFE0]">
+                    2 Kişi Uyum Testi
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => setShowLoveDrawer(false)}
+                    className="text-xs font-semibold text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                  >
+                    Kapat
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                  {NOTABLE_PROFILES.slice(0, 6).map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      onClick={() => {
+                        setPartnerName(n.name);
+                        setPartnerDate(n.input.birthDate);
+                        setPartnerTime(n.input.birthTime);
+                        setPartnerUnknownTime(false);
+                        setPartnerLocation(n.input.location);
+                        setPartnerLocQuery(formatLocationDisplay(n.input.location));
+                      }}
+                      className="px-2.5 h-7 rounded-lg border border-[#D4AF37]/22 bg-[#0D1A1F] hover:border-[#34D399] text-[11px] text-[#F4EFE0] whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {n.name}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    placeholder="Karşı tarafın adı"
+                    value={partnerName}
+                    onChange={(e) => setPartnerName(e.target.value)}
+                    required
+                    className="bg-[#060B10] border border-[#D4AF37]/22 rounded-xl px-3 h-10 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+                  />
+
+                  <div className="relative" ref={partnerDropdownRef}>
+                    <input
+                      type="text"
+                      value={partnerLocQuery}
+                      onFocus={() => setShowPartnerLocDropdown(true)}
+                      onChange={(e) => {
+                        setPartnerLocQuery(e.target.value);
+                        setShowPartnerLocDropdown(true);
+                      }}
+                      placeholder="İlçe / şehir"
+                      className="w-full bg-[#060B10] border border-[#D4AF37]/22 rounded-xl pl-3 pr-9 h-10 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+                    />
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9AA2A5] pointer-events-none">
+                      {isSearchingPartnerLoc ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-[#D4AF37]" />
+                      ) : (
+                        <Search className="w-3.5 h-3.5" />
+                      )}
+                    </div>
+                    {showPartnerLocDropdown && (
+                      <div className="absolute z-30 left-0 right-0 bottom-full mb-1 max-h-40 overflow-y-auto rounded-xl bg-[#0B141A] border border-[#D4AF37]/35 shadow-2xl divide-y divide-[#D4AF37]/10">
+                        {partnerLocResults.map((loc, idx) => (
+                          <button
+                            key={`${loc.city}_${loc.district || ''}_${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setPartnerLocation(loc);
+                              setPartnerLocQuery(formatLocationDisplay(loc));
+                              setShowPartnerLocDropdown(false);
+                            }}
+                            className="w-full text-left px-3 py-2 text-xs text-[#F4EFE0] hover:bg-[#D4AF37]/18 cursor-pointer"
+                          >
+                            {formatLocationDisplay(loc)}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <input
+                    type="date"
+                    value={partnerDate}
+                    onChange={(e) => setPartnerDate(e.target.value)}
+                    required
+                    className="bg-[#060B10] border border-[#D4AF37]/22 rounded-xl px-3 h-10 text-sm text-[#F4EFE0] focus:outline-none focus:border-[#D4AF37]"
+                  />
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="time"
+                      value={partnerTime}
+                      onChange={(e) => setPartnerTime(e.target.value)}
+                      disabled={partnerUnknownTime}
+                      className="flex-1 bg-[#060B10] border border-[#D4AF37]/22 rounded-xl px-3 h-10 text-sm text-[#F4EFE0] disabled:opacity-40 focus:outline-none focus:border-[#D4AF37]"
+                    />
+                    <label className="inline-flex items-center gap-1.5 text-xs text-[#B9B2A0] whitespace-nowrap cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={partnerUnknownTime}
+                        onChange={(e) => setPartnerUnknownTime(e.target.checked)}
+                        className="accent-[#D4AF37]"
+                      />
+                      <span>Belirsiz</span>
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isThinking}
+                  className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-xs font-bold cursor-pointer"
+                >
+                  Uyum Analizini Başlat
+                </button>
+              </form>
+            )}
+
+            {/* Slim Dark Glass Composer */}
+            <form
+              onSubmit={handleSubmit}
+              className="px-2.5 sm:px-4 py-2 border-t border-[#D4AF37]/16 bg-[#070E14]/90 shrink-0"
+            >
+              <div className="flex items-center gap-1.5 bg-[#0B151B] border border-[#D4AF37]/26 focus-within:border-[#F2D680] rounded-xl p-1">
+                <input
+                  type="text"
+                  value={inputValue}
+                  onChange={(e) => setInputValue(e.target.value)}
+                  placeholder="Net sorunu sor... (ör. Bu hafta ne olur?)"
+                  disabled={isThinking}
+                  className="flex-1 bg-transparent px-2.5 h-9 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none disabled:opacity-50"
+                />
+                <button
+                  type="submit"
+                  disabled={!inputValue.trim() || isThinking}
+                  className="px-3.5 h-9 rounded-lg bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 whitespace-nowrap shrink-0"
+                >
+                  <span>Sor</span>
+                  <Send className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {/* Zoomed Tarot Lightbox */}
+      {inspectedChatCard && (
+        <div
+          className="fixed inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setInspectedChatCard(null)}
+        >
+          <div
+            className="glass-panel rounded-2xl p-5 max-w-md w-full max-h-[90dvh] overflow-y-auto flex flex-col items-center text-center gap-3.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex items-center justify-between border-b border-[#D4AF37]/20 pb-2">
+              <span className="text-xs font-semibold text-[#F2D680]">
+                {inspectedChatCard.position.titleTr}
+              </span>
+              <button
+                type="button"
+                aria-label="Kapat"
+                onClick={() => setInspectedChatCard(null)}
+                className="text-[#9AA2A5] hover:text-[#F4EFE0] p-1 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <TarotCardVisual
+              card={inspectedChatCard.card}
+              isReversed={inspectedChatCard.isReversed}
+              foilShimmer
+              size="xl"
+            />
+            <div className="space-y-1.5">
+              <h4 className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+                {inspectedChatCard.card.nameTr} ({inspectedChatCard.isReversed ? 'Ters' : 'Düz'})
+              </h4>
+              <p className="text-xs text-[#B9B2A0] leading-relaxed">
+                {inspectedChatCard.isReversed
+                  ? inspectedChatCard.card.reversedMeaning
+                  : inspectedChatCard.card.uprightMeaning}
+              </p>
+              <p className="text-[11px] font-semibold text-[#6EE7B7] pt-1">
+                {inspectedChatCard.card.advice}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
