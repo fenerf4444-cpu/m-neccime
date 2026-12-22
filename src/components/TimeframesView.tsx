@@ -18,7 +18,7 @@ import { fetchSseStream } from '../services/streamingClient';
 import { ShareCardPayload } from '../services/shareCardGenerator';
 import { playAstrolabeTick, playOrbChime } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
-import iconTimelineImg from '../assets/images/nav_icon_timeline_1797925644711.jpg';
+import iconTimelineImg from '../assets/optimized/nav_icon_timeline.webp';
 import {
   BellPlus,
   Sparkles,
@@ -288,7 +288,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               value={mirrorQuestion}
               onChange={(e) => setMirrorQuestion(e.target.value)}
               placeholder="İstersen tek bir şey sor... (ör. Şu an neyi yanlış yapıyorum?)"
-              className="flex-1 h-11 px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/25 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+              className="w-full sm:flex-1 h-11 shrink-0 sm:shrink px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/25 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
             />
             <button
               type="submit"

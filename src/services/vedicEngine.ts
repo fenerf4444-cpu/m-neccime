@@ -1,3 +1,4 @@
+import { getBirthUtcOffset } from './timezoneService';
 import {
   PlanetPosition,
   PlanetId,
@@ -952,7 +953,8 @@ export function generateVedicChart(input: BirthInput): VedicChartResult {
   const minute = Number.isFinite(minRaw) ? minRaw : 0;
   const birthDateObj = new Date(year, month - 1, day, hour, minute);
 
-  const utcHour = hour - input.location.timezone;
+  const birthUtcOffset = getBirthUtcOffset(input);
+  const utcHour = hour - birthUtcOffset;
   const jd = calculateJulianDay(year, month, day, utcHour, minute);
   const ayanamsa = calculateAyanamsa(jd, input.ayanamsa);
   const rawPositions = calculatePlanetaryPositions(jd, ayanamsa.value);
@@ -966,7 +968,7 @@ export function generateVedicChart(input: BirthInput): VedicChartResult {
     birthDateObj,
     input.location.latitude,
     input.location.longitude,
-    input.location.timezone
+    birthUtcOffset
   );
 
   const lst = getLST(jd, input.location.longitude);
@@ -1043,7 +1045,7 @@ export function generateVedicChart(input: BirthInput): VedicChartResult {
     birthDateObj,
     input.location.latitude,
     input.location.longitude,
-    input.location.timezone
+    birthUtcOffset
   );
   const shadbala = calculateShadbala(planets, birthDateObj, sidAsc, obliquity, sunriseMin);
   const ashtakavarga = calculateAshtakavarga(planets);

@@ -1,3 +1,4 @@
+import { getBirthUtcOffset } from './timezoneService';
 import {
   BirthInput,
   HouseCusp,
@@ -372,7 +373,7 @@ export function computeSecondaryProgressions(
   const hour = Number.isFinite(hRaw) ? hRaw : 12;
   const minute = Number.isFinite(minRaw) ? minRaw : 0;
 
-  const birthUtcMs = Date.UTC(year, month - 1, day, hour - input.location.timezone, minute);
+  const birthUtcMs = Date.UTC(year, month - 1, day, hour, minute) - getBirthUtcOffset(input) * 3600000;
   const nowMs = Date.now();
   const ageYears = Math.max(0, (nowMs - birthUtcMs) / (365.2422 * 86400000));
 

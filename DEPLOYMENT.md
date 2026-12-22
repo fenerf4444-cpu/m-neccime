@@ -31,6 +31,10 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
    - Functions Directory: `netlify/functions` (`api.ts`)
 3. **Site configuration → Environment variables** kısmına `GEMINI_API_KEY` (ve istersen `GEMINI_MODEL`) değerini ekle ve **Deploy site** et.
 
+Kendi anahtarın yoksa Netlify, Gemini isteklerini takım kredinden ödeyebilir. Kredi bitince takımdaki **bütün siteler durur**, bu yüzden varsayılan olarak kapalıdır. Bilerek açmak için `ALLOW_NETLIFY_AI_GATEWAY=true` ekle.
+
+Google girişi için yayın adresini Firebase Console'da **Authentication → Settings → Authorized domains** listesine ekle.
+
 ## 4. Yerel Bilgisayarda Çalıştırma
 ```bash
 cp .env.example .env
@@ -43,3 +47,8 @@ npm run dev
 npm run build
 npm start
 ```
+
+## 5. Kontrol ve Sınırlar
+- `npm test` hesap motorunu (Swiss Ephemeris referansı), saat dilimlerini ve API korumalarını dener; `npm run lint` tip denetimidir.
+- Yayındaki sitede `/api/health` adresi `aiConfigured: true` dönüyorsa Gemini anahtarı tanımlıdır.
+- API istek sınırı (`server/requestGuard.ts`) sunucu belleğinde tutulur; sunucusuz ortamlarda her örnek için ayrı sayılır. Kesin üst sınır için Google Cloud'da Gemini kotası da tanımla.

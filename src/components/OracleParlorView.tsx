@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo, Suspense, lazy } from 'react';
+import React, { lazy, Suspense, useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BirthInput,
@@ -12,6 +12,7 @@ import {
   TarotCard,
 } from '../types';
 import { TarotCardVisual } from './TarotCardVisual';
+import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
@@ -74,7 +75,7 @@ import {
 import { ShareCardPayload } from '../services/shareCardGenerator';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
-import collageOracleMuseImg from '../assets/images/collage_oracle_muse_1797513331409.jpg';
+import collageOracleMuseImg from '../assets/optimized/collage_oracle_muse.webp';
 import {
   Send,
   Layers,
@@ -94,6 +95,7 @@ import {
   LayoutGrid,
   Share2,
 } from 'lucide-react';
+
 
 interface OracleParlorViewProps {
   activeTab: WorkspaceTabId;
@@ -498,7 +500,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           </div>
           <div>
             <dt className="text-[#8F9699]">Yükselen</dt>
-            <dd className="font-semibold text-[#F2D680] truncate">{dossier.ascendantSignTr}</dd>
+            <dd className="font-semibold text-[#F2D680] truncate">
+              {dossier.isTimeApproximate ? 'Belirsiz' : dossier.ascendantSignTr}
+            </dd>
           </div>
         </dl>
 
@@ -663,6 +667,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </Suspense>
       )}
 
+      <ErrorBoundary resetKey={activeTab}>
       {/* TAB 3: Tarot Life Reading */}
       {activeTab === 'tarot' && (
         <Suspense fallback={<TabLoadingFallback />}>
@@ -782,6 +787,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           />
         </Suspense>
       )}
+      </ErrorBoundary>
 
       {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
       {activeTab === 'chat' && (
@@ -1146,6 +1152,23 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                             </p>
                           ))}
                         </div>
+
+                        {msg.isLocal && (
+                          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[#9AA2A5]">
+                            <span>{msg.localNotice}</span>
+                            {isLastOracle && (
+                              <button
+                                type="button"
+                                disabled={isThinking}
+                                onClick={onRetryLast}
+                                className="h-9 px-3 shrink-0 rounded-lg border border-[#D4AF37]/35 text-[#F2D680] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                Tekrar Dene
+                              </button>
+                            )}
+                          </div>
+                        )}
 
                         {msg.teaserQuestion && (
                           <div className="mt-4 border-y border-[#D4AF37]/30 py-2.5 px-2 bg-[#D4AF37]/6">

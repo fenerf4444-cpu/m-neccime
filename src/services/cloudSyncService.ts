@@ -29,6 +29,11 @@ function clampStr(value: string | undefined, maxLen: number): string {
   return (value || '').trim().slice(0, maxLen);
 }
 
+/** Unlike `Number(x) || fallback`, keeps 0 (UTC+0, the equator, Greenwich). */
+function finiteOr(value: number, fallback: number): number {
+  return Number.isFinite(Number(value)) ? Number(value) : fallback;
+}
+
 function sanitizeDate(iso: string | undefined): string {
   if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   return '1995-05-15';
@@ -39,7 +44,11 @@ function sanitizeTime(t: string | undefined): string {
   return '12:00';
 }
 
-export function buildProfilePayload(userId: string, profile: SavedBirthProfile) {
+/**
+ * `extended` adds fields that need the current firestore.rules. Writes fall back to the
+ * older shape when the published rules do not accept them yet.
+ */
+export function buildProfilePayload(userId: string, profile: SavedBirthProfile, extended = true) {
   const relationTag: ProfileRelationTag =
     profile.relationTag && ['self', 'partner', 'friend', 'family'].includes(profile.relationTag)
       ? profile.relationTag
@@ -49,12 +58,15 @@ export function buildProfilePayload(userId: string, profile: SavedBirthProfile) 
   const locationMap: Record<string, string | number> = {
     city: clampStr(loc.city, 80) || 'İstanbul',
     country: clampStr(loc.country, 80) || 'Türkiye',
-    latitude: Math.max(-90, Math.min(90, Number(loc.latitude) || 41.0082)),
-    longitude: Math.max(-180, Math.min(180, Number(loc.longitude) || 28.9784)),
-    timezone: Math.max(-14, Math.min(14, Number(loc.timezone) || 3)),
+    latitude: Math.max(-90, Math.min(90, finiteOr(loc.latitude, 41.0082))),
+    longitude: Math.max(-180, Math.min(180, finiteOr(loc.longitude, 28.9784))),
+    timezone: Math.max(-14, Math.min(14, finiteOr(loc.timezone, 3))),
   };
   if (loc.district && loc.district.trim()) {
     locationMap.district = clampStr(loc.district, 80);
+  }
+  if (extended && loc.timeZoneId) {
+    locationMap.timeZoneId = clampStr(loc.timeZoneId, 60);
   }
 
   return {
@@ -70,6 +82,7 @@ export function buildProfilePayload(userId: string, profile: SavedBirthProfile) 
       ? profile.input.ayanamsa
       : 'lahiri',
     relationTag,
+    ...(extended ? { timeUnknown: Boolean(profile.input.timeUnknown) } : {}),
   };
 }
 
@@ -130,9 +143,11 @@ export async function loadUserCloudBundle(userId: string): Promise<CloudUserBund
           latitude: Number(data.location?.latitude ?? 41.0082),
           longitude: Number(data.location?.longitude ?? 28.9784),
           timezone: Number(data.location?.timezone ?? 3),
+          timeZoneId: data.location?.timeZoneId ? String(data.location.timeZoneId) : undefined,
         },
         houseSystem: data.houseSystem || 'placidus',
         ayanamsa: data.ayanamsa || 'lahiri',
+        timeUnknown: typeof data.timeUnknown === 'boolean' ? data.timeUnknown : undefined,
       };
       return {
         id: d.id,
@@ -206,27 +221,24 @@ export async function upsertCloudProfile(userId: string, profile: SavedBirthProf
   const safeId = toSafeId(profile.id, 'prof');
   const path = `users/${userId}/profiles/${safeId}`;
   const ref = doc(db, 'users', userId, 'profiles', safeId);
-  const payload = buildProfilePayload(userId, profile);
 
-  try {
+  const write = async (extended: boolean) => {
+    const payload = buildProfilePayload(userId, profile, extended);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
-      await setDoc(ref, {
-        ...payload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(ref, { ...payload, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     } else {
-      await updateDoc(ref, {
-        name: payload.name,
-        birthDate: payload.birthDate,
-        birthTime: payload.birthTime,
-        location: payload.location,
-        houseSystem: payload.houseSystem,
-        ayanamsa: payload.ayanamsa,
-        relationTag: payload.relationTag,
-        updatedAt: serverTimestamp(),
-      });
+      const { ownerId: _ownerId, ...changes } = payload;
+      await updateDoc(ref, { ...changes, updatedAt: serverTimestamp() });
+    }
+  };
+
+  try {
+    try {
+      await write(true);
+    } catch (err) {
+      if ((err as { code?: string }).code !== 'permission-denied') throw err;
+      await write(false);
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);

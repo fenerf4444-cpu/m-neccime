@@ -51,10 +51,11 @@ service cloud.firestore {
     function isValidLocation(loc) {
       return loc is map
         && loc.keys().hasAll(['city', 'country', 'latitude', 'longitude', 'timezone'])
-        && loc.keys().hasOnly(['city', 'country', 'district', 'latitude', 'longitude', 'timezone'])
+        && loc.keys().hasOnly(['city', 'country', 'district', 'latitude', 'longitude', 'timezone', 'timeZoneId'])
         && loc.city is string && loc.city.size() >= 1 && loc.city.size() <= 80
         && loc.country is string && loc.country.size() >= 1 && loc.country.size() <= 80
         && isValidOptionalString(loc, 'district', 80)
+        && isValidOptionalString(loc, 'timeZoneId', 60)
         && (loc.latitude is int || loc.latitude is float) && loc.latitude >= -90 && loc.latitude <= 90
         && (loc.longitude is int || loc.longitude is float) && loc.longitude >= -180 && loc.longitude <= 180
         && (loc.timezone is int || loc.timezone is float) && loc.timezone >= -14 && loc.timezone <= 14;
@@ -67,8 +68,9 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'name', 'birthDate', 'birthTime', 'location',
-          'houseSystem', 'ayanamsa', 'relationTag', 'createdAt', 'updatedAt'
+          'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown', 'createdAt', 'updatedAt'
         ])
+        && (!('timeUnknown' in data) || data.timeUnknown is bool)
         && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
         && data.birthDate is string && data.birthDate.size() == 10 && data.birthDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
@@ -196,7 +198,7 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'birthDate', 'birthTime', 'location',
-            'houseSystem', 'ayanamsa', 'relationTag', 'updatedAt'
+            'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown', 'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
       }

@@ -80,7 +80,7 @@ export function saveBirthProfile(
 
   const next =
     existingIdx >= 0
-      ? profiles.map((p, idx) => (idx === existingIdx ? entry : p))
+      ? [entry, ...profiles.filter((_, idx) => idx !== existingIdx)]
       : [entry, ...profiles];
 
   try {

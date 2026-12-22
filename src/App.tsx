@@ -22,6 +22,8 @@ import {
   buildFortuneDossier,
   SynastryNarrativeReport,
 } from './services/fortuneNarrativeEngine';
+import { buildLocalReading } from './services/localReadingEngine';
+import { loadPreferences, savePreferences } from './services/preferencesService';
 import { getDailyCosmicWeather } from './services/dailyTransits';
 import { buildDeepSynthesis } from './services/deepSynthesisEngine';
 import {
@@ -121,7 +123,9 @@ export const App: React.FC = () => {
   const [birthInput, setBirthInput] = useState<BirthInput>(
     () => loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT
   );
-  const [isTimeApprox, setIsTimeApprox] = useState<boolean>(false);
+  const [isTimeApprox, setIsTimeApprox] = useState<boolean>(() =>
+    Boolean(birthInput.timeUnknown)
+  );
   const [hasStartedReading, setHasStartedReading] = useState<boolean>(false);
   const [isEditingBirth, setIsEditingBirth] = useState<boolean>(false);
 
@@ -137,8 +141,10 @@ export const App: React.FC = () => {
   const [activeSynastry, setActiveSynastry] = useState<SynastryNarrativeReport | null>(null);
   const [isThinking, setIsThinking] = useState<boolean>(false);
 
-  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(true);
-  const [aiVoice, setAiVoice] = useState<AiVoicePersonaId>('Kore');
+  const [voiceEnabled, setVoiceEnabled] = useState<boolean>(
+    () => loadPreferences().voiceEnabled
+  );
+  const [aiVoice, setAiVoice] = useState<AiVoicePersonaId>(() => loadPreferences().aiVoice);
   const [ambientEnabled, setAmbientEnabled] = useState<boolean>(false);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
@@ -205,6 +211,10 @@ export const App: React.FC = () => {
     saveReminders(reminders);
   }, [reminders]);
 
+  useEffect(() => {
+    savePreferences({ voiceEnabled, aiVoice });
+  }, [voiceEnabled, aiVoice]);
+
   const dueReminders = useMemo(() => getDueReminders(reminders), [reminders]);
 
   const dossier: FortuneDossier = useMemo(
@@ -233,6 +243,8 @@ export const App: React.FC = () => {
     birthInput,
     dossier,
     archiveRecords,
+    activeSynastry,
+    messages,
     reminders,
     cloudUser,
   });
@@ -240,6 +252,8 @@ export const App: React.FC = () => {
     birthInput,
     dossier,
     archiveRecords,
+    activeSynastry,
+    messages,
     reminders,
     cloudUser,
   };
@@ -272,7 +286,14 @@ export const App: React.FC = () => {
         const localProfiles = loadSavedProfiles();
         const profMap = new Map<string, SavedBirthProfile>();
         for (const p of [...cloud.profiles, ...localProfiles]) {
-          if (!profMap.has(p.id)) profMap.set(p.id, p);
+          const cloudCopy = profMap.get(p.id);
+          if (!cloudCopy) {
+            profMap.set(p.id, p);
+          } else if (cloudCopy.input.timeUnknown === undefined) {
+            // Written before the cloud stored these fields: keep what this device knows.
+            cloudCopy.input.timeUnknown = p.input.timeUnknown;
+            cloudCopy.input.location.timeZoneId ??= p.input.location.timeZoneId;
+          }
         }
         const mergedProfiles = replaceSavedProfiles(Array.from(profMap.values()));
         setSavedProfiles(mergedProfiles);
@@ -600,6 +621,27 @@ export const App: React.FC = () => {
             ? err.message
             : 'Küreyle iletişim kurulurken bir hata oluştu.';
         setOracleMood('listening');
+        const context = latestContextRef.current;
+        const local = buildLocalReading(activeDossier, {
+          mode: payload.mode,
+          focusHorizon: payload.focusHorizon,
+          cards: payload.attachedCards,
+          synastry: context.activeSynastry,
+          usedLabels: context.messages.flatMap((m) => m.activeFocus?.aspectLabel || []),
+        });
+        if (local) {
+          setMessages((prev) => [
+            ...prev.filter((m) => !m.isError && m.id !== msgId),
+            {
+              id: `local_${Date.now()}`,
+              sender: 'oracle',
+              ...local,
+              isLocal: true,
+              localNotice: `${message} Bu metin haritandan cihazında derlendi.`,
+            },
+          ]);
+          return;
+        }
         setMessages((prev) => [
           ...prev.filter((m) => !m.isError && m.id !== msgId),
           {
@@ -618,6 +660,7 @@ export const App: React.FC = () => {
 
   const handleRetryLast = useCallback(() => {
     if (lastPayloadRef.current && !isThinking) {
+      setMessages((prev) => (prev[prev.length - 1]?.isLocal ? prev.slice(0, -1) : prev));
       callOracleServer(lastPayloadRef.current);
     }
   }, [callOracleServer, isThinking]);
@@ -682,6 +725,7 @@ export const App: React.FC = () => {
       setBirthInput((prev) =>
         prev.birthDate === draft.birthDate &&
         prev.birthTime === draft.birthTime &&
+        prev.location.latitude === draft.location.latitude &&
         prev.location.city === draft.location.city &&
         prev.location.district === draft.location.district &&
         isTimeApprox === approx
@@ -728,7 +772,7 @@ export const App: React.FC = () => {
 
     const cleanMessages = messages.filter((m) => !m.isError);
     const nextHistory = [
-      ...cleanMessages.map((m) => ({
+      ...cleanMessages.filter((m) => !m.isLocal).map((m) => ({
         sender: m.sender,
         text: m.teaserQuestion ? `${m.text}\n${m.teaserQuestion}` : m.text,
       })),
@@ -779,7 +823,7 @@ export const App: React.FC = () => {
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
   return (
-    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-hidden">
+    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip">
       <StarfieldCanvas />
 
       {/* Subtle Midnight Emerald, Indigo & Amber Cosmic Glows */}

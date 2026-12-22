@@ -6,13 +6,15 @@ export interface LocationCoordinates {
   country: string;
   latitude: number;
   longitude: number;
-  timezone: number; // UTC offset in hours e.g. +3 for Istanbul
+  timezone: number; // current standard UTC offset in hours; natal math uses getBirthUtcOffset()
+  timeZoneId?: string; // IANA zone, e.g. Europe/Istanbul
 }
 
 export interface BirthInput {
   name: string;
   birthDate: string; // YYYY-MM-DD
   birthTime: string; // HH:mm
+  timeUnknown?: boolean; // birthTime is a noon placeholder
   location: LocationCoordinates;
   houseSystem: 'placidus' | 'whole_sign' | 'equal';
   ayanamsa: 'lahiri' | 'raman' | 'kp';
@@ -562,6 +564,9 @@ export interface OracleMessage {
   predictionDaysAhead?: number;
   drawnCards?: DrawnCardState[];
   isError?: boolean;
+  /** Built on the device because the AI service could not answer. */
+  isLocal?: boolean;
+  localNotice?: string;
   isStreaming?: boolean;
 }
 

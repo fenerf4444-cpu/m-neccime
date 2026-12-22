@@ -10,6 +10,19 @@ import {
   BirthInput,
   DignityStatus,
 } from '../types';
+import {
+  AstroTime,
+  Body,
+  C_AUDAY,
+  Ecliptic,
+  EclipticGeoMoon,
+  GeoVector,
+  HelioVector,
+  SunPosition,
+  Vector,
+} from 'astronomy-engine';
+import { CHIRON_START_JD, CHIRON_STEP_DAYS, CHIRON_XYZ } from '../data/chironEphemeris';
+import { getBirthUtcOffset } from './timezoneService';
 
 export const ZODIAC_SIGNS: ZodiacSignInfo[] = [
   { id: 'aries', index: 0, name: 'Aries', nameTr: 'Koç', symbol: '♈', element: 'Ateş', modality: 'Öncü', ruler: 'Mars', rulerTr: 'Mars', startDegree: 0, endDegree: 30, color: '#ef4444' },
@@ -150,202 +163,111 @@ export function getLST(jd: number, longitude: number): number {
   return normalizeDegrees(getGMST(jd) + longitude);
 }
 
-interface JplOrbitalElements {
-  a: number;
-  e: number;
-  i: number;
-  O: number;
-  wBar: number;
-  L: number;
-  da?: number;
-  de?: number;
-  di?: number;
-  dO?: number;
-  dwBar?: number;
-  dL: number;
+type RawPosition = { tropical: number; sidereal: number; speed: number; isRetrograde: boolean };
+
+const J2000_JD = 2451545.0;
+
+const PLANET_BODIES: [PlanetId, Body][] = [
+  ['mercury', Body.Mercury],
+  ['venus', Body.Venus],
+  ['mars', Body.Mars],
+  ['jupiter', Body.Jupiter],
+  ['saturn', Body.Saturn],
+  ['uranus', Body.Uranus],
+  ['neptune', Body.Neptune],
+  ['pluto', Body.Pluto],
+];
+
+/** Apparent geocentric longitude of the Sun (true ecliptic of date). */
+export function calculateSunLongitude(jd: number): number {
+  return normalizeDegrees(SunPosition(new AstroTime(jd - J2000_JD)).elon);
 }
 
-// NASA JPL Standish (1800 AD – 2050 AD) J2000.0 ecliptic orbital elements
-const JPL_ELEMENTS: Record<
-  'earth' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' | 'pluto' | 'chiron',
-  JplOrbitalElements
-> = {
-  earth: {
-    a: 1.00000261, e: 0.01671123, i: -0.00001531, O: 0, wBar: 102.93768193, L: 100.46457166,
-    da: 0.00000562, de: -0.00004392, di: -0.01294668, dO: 0, dwBar: 0.32327364, dL: 35999.37244981,
-  },
-  mercury: {
-    a: 0.38709927, e: 0.20563593, i: 7.00497902, O: 48.33076593, wBar: 77.45779628, L: 252.25032350,
-    da: 0.00000037, de: 0.00001906, di: -0.00594749, dO: -0.12534081, dwBar: 0.16047689, dL: 149472.67411175,
-  },
-  venus: {
-    a: 0.72333566, e: 0.00677672, i: 3.39467605, O: 76.67984255, wBar: 131.60246718, L: 181.97909950,
-    da: 0.00000390, de: -0.00004107, di: -0.00078890, dO: -0.27769418, dwBar: 0.00268329, dL: 58517.81538729,
-  },
-  mars: {
-    a: 1.52371034, e: 0.09339410, i: 1.84969142, O: 49.55953891, wBar: 336.04084209, L: 355.43299958,
-    da: 0.00001847, de: 0.00007882, di: -0.00813131, dO: -0.29257343, dwBar: 0.44441088, dL: 19140.30268499,
-  },
-  jupiter: {
-    a: 5.20288700, e: 0.04838624, i: 1.30439695, O: 100.47390909, wBar: 14.72847983, L: 34.39644051,
-    da: -0.00011607, de: -0.00013253, di: -0.00183714, dO: 0.20469106, dwBar: 0.21252668, dL: 3034.74612775,
-  },
-  saturn: {
-    a: 9.53667594, e: 0.05386179, i: 2.48599187, O: 113.66242448, wBar: 92.59887831, L: 49.95424423,
-    da: -0.00125060, de: -0.00050991, di: 0.00193609, dO: -0.28867794, dwBar: -0.41897216, dL: 1222.49362201,
-  },
-  uranus: {
-    a: 19.18916464, e: 0.04725744, i: 0.77263783, O: 74.01692503, wBar: 170.95427630, L: 313.23810451,
-    da: -0.00196176, de: -0.00004397, di: -0.00242939, dO: 0.04240589, dwBar: 0.40805281, dL: 428.48202785,
-  },
-  neptune: {
-    a: 30.06992276, e: 0.00859048, i: 1.77004347, O: 131.78422574, wBar: 44.96476227, L: 304.87997031,
-    da: 0.00026291, de: 0.00005105, di: 0.00035372, dO: -0.00508664, dwBar: -0.32241464, dL: 218.45945325,
-  },
-  pluto: {
-    a: 39.48211675, e: 0.24882730, i: 17.14001206, O: 110.30393684, wBar: 224.06891629, L: 238.92903833,
-    da: -0.00031596, de: 0.00005170, di: 0.00481813, dO: -0.01183482, dwBar: -0.04062942, dL: 145.20780515,
-  },
-  // 2060 Chiron (J2000 osculating baseline referenced to perihelion 1996-02-14, JD 2450127.5)
-  chiron: {
-    a: 13.684, e: 0.3798, i: 6.931, O: 209.296, wBar: 188.584, L: 216.184,
-    dL: 711.17827,
-  },
-};
+/** Heliocentric Chiron vector (J2000 equatorial, AU), 4-point Lagrange interpolation. */
+function chironHelioVector(ttDays: number): [number, number, number] {
+  const rows = CHIRON_XYZ.length / 3;
+  const x = (ttDays + J2000_JD - CHIRON_START_JD) / CHIRON_STEP_DAYS;
+  const i = Math.min(rows - 3, Math.max(1, Math.floor(x)));
+  const t = x - i;
+  const weights = [
+    (-t * (t - 1) * (t - 2)) / 6,
+    ((t + 1) * (t - 1) * (t - 2)) / 2,
+    (-(t + 1) * t * (t - 2)) / 2,
+    ((t + 1) * t * (t - 1)) / 6,
+  ];
+  const axis = (k: number) =>
+    weights.reduce((sum, w, n) => sum + w * CHIRON_XYZ[(i - 1 + n) * 3 + k], 0) * 1e-5;
+  return [axis(0), axis(1), axis(2)];
+}
 
-function solveKeplerEquation(meanAnomalyDeg: number, eccentricity: number): number {
-  const M = normalizeDegrees(meanAnomalyDeg) * DEG2RAD;
-  let E = M + eccentricity * Math.sin(M) * (1 + eccentricity * Math.cos(M));
-  for (let iter = 0; iter < 10; iter++) {
-    const delta = (E - eccentricity * Math.sin(E) - M) / (1 - eccentricity * Math.cos(E));
-    E -= delta;
-    if (Math.abs(delta) < 1e-10) break;
+function chironLongitude(time: AstroTime): number {
+  const earth = HelioVector(Body.Earth, time);
+  let lightDays = 0;
+  let geo = new Vector(0, 0, 0, time);
+  for (let pass = 0; pass < 3; pass++) {
+    const [x, y, z] = chironHelioVector(time.tt - lightDays);
+    geo = new Vector(x - earth.x, y - earth.y, z - earth.z, time);
+    lightDays = geo.Length() / C_AUDAY;
   }
-  return E;
+  return Ecliptic(geo).elon;
 }
 
-function getHeliocentricJ2000(el: JplOrbitalElements, daysSinceJ2000: number): { x: number; y: number; z: number } {
-  const T = daysSinceJ2000 / 36525;
-  const a = el.a + (el.da || 0) * T;
-  const e = el.e + (el.de || 0) * T;
-  const inc = (el.i + (el.di || 0) * T) * DEG2RAD;
-  const nodeDeg = el.O + (el.dO || 0) * T;
-  const node = normalizeDegrees(nodeDeg) * DEG2RAD;
-  const wBar = normalizeDegrees(el.wBar + (el.dwBar || 0) * T);
-  const L = normalizeDegrees(el.L + el.dL * T);
-  const argPeri = normalizeDegrees(wBar - nodeDeg) * DEG2RAD;
-  const meanAnomaly = normalizeDegrees(L - wBar);
-
-  const E = solveKeplerEquation(meanAnomaly, e);
-  const xOrb = a * (Math.cos(E) - e);
-  const yOrb = a * Math.sqrt(1 - e * e) * Math.sin(E);
-  const r = Math.hypot(xOrb, yOrb);
-  const trueAnomaly = Math.atan2(yOrb, xOrb);
-  const u = trueAnomaly + argPeri;
-
-  const cosO = Math.cos(node);
-  const sinO = Math.sin(node);
-  const cosU = Math.cos(u);
-  const sinU = Math.sin(u);
-  const cosI = Math.cos(inc);
-  const sinI = Math.sin(inc);
-
-  return {
-    x: r * (cosO * cosU - sinO * sinU * cosI),
-    y: r * (sinO * cosU + cosO * sinU * cosI),
-    z: r * (sinU * sinI),
-  };
+function calculateLongitudes(jd: number): Map<PlanetId, number> {
+  const time = new AstroTime(jd - J2000_JD);
+  const lon = new Map<PlanetId, number>();
+  lon.set('sun', SunPosition(time).elon);
+  lon.set('moon', EclipticGeoMoon(time).lon);
+  for (const [id, body] of PLANET_BODIES) {
+    lon.set(id, Ecliptic(GeoVector(body, time, true)).elon);
+  }
+  // Mean lunar node
+  const rahu = normalizeDegrees(125.04452 - 0.0529538083 * (jd - J2000_JD));
+  lon.set('rahu', rahu);
+  lon.set('ketu', normalizeDegrees(rahu + 180));
+  lon.set('chiron', chironLongitude(time));
+  return lon;
 }
 
+const TROPICAL_CACHE_LIMIT = 400;
+const tropicalCache = new Map<number, Map<PlanetId, { lon: number; speed: number }>>();
+
+function getTropicalState(jd: number): Map<PlanetId, { lon: number; speed: number }> {
+  const cached = tropicalCache.get(jd);
+  if (cached) return cached;
+
+  const step = 0.02;
+  const now = calculateLongitudes(jd);
+  const next = calculateLongitudes(jd + step);
+  const state = new Map<PlanetId, { lon: number; speed: number }>();
+  for (const [id, lon] of now) {
+    const diff = normalizeDegrees(next.get(id)! - lon + 180) - 180;
+    state.set(id, { lon: normalizeDegrees(lon), speed: diff / step });
+  }
+
+  if (tropicalCache.size >= TROPICAL_CACHE_LIMIT) {
+    tropicalCache.delete(tropicalCache.keys().next().value!);
+  }
+  tropicalCache.set(jd, state);
+  return state;
+}
+
+/**
+ * Apparent geocentric positions. Planets, Sun and Moon come from astronomy-engine
+ * (VSOP87 / NOVAS based, about 1 arcminute); Chiron from a sampled ephemeris table.
+ */
 export function calculatePlanetaryPositions(
   jd: number,
   ayanamsaVal: number
-): Map<PlanetId, { tropical: number; sidereal: number; speed: number; isRetrograde: boolean }> {
-  const d = jd - 2451545.0;
-  const positions = new Map<PlanetId, { tropical: number; sidereal: number; speed: number; isRetrograde: boolean }>();
-
-  const computeBody = (id: PlanetId, func: (days: number) => number) => {
-    const dt = 0.05;
-    const pos1 = func(d);
-    const pos2 = func(d + dt);
-    let diff = pos2 - pos1;
-    if (diff > 180) diff -= 360;
-    if (diff < -180) diff += 360;
-    const speed = diff / dt;
-    const isRetrograde = speed < 0;
-    const tropical = normalizeDegrees(pos1);
-    const sidereal = normalizeDegrees(tropical - ayanamsaVal);
-    positions.set(id, { tropical, sidereal, speed, isRetrograde });
-  };
-
-  const computeGeocentricFromJpl = (bodyKey: Exclude<keyof typeof JPL_ELEMENTS, 'earth'>, days: number) => {
-    const T = days / 36525;
-    const precessionDeg = 1.3969713 * T + 0.0003086 * T * T;
-    const earth = getHeliocentricJ2000(JPL_ELEMENTS.earth, days);
-    const body = getHeliocentricJ2000(JPL_ELEMENTS[bodyKey], days);
-    const lonJ2000 = Math.atan2(body.y - earth.y, body.x - earth.x) * RAD2DEG;
-    const omega = normalizeDegrees(125.04 - 0.052954 * days);
-    const nutation = -0.00478 * Math.sin(omega * DEG2RAD);
-    return normalizeDegrees(lonJ2000 + precessionDeg + nutation);
-  };
-
-  // 1. SUN (Geocentric apparent ecliptic longitude from Earth's J2000 vector)
-  computeBody('sun', (days) => {
-    const T = days / 36525;
-    const precessionDeg = 1.3969713 * T + 0.0003086 * T * T;
-    const earth = getHeliocentricJ2000(JPL_ELEMENTS.earth, days);
-    const omega = normalizeDegrees(125.04 - 0.052954 * days);
-    const apparentSun = Math.atan2(-earth.y, -earth.x) * RAD2DEG + precessionDeg - 0.00569 - 0.00478 * Math.sin(omega * DEG2RAD);
-    return normalizeDegrees(apparentSun);
-  });
-
-  // 2. MOON (Meeus truncated ELP2000 terms)
-  computeBody('moon', (days) => {
-    const l0 = normalizeDegrees(218.3164477 + 13.17639648 * days);
-    const m = normalizeDegrees(134.9633964 + 13.06499295 * days);
-    const f = normalizeDegrees(93.2720950 + 13.22935024 * days);
-    const ms = normalizeDegrees(357.5291092 + 0.98560028 * days);
-    const dAngle = normalizeDegrees(297.8501921 + 12.19074912 * days);
-
-    const eqCenter = 6.288774 * Math.sin(m * DEG2RAD) + 0.213618 * Math.sin(2 * m * DEG2RAD);
-    const evection = 1.274027 * Math.sin((2 * dAngle - m) * DEG2RAD);
-    const variation = 0.658314 * Math.sin(2 * dAngle * DEG2RAD);
-    const annualEq = -0.185116 * Math.sin(ms * DEG2RAD);
-    const redEcl = -0.114332 * Math.sin(2 * f * DEG2RAD);
-    const extra1 = 0.058793 * Math.sin((2 * dAngle - 2 * m) * DEG2RAD);
-    const extra2 = 0.057066 * Math.sin((2 * dAngle - ms - m) * DEG2RAD);
-    const extra3 = 0.053322 * Math.sin((2 * dAngle + m) * DEG2RAD);
-    const extra4 = 0.045758 * Math.sin((2 * dAngle - ms) * DEG2RAD);
-
-    return l0 + eqCenter + evection + variation + annualEq + redEcl + extra1 + extra2 + extra3 + extra4;
-  });
-
-  // 3–10. Planets (Mercury..Pluto) & 12. Chiron via JPL 3D Keplerian elements
-  computeBody('mercury', (days) => computeGeocentricFromJpl('mercury', days));
-  computeBody('venus', (days) => computeGeocentricFromJpl('venus', days));
-  computeBody('mars', (days) => computeGeocentricFromJpl('mars', days));
-  computeBody('jupiter', (days) => computeGeocentricFromJpl('jupiter', days));
-  computeBody('saturn', (days) => computeGeocentricFromJpl('saturn', days));
-  computeBody('uranus', (days) => computeGeocentricFromJpl('uranus', days));
-  computeBody('neptune', (days) => computeGeocentricFromJpl('neptune', days));
-  computeBody('pluto', (days) => computeGeocentricFromJpl('pluto', days));
-
-  // 11. RAHU (Mean North Node) & KETU (South Node)
-  computeBody('rahu', (days) => normalizeDegrees(125.04452 - 0.0529538083 * days));
-
-  const rahuPos = positions.get('rahu')!;
-  const ketuTrop = normalizeDegrees(rahuPos.tropical + 180);
-  const ketuSid = normalizeDegrees(ketuTrop - ayanamsaVal);
-  positions.set('ketu', {
-    tropical: ketuTrop,
-    sidereal: ketuSid,
-    speed: rahuPos.speed,
-    isRetrograde: true,
-  });
-
-  // 12. CHIRON (2060 Chiron)
-  computeBody('chiron', (days) => computeGeocentricFromJpl('chiron', days));
-
+): Map<PlanetId, RawPosition> {
+  const positions = new Map<PlanetId, RawPosition>();
+  for (const [id, { lon, speed }] of getTropicalState(jd)) {
+    positions.set(id, {
+      tropical: lon,
+      sidereal: normalizeDegrees(lon - ayanamsaVal),
+      speed,
+      isRetrograde: speed < 0,
+    });
+  }
   return positions;
 }
 
@@ -369,68 +291,43 @@ export function calculateAscendantAndMC(
   return { asc, mc };
 }
 
-function signedAngleDiff(a: number, b: number): number {
-  let d = (a - b) % 360;
-  if (d > 180) d -= 360;
-  if (d < -180) d += 360;
-  return d;
-}
-
-function raToEclipticLongitude(raDeg: number, epsDeg: number): number {
-  const ra = raDeg * DEG2RAD;
-  const eps = epsDeg * DEG2RAD;
-  return normalizeDegrees(Math.atan2(Math.sin(ra), Math.cos(ra) * Math.cos(eps)) * RAD2DEG);
-}
-
 /**
- * Exact iterative Placidus semi-arc house cusp solver for intermediate houses (11, 12, 2, 3).
- * - H11: RAMC + (1/3) * DSA, H12: RAMC + (2/3) * DSA   (DSA = 90° + AD)
- * - H2:  IC - (2/3) * NSA,   H3:  IC - (1/3) * NSA     (NSA = 90° - AD)
+ * Iterative Placidus semi-arc house cusp solver for intermediate houses (11, 12, 2, 3)
  */
 function solvePlacidusCusp(
   ramcDeg: number,
   latDeg: number,
   epsDeg: number,
-  houseNum: 2 | 3 | 11 | 12
-): number | null {
+  fraction: number, // 1/3 or 2/3
+  isNocturnal: boolean
+): number {
   const eps = epsDeg * DEG2RAD;
   const phi = latDeg * DEG2RAD;
-  const icRa = normalizeDegrees(ramcDeg + 180);
-  const isUpper = houseNum === 11 || houseNum === 12;
-  const fraction = houseNum === 11 || houseNum === 3 ? 1 / 3 : 2 / 3;
 
-  let cuspRa = normalizeDegrees(isUpper ? ramcDeg + fraction * 90 : icRa - fraction * 90);
+  // Diurnal cusps (11, 12) are measured forward from the MC,
+  // nocturnal cusps (2, 3) backward from the IC.
+  const startRa = isNocturnal ? ramcDeg + 180 : ramcDeg;
+  const direction = isNocturnal ? -1 : 1;
+  let cuspRa = normalizeDegrees(startRa + direction * fraction * 90);
 
-  for (let iter = 0; iter < 40; iter++) {
-    const lambdaRad = raToEclipticLongitude(cuspRa, epsDeg) * DEG2RAD;
-    const decl = Math.asin(Math.sin(eps) * Math.sin(lambdaRad));
+  for (let iter = 0; iter < 15; iter++) {
+    const lambda = Math.atan2(Math.sin(cuspRa * DEG2RAD), Math.cos(cuspRa * DEG2RAD) * Math.cos(eps));
+    const decl = Math.asin(Math.sin(eps) * Math.sin(lambda));
     const tanProduct = Math.tan(phi) * Math.tan(decl);
-    if (!Number.isFinite(tanProduct) || Math.abs(tanProduct) >= 0.999999) {
-      return null; // Circumpolar fallback
-    }
+    if (Math.abs(tanProduct) >= 0.999) break; // Polar fallback
 
     const ad = Math.asin(tanProduct) * RAD2DEG;
-    const semiArc = isUpper ? 90 + ad : 90 - ad;
-    const targetRa = normalizeDegrees(isUpper ? ramcDeg + fraction * semiArc : icRa - fraction * semiArc);
-    const delta = signedAngleDiff(targetRa, cuspRa);
-    cuspRa = targetRa;
-    if (Math.abs(delta) < 1e-6) {
+    const semiArc = isNocturnal ? 90 - ad : 90 + ad;
+    const targetRa = normalizeDegrees(startRa + direction * fraction * semiArc);
+    if (Math.abs(targetRa - cuspRa) < 0.001) {
+      cuspRa = targetRa;
       break;
     }
+    cuspRa = targetRa;
   }
 
-  return raToEclipticLongitude(cuspRa, epsDeg);
-}
-
-function areCuspsStrictlyOrdered(cusps: number[]): boolean {
-  if (cusps.length !== 12) return false;
-  let total = 0;
-  for (let i = 0; i < 12; i++) {
-    const span = normalizeDegrees(cusps[(i + 1) % 12] - cusps[i]);
-    if (!(span > 0.1 && span < 179.9)) return false;
-    total += span;
-  }
-  return Math.abs(total - 360) < 0.01;
+  const lonRad = Math.atan2(Math.sin(cuspRa * DEG2RAD), Math.cos(cuspRa * DEG2RAD) * Math.cos(eps));
+  return normalizeDegrees(lonRad * RAD2DEG);
 }
 
 /**
@@ -445,7 +342,7 @@ export function calculateHouseCusps(
   lstDeg?: number,
   obliquityDeg: number = 23.4393
 ): HouseCusp[] {
-  let rawHouses: number[] = [];
+  const rawHouses: number[] = [];
 
   if (system === 'whole_sign') {
     const ascSignIndex = Math.floor(ascDeg / 30);
@@ -457,17 +354,23 @@ export function calculateHouseCusps(
       rawHouses.push(normalizeDegrees(ascDeg + h * 30));
     }
   } else {
+    // Placidus: use true Placidus when LST is available and |lat| < 66.5
     const ic = normalizeDegrees(mcDeg + 180);
     const dsc = normalizeDegrees(ascDeg + 180);
 
     if (typeof lstDeg === 'number' && Math.abs(latDeg) < 66.5) {
-      const h11 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 11);
-      const h12 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 12);
-      const h2 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 2);
-      const h3 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 3);
+      const h11 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 1 / 3, false);
+      const h12 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 2 / 3, false);
+      const h2 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 2 / 3, true);
+      const h3 = solvePlacidusCusp(lstDeg, latDeg, obliquityDeg, 1 / 3, true);
 
-      if (h11 !== null && h12 !== null && h2 !== null && h3 !== null) {
-        const candidate = [
+      // Verify monotonic ordering; fall back to trisection if near polar distortion
+      const arc11 = normalizeDegrees(h11 - mcDeg);
+      const arc12 = normalizeDegrees(h12 - mcDeg);
+      const arcAsc = normalizeDegrees(ascDeg - mcDeg);
+
+      if (arc11 > 0 && arc12 > arc11 && arcAsc > arc12) {
+        rawHouses.push(
           ascDeg,
           h2,
           h3,
@@ -479,36 +382,23 @@ export function calculateHouseCusps(
           normalizeDegrees(h3 + 180),
           mcDeg,
           h11,
-          h12,
-        ];
-        if (areCuspsStrictlyOrdered(candidate)) {
-          rawHouses = candidate;
-        }
+          h12
+        );
       }
     }
 
-    // Polar / fallback: Porphyry quadrant trisection
     if (rawHouses.length === 0) {
-      const arcLower = normalizeDegrees(ic - ascDeg);
-      const h2 = normalizeDegrees(ascDeg + arcLower / 3);
-      const h3 = normalizeDegrees(ascDeg + (2 * arcLower) / 3);
-      const arcUpper = normalizeDegrees(ascDeg - mcDeg);
-      const h11 = normalizeDegrees(mcDeg + arcUpper / 3);
-      const h12 = normalizeDegrees(mcDeg + (2 * arcUpper) / 3);
-      rawHouses = [
-        ascDeg,
-        h2,
-        h3,
-        ic,
-        normalizeDegrees(h11 + 180),
-        normalizeDegrees(h12 + 180),
-        dsc,
-        normalizeDegrees(h2 + 180),
-        normalizeDegrees(h3 + 180),
-        mcDeg,
-        h11,
-        h12,
-      ];
+      const arc1 = normalizeDegrees(ic - ascDeg);
+      const h2 = normalizeDegrees(ascDeg + arc1 / 3);
+      const h3 = normalizeDegrees(ascDeg + (2 * arc1) / 3);
+      const arc2 = normalizeDegrees(dsc - ic);
+      const h5 = normalizeDegrees(ic + arc2 / 3);
+      const h6 = normalizeDegrees(ic + (2 * arc2) / 3);
+      rawHouses.push(
+        ascDeg, h2, h3, ic, h5, h6,
+        dsc, normalizeDegrees(h2 + 180), normalizeDegrees(h3 + 180),
+        mcDeg, normalizeDegrees(h5 + 180), normalizeDegrees(h6 + 180)
+      );
     }
   }
 
@@ -687,12 +577,17 @@ export function calculateAspects(planets: PlanetPosition[]): AspectData[] {
       for (const def of aspectDefs) {
         const currentOrb = Math.abs(diff - def.angle);
         if (currentOrb <= def.orb) {
-          const dt = 0.01;
-          const nextL1 = normalizeDegrees(p1.tropicalLongitude + p1.speed * dt);
-          const nextL2 = normalizeDegrees(p2.tropicalLongitude + p2.speed * dt);
-          let nextDiff = Math.abs(nextL1 - nextL2);
-          if (nextDiff > 180) nextDiff = 360 - nextDiff;
-          const isApplying = Math.abs(nextDiff - def.angle) < currentOrb;
+          // Applying means the orb is still shrinking as both planets move.
+          const futureStep = 0.05;
+          const futureDiff = Math.abs(
+            normalizeDegrees(
+              p1.tropicalLongitude +
+                p1.speed * futureStep -
+                (p2.tropicalLongitude + p2.speed * futureStep) +
+                180
+            ) - 180
+          );
+          const isApplying = Math.abs(futureDiff - def.angle) < currentOrb;
 
           aspects.push({
             planet1: p1,
@@ -731,7 +626,7 @@ export function generateWesternChart(input: BirthInput): WesternChartResult {
   const hour = Number.isFinite(hRaw) ? hRaw : 12;
   const minute = Number.isFinite(minRaw) ? minRaw : 0;
 
-  const utcHour = hour - input.location.timezone;
+  const utcHour = hour - getBirthUtcOffset(input);
   const jd = calculateJulianDay(year, month, day, utcHour, minute);
   const ayanamsa = calculateAyanamsa(jd, input.ayanamsa);
   const obliquity = getObliquity(jd);

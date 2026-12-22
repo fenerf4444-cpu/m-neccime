@@ -12,10 +12,11 @@ import {
   searchLocations,
 } from '../services/locationService';
 import { AI_VOICE_PERSONAS, AiVoicePersonaId } from '../services/speechService';
+import { formatUtcOffset, getBirthUtcOffset } from '../services/timezoneService';
 import { NOTABLE_PROFILES } from '../data/notables';
 import { formatIsoDateTr } from '../services/predictionReminderService';
 import { PWAInstallButton } from './PWAInstallButton';
-import cosmicBannerImg from '../assets/images/cosmic_retro_collage_banner_1797513332591.jpg';
+import cosmicBannerImg from '../assets/optimized/cosmic_retro_collage_banner.webp';
 import {
   Calendar,
   Clock,
@@ -60,6 +61,9 @@ interface BirthRitualFormProps {
   onSignOutCloud?: () => void;
 }
 
+const editableName = (name: string) =>
+  name === 'Misafir' || name.startsWith('Harita ') ? '' : name;
+
 export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   currentInput,
   previewDossier,
@@ -78,10 +82,10 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   onSignInCloud,
   onSignOutCloud,
 }) => {
-  const [name, setName] = useState(currentInput.name.startsWith('Harita ') ? '' : currentInput.name);
+  const [name, setName] = useState(() => editableName(currentInput.name));
   const [birthDate, setBirthDate] = useState(currentInput.birthDate);
   const [birthTime, setBirthTime] = useState(currentInput.birthTime);
-  const [unknownTime, setUnknownTime] = useState(false);
+  const [unknownTime, setUnknownTime] = useState(Boolean(currentInput.timeUnknown));
   const [relationTag, setRelationTag] = useState<ProfileRelationTag>('self');
 
   const [selectedLocation, setSelectedLocation] = useState<LocationCoordinates>(currentInput.location);
@@ -91,10 +95,14 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  const lastDraftRef = useRef<BirthInput | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setName(currentInput.name.startsWith('Harita ') ? '' : currentInput.name);
+    // Our own preview draft coming back must not overwrite what is being typed.
+    if (currentInput === lastDraftRef.current) return;
+    setName(editableName(currentInput.name));
+    setUnknownTime(Boolean(currentInput.timeUnknown));
     setBirthDate(currentInput.birthDate);
     setBirthTime(currentInput.birthTime);
     setSelectedLocation(currentInput.location);
@@ -104,17 +112,9 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   useEffect(() => {
     if (!onPreviewChange || !birthDate) return;
     const timer = setTimeout(() => {
-      onPreviewChange(
-        {
-          name: name.trim() || 'Misafir',
-          birthDate,
-          birthTime: unknownTime ? '12:00' : birthTime || '12:00',
-          location: selectedLocation,
-          houseSystem: 'placidus',
-          ayanamsa: 'lahiri',
-        },
-        unknownTime
-      );
+      const draft = buildInput();
+      lastDraftRef.current = draft;
+      onPreviewChange(draft, unknownTime);
     }, 180);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -152,6 +152,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
     name: name.trim() || 'Misafir',
     birthDate,
     birthTime: unknownTime ? '12:00' : birthTime || '12:00',
+    timeUnknown: unknownTime,
     location: selectedLocation,
     houseSystem: 'placidus',
     ayanamsa: 'lahiri',
@@ -227,7 +228,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                 >
                   <button
                     type="button"
-                    onClick={() => onSubmit(prof.input, false)}
+                    onClick={() => onSubmit(prof.input, Boolean(prof.input.timeUnknown))}
                     className="h-8 px-2.5 whitespace-nowrap cursor-pointer flex items-center gap-1.5"
                   >
                     <span>{prof.input.name}</span>
@@ -327,7 +328,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                   >
                     <span className="text-[#F4EFE0] truncate">{formatLocationDisplay(loc)}</span>
                     <span className="text-[10px] font-mono text-[#9AA2A5]">
-                      UTC{loc.timezone >= 0 ? `+${loc.timezone}` : loc.timezone}
+                      {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: loc }))}
                     </span>
                   </button>
                 ))}
@@ -486,7 +487,9 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         <div className="glass-card rounded-xl px-4 py-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/12 text-[11px]">
             <span className="font-semibold text-[#F4EFE0]">{name.trim() || 'Misafir'}</span>
-            <span className="text-[#9AA2A5]">{formatIsoDateTr(birthDate)} · {formatLocationDisplay(selectedLocation)}</span>
+            <span className="text-[#9AA2A5]">{formatIsoDateTr(birthDate)} · {formatLocationDisplay(selectedLocation)} ·{' '}
+              {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: selectedLocation }))}
+            </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div>
@@ -535,6 +538,12 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             <ArrowRight className="w-4 h-4" />
           </button>
         </div>
+        <p className="text-[11px] leading-relaxed text-[#8F9699]">
+          Yorumlar eğlence ve kişisel farkındalık içindir; sağlık, hukuk veya yatırım tavsiyesi
+          değildir. Haritanı açtığında adın, doğum yerin ve harita verilerin yorum için Google
+          Gemini&apos;ye gönderilir. Profillerin ve arşivin bu
+          cihazda saklanır; Google ile giriş yaparsan bulut hesabına da kaydedilir.
+        </p>
       </form>
     </div>
   );
