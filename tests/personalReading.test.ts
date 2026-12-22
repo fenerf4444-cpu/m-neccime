@@ -107,6 +107,10 @@ describe('signals come from the sky', () => {
   });
 });
 
+it('tells the AI what day it is', () => {
+  expect(dossiers[0].promptDossierText).toMatch(/BUGÜNÜN TARİHİ: \d+ \S+ \d{4}/);
+});
+
 describe('unknown birth time', () => {
   const input = { ...SAMPLE_INPUT, birthTime: '12:00', timeUnknown: true };
   const dossier = buildFortuneDossier(input);

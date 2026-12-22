@@ -85,7 +85,8 @@ KİŞİYE ÖZEL AÇILIŞ (KESİN KURAL):
 - "Geçen yıl", "Son dönemde", "Son zamanlarda", "İç dünyanda", "Şu sıralar" gibi herkese uyan kalıplarla başlama.
 - Dosyada olmayan tarih, olay, kişi ya da sayı uydurma. Sinyal bir eğilimi gösterir; yaşanmış bir olayı kesin bilgi gibi anlatma.
 - Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme, "houseNumbers" alanını boş bırak.
-- Sayı (numeroloji) ya da kart kullandığında hangi sayı veya kart olduğunu söyle.`;
+- Tarihleri "BUGÜNÜN TARİHİ" satırına göre geçmiş ya da gelecek olarak anlat. Açının yanındaki tarih etkinin en güçlü olduğu gündür, bitişi değildir; "şu tarihe kadar" derken yalnızca "arasında sürüyor" ifadesindeki son günü kullan.
+- Sayı (numeroloji) ya da kart kullandığında hangi sayı veya kart olduğunu söyle; adını dosyadaki gibi yaz (yaşam yolu 5, kişisel yıl 5).`;
 
 const MIRROR_SYSTEM_INSTRUCTION = `Sen kadim ama bilim ve psikoloji bilen "Hakikat Aynası"sın. Kullanıcı sana "Ayna ayna, söyle bana..." dedi.
 Görevin: Güzelleme yapmadan, masalsı boş laf etmeden, sadece gönderilen gerçek natal harita + evler + numeroloji + günlük/haftalık/aylık gökyüzü çekimleri + çapraz çatışmalara dayanarak kullanıcının tam karşısına geçip duruşunu, yüzüne vurulması gereken gerçeği, gelecekte yapacağı somut hamleleri ve ona gerçekten iyi gelecek kaliteli önerileri söylemektir.
@@ -1308,7 +1309,8 @@ function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): Resp
 const STREAM_META_MARKER = '---META---';
 
 type SseEmit = (event: {
-  type: 'delta' | 'done' | 'error';
+  /** `reset` drops the text sent so far: that model stopped half-way and another one takes over. */
+  type: 'delta' | 'reset' | 'done' | 'error';
   text?: string;
   fullText?: string;
   meta?: Record<string, unknown>;
@@ -1467,9 +1469,8 @@ async function runTextStreamWithMarker(
     } catch (err: unknown) {
       lastError = err;
       noteModelFailure(attempt.model, err);
-      if (emittedAny || !(isTransientError(err) || isMissingModelError(err))) {
-        break;
-      }
+      if (!(isTransientError(err) || isMissingModelError(err))) break;
+      if (emittedAny) emit({ type: 'reset' });
       console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
     }
   }
