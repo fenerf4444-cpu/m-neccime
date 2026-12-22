@@ -67,7 +67,9 @@ export function buildPersonalizedQuestionDeck(
   const { hellenisticProfile, stellium, westernChart, karmicProfile, houseStrengths, numerology } = dossier;
 
   // 1. Top Pattern
-  const topPattern = hellenisticProfile.patterns[0];
+  // Houses, stars on angles, midpoints and the progressed Moon all need a birth time.
+  const timeKnown = !dossier.isTimeApproximate;
+  const topPattern = timeKnown ? hellenisticProfile.patterns[0] : undefined;
   if (topPattern) {
     dynamicHooks.push({
       id: `pat_${topPattern.type}`,
@@ -80,7 +82,7 @@ export function buildPersonalizedQuestionDeck(
   }
 
   // 2. Fixed Star Contact
-  const topStar = hellenisticProfile.fixedStarContacts[0];
+  const topStar = timeKnown && hellenisticProfile.fixedStarContacts[0];
   if (topStar) {
     dynamicHooks.push({
       id: `star_${topStar.starName}`,
@@ -93,7 +95,7 @@ export function buildPersonalizedQuestionDeck(
   }
 
   // 3. Midpoint Collision
-  const topMidpoint = stellium.midpointHits[0];
+  const topMidpoint = timeKnown && stellium.midpointHits[0];
   if (topMidpoint) {
     dynamicHooks.push({
       id: `mid_${topMidpoint.midpointPairKey}`,
@@ -106,14 +108,16 @@ export function buildPersonalizedQuestionDeck(
   }
 
   // 4. Secondary Progression Moon Phase
-  dynamicHooks.push({
-    id: 'prog_moon_hook',
-    category: 'chart_hooks',
-    label: 'Bu ara içimde değişen şey ne?',
-    horizon: 'future',
-    isPersonalized: true,
-    prompt: `İkincil progresyon saatim "${stellium.progressions.progressedMoonPhase}" evresinde ve Progresif Ay ${stellium.progressions.progressedMoonSignTr} burcunda ilerliyor. Şu an hayatımda hangi sayfa kapanıyor ve önümüzdeki haftalarda ne değişecek? Sade günlük Türkçe ile söyle.`,
-  });
+  if (timeKnown) {
+    dynamicHooks.push({
+      id: 'prog_moon_hook',
+      category: 'chart_hooks',
+      label: 'Bu ara içimde değişen şey ne?',
+      horizon: 'future',
+      isPersonalized: true,
+      prompt: `İkincil progresyon saatim "${stellium.progressions.progressedMoonPhase}" evresinde ve Progresif Ay ${stellium.progressions.progressedMoonSignTr} burcunda ilerliyor. Şu an hayatımda hangi sayfa kapanıyor ve önümüzdeki haftalarda ne değişecek? Sade günlük Türkçe ile söyle.`,
+    });
+  }
 
   // 5. Weak / Retrograde Planet Hook
   const weakOrRetro =
@@ -138,7 +142,7 @@ export function buildPersonalizedQuestionDeck(
   }
 
   // 6. Fragile House Hook
-  const fragile = houseStrengths.find((h) => h.band === 'Kırılgan');
+  const fragile = timeKnown && houseStrengths.find((h) => h.band === 'Kırılgan');
   if (fragile) {
     dynamicHooks.push({
       id: `fragile_h_${fragile.house}`,
@@ -157,7 +161,11 @@ export function buildPersonalizedQuestionDeck(
     label: 'Geçmişimden ne biliyorsun?',
     horizon: 'past',
     isPersonalized: true,
-    prompt: `Doğum haritama, geçen yılki döngüme ve ${karmicProfile.southNodeHouseTitle} / ${karmicProfile.saturnHouseTitle} sınavlarıma bakarak geçmişte yaşadığım en net 2 kırılmayı ya da hayal kırıklığını tahmin et. Sonra da yakın gelecekten net tarihli tahmin ver.`,
+    prompt: `Doğum haritama, son 12 aydaki transit tarihlerine${
+      timeKnown
+        ? ` ve ${karmicProfile.southNodeHouseTitle} / ${karmicProfile.saturnHouseTitle} sınavlarıma`
+        : ''
+    } bakarak geçmişte öne çıkan 2 dönemi tarihiyle söyle. Sonra da yakın gelecekten net tarihli tahmin ver.`,
   });
 
   // 6 SYSTEMS: HUMAN DESIGN, ENNEAGRAM & EBCED
@@ -290,7 +298,9 @@ export function buildPersonalizedQuestionDeck(
       category: 'timing',
       label: 'Bu hafta başıma ne gelecek?',
       horizon: 'today',
-      prompt: `Bugün ve önümüzdeki 7 gün içinde (${hellenisticProfile.profection.profectedHouseTitle} döngümle birlikte) aşk, para veya iş tarafında beni bekleyen en somut gelişme ve tehlike ne?`,
+      prompt: `Bugün ve önümüzdeki 7 gün içinde ${
+        timeKnown ? `(${hellenisticProfile.profection.profectedHouseTitle} döngümle birlikte) ` : ''
+      }aşk, para veya iş tarafında beni bekleyen en somut gelişme ve tehlike ne?`,
     },
     {
       id: 'tm_this_month',
@@ -348,7 +358,7 @@ export function buildPersonalizedQuestionDeck(
       category: 'love_karma',
       label: 'Hayatta en ağır sınavım ne zaman biter?',
       horizon: 'karma',
-      prompt: `Hayatımda (${karmicProfile.saturnHouseTitle} ve geçmişten getirdiğim alışkanlıklar yüzünden) beni sürekli aynı yerden sınayan ağır yük ne zaman hafifleyecek?`,
+      prompt: `Hayatımda (${timeKnown ? karmicProfile.saturnHouseTitle : `${karmicProfile.saturnSignTr} Satürn’üm`} ve geçmişten getirdiğim alışkanlıklar yüzünden) beni sürekli aynı yerden sınayan ağır yük ne zaman hafifleyecek?`,
     },
     {
       id: 'lk_jealousy_control',
@@ -396,7 +406,12 @@ export function buildPersonalizedQuestionDeck(
     },
   ];
 
-  const allItems = [...dynamicHooks, ...systemQuestions, ...numerologyQuestions, ...staticQuestions];
+  const allItems = [
+    ...dynamicHooks,
+    ...systemQuestions.filter((q) => timeKnown || q.id !== 'hd_decision_rule'),
+    ...numerologyQuestions,
+    ...staticQuestions,
+  ];
   const archivedNormalized = archiveRecords.map((r) => normalizeText(r.question));
 
   const freshItems = allItems.filter((item) => !isAlreadyAsked(item, archivedNormalized));

@@ -1,11 +1,11 @@
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
-import { BirthInput, FortuneDossier } from '../types';
+import { BirthInput, FortuneDossier, PlanetPosition } from '../types';
 import { generateWesternChart } from './astronomyEngine';
 import { buildNumerologyDossier } from './numerologyEngine';
 
 export interface CelebrityTwinMatch {
   notable: NotableProfileEntry;
-  similarityScore: number; // 0..99 realistic alignment
+  similarityScore: number; // 0..100 weighted share of matching placements
   sharedTraits: string[];
   magazineVerdict: string;
   sharedSun: boolean;
@@ -60,92 +60,55 @@ export function computeMagazineTwinReport(
     const nSaturn = findSign(nChart, 'saturn');
     const nMerc = findSign(nChart, 'mercury');
 
-    let score = 26; // base cosmic baseline
+    // Share of the comparable placements that really match; unknown birth times are left out.
+    let score = 0;
+    let possible = 0;
     const sharedTraits: string[] = [];
-
-    const sharedSun = nSun.tropicalSign.id === userSun.tropicalSign.id;
-    const sharedMoon = nMoon.tropicalSign.id === userMoon.tropicalSign.id;
-    const sharedVenus = nVenus.tropicalSign.id === userVenus.tropicalSign.id;
-    const sharedMars = nMars.tropicalSign.id === userMars.tropicalSign.id;
-    const sharedSaturn = nSaturn.tropicalSign.id === userSaturn.tropicalSign.id;
-    const sharedLifePath = nNum.lifePathArchetype === dossier.numerologyArchetype;
-
-    if (sharedSun) {
-      score += 18;
-      sharedTraits.push('Aynı öz karakter ve yaşam enerjisi');
-    } else if (nSun.tropicalSign.element === userSun.tropicalSign.element) {
-      score += 8;
-      sharedTraits.push(`Ortak ${userSun.tropicalSign.element} doğası`);
-    }
-
-    if (sharedMoon) {
-      score += 19;
-      sharedTraits.push('Duyguları ve kırılmaları birebir aynı yaşıyorsunuz');
-    } else if (nMoon.tropicalSign.element === userMoon.tropicalSign.element) {
-      score += 9;
-      sharedTraits.push('Aynı duygusal tepki refleksi');
-    }
-
-    if (sharedVenus) {
-      score += 14;
-      sharedTraits.push('Aşkta sevme ve bağlanma şekliniz aynı');
-    } else if (nVenus.tropicalSign.element === userVenus.tropicalSign.element) {
-      score += 6;
-    }
-
-    if (sharedMars) {
-      score += 12;
-      sharedTraits.push('Öfke ve mücadele tarzınız ikiz gibi');
-    } else if (nMars.tropicalSign.element === userMars.tropicalSign.element) {
-      score += 5;
-    }
-
-    if (sharedSaturn) {
-      score += 10;
-      sharedTraits.push('Hayat sizi aynı sınav ve sabır eşiğinden geçiriyor');
-    }
-
-    if (nMerc.tropicalSign.id === userMerc.tropicalSign.id) {
-      score += 8;
-      sharedTraits.push('Zihin ve konuşma tarzınız neredeyse ikiz');
-    }
-
-    if (sharedLifePath) {
-      score += 12;
-      sharedTraits.push('İsim & doğum kader sayınız aynı frekansta');
-    }
-
-    if (!dossier.isTimeApproximate && nChart.ascendant.sign.id === userChart.ascendant.sign.id) {
-      score += 10;
-      sharedTraits.push('İnsanların üzerinde bıraktığınız ilk etki aynı');
-    }
-
-    const clamped = Math.min(97, Math.max(31, score));
-
-    const verdictParts: string[] = [];
-    if (sharedSun || sharedMoon) {
-      verdictParts.push(
-        `${notable.name} ile olayları kalbinde aynı yerden hissediyorsun; dışarıya güçlü durup içeride sessizce aynı fırtınaları yaşıyorsunuz.`
+    const compare = (weight: number, isMatch: boolean, isNear: boolean, label: string) => {
+      possible += weight;
+      if (isMatch) sharedTraits.push(label);
+      score += isMatch ? weight : isNear ? weight * 0.45 : 0;
+    };
+    const compareSign = (a: PlanetPosition, b: PlanetPosition, weight: number) => {
+      const isMatch = a.tropicalSign.id === b.tropicalSign.id;
+      compare(
+        weight,
+        isMatch,
+        a.tropicalSign.element === b.tropicalSign.element,
+        `${a.nameTr} ikinizde de ${a.tropicalSign.nameTr}`
       );
-    } else if (sharedVenus || sharedMars) {
-      verdictParts.push(
-        `Özellikle aşkta, kıskançlıkta ve karar anlarında ${notable.name} ile çok benzer refleksler veriyorsun.`
-      );
-    } else {
-      verdictParts.push(
-        `${notable.name} ile ortak yanınız hayattaki mücadele biçiminiz ve kriz anında verdiğiniz tepkiler.`
+      return isMatch;
+    };
+    const bothTimesKnown = !dossier.isTimeApproximate && !notable.input.timeUnknown;
+
+    const sharedSun = compareSign(userSun, nSun, 18);
+    const sharedMoon = bothTimesKnown && compareSign(userMoon, nMoon, 19);
+    const sharedVenus = compareSign(userVenus, nVenus, 14);
+    const sharedMars = compareSign(userMars, nMars, 12);
+    const sharedSaturn = compareSign(userSaturn, nSaturn, 10);
+    compareSign(userMerc, nMerc, 8);
+    const lifePath = dossier.numerology.numbers.lifePath;
+    const sharedLifePath = nNum.numbers.lifePath === lifePath;
+    compare(12, sharedLifePath, false, `Yaşam yolu sayınız aynı: ${lifePath}`);
+    if (bothTimesKnown) {
+      compare(
+        10,
+        nChart.ascendant.sign.id === userChart.ascendant.sign.id,
+        nChart.ascendant.sign.element === userChart.ascendant.sign.element,
+        `Yükselen ikinizde de ${userChart.ascendant.sign.nameTr}`
       );
     }
 
-    if (sharedTraits.length === 0) {
-      sharedTraits.push(`${dossier.dominantElement} ağırlıklı benzer mücadele temposu`);
-    }
+    const magazineVerdict =
+      sharedTraits.length > 0
+        ? `${notable.name} ile ortak noktaların: ${sharedTraits.join(', ')}.`
+        : `${notable.name} ile aynı burçta gezegenin yok; benzerlik yalnızca aynı elementteki yerleşimlerden geliyor.`;
 
     return {
       notable,
-      similarityScore: clamped,
+      similarityScore: Math.round((score / possible) * 100),
       sharedTraits: sharedTraits.slice(0, 4),
-      magazineVerdict: verdictParts[0],
+      magazineVerdict,
       sharedSun,
       sharedMoon,
       sharedVenus,
@@ -174,7 +137,7 @@ export function computeMagazineTwinReport(
 
   // Build plain-Turkish Magazine Feature Cards from real chart placements
   const hardCount = userChart.aspects.filter((a) => a.nature === 'Zorlayıcı').length;
-  const saturnHouse = userSaturn.house;
+  const saturnHouse = dossier.isTimeApproximate ? 0 : userSaturn.house;
   const venusEl = userVenus.tropicalSign.element;
   const moonEl = userMoon.tropicalSign.element;
   const marsEl = userMars.tropicalSign.element;
@@ -213,15 +176,27 @@ export function computeMagazineTwinReport(
           userUserCareerHook(dossier)
         }. İnsanların derdini çözdüğün veya kendi özgün imzanı attığın işlerde hem adın duyulur hem kazancın açılır.`;
 
+  /** The next or running dated transit to this planet, else its tightest natal aspect. */
+  const tipFor = (planet: PlanetPosition): string => {
+    const { current, upcoming, natal } = dossier.signals;
+    const transit = [...current, ...upcoming].find((s) => s.window?.natalId === planet.id);
+    const signal = transit || natal.find((s) => s.planetIds.includes(planet.id));
+    return signal
+      ? `${signal.story} ${signal.advice}`
+      : `Doğum haritanda ${planet.nameTr} ${planet.tropicalSign.nameTr} burcunda.`;
+  };
+  const placed = (planet: PlanetPosition) =>
+    `${planet.nameTr} ${planet.tropicalSign.nameTr} burcunda${
+      dossier.isTimeApproximate ? '' : `, ${planet.house}. evde`
+    }: `;
+
   const magazineCards: MagazineFeatureCard[] = [
     {
       id: 'red_flags',
       kicker: 'Magazin Dosyası · Kırmızı Bayrak',
       title: 'İlişkide ve İşte Seni Ele Veren Kırmızı Bayrağın',
-      body: redFlagBody,
-      bluntTip:
-        dossier.shadowWarnings[0] ||
-        'Sabırsızlık veya içe atılmış kırgınlık biriktikçe patlama yaratıyor.',
+      body: placed(userMars) + redFlagBody,
+      bluntTip: tipFor(userMars),
       askPrompt:
         'Benim karakterimdeki en tehlikeli kırmızı bayrağı ve karşımdaki insanları ne yaparak kendimden soğuttuğumu hiç yumuşatmadan söyle.',
     },
@@ -229,8 +204,8 @@ export function computeMagazineTwinReport(
       id: 'toxic_radar',
       kicker: 'Aşk Dedikodusu · Çekim Radarı',
       title: 'Neden Hep Aynı Hatalı Tipe Çekiliyorsun?',
-      body: toxicRadarBody,
-      bluntTip: 'İlk baştaki kıvılcım çoğu zaman sonradan en büyük baş ağrın oluyor.',
+      body: placed(userVenus) + toxicRadarBody,
+      bluntTip: tipFor(userVenus),
       askPrompt:
         'Aşk hayatımda neden hep benzer sorunlu tipleri hayatıma çekiyorum? Bu döngüyü kırmam için neyi değiştirmem şart?',
     },
@@ -238,8 +213,8 @@ export function computeMagazineTwinReport(
       id: 'ex_scorecard',
       kicker: 'Eski Defterler · Yüzleşme',
       title: 'Eski Partnerin Seni Neden Unutamıyor / Neden Sildi?',
-      body: exScorecardBody,
-      bluntTip: 'İyi niyetin kadar kriz anındaki tepkin de kalıcı iz bırakıyor.',
+      body: placed(userMoon) + exScorecardBody,
+      bluntTip: tipFor(userMoon),
       askPrompt:
         'Geçmişte kalan biri bugün beni nasıl hatırlıyor; geri dönme ihtimali gerçekte var mı yoksa tamamen kapandı mı?',
     },
@@ -247,7 +222,7 @@ export function computeMagazineTwinReport(
       id: 'fame_money',
       kicker: 'Şöhret & Para Kapısı',
       title: 'Paran Nereden Akar, Adın Nasıl Parlar?',
-      body: fameMoneyBody,
+      body: placed(userSaturn) + fameMoneyBody,
       bluntTip: `Doğal gücün "${dossier.numerologyArchetype}" çizgisinde çalışıyor.`,
       askPrompt:
         'Benim gerçekten büyük para kazanabileceğim ve insanların dikkatini çekeceğim iş kapısı tam olarak ne? Yanlış yoldaysam uyar.',

@@ -245,6 +245,11 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             </div>
 
             <div className="space-y-1.5 text-xs leading-relaxed text-[#E5DFD0]">
+              {dossier.isTimeApproximate && (
+                <p className="text-[#FDA4AF]">
+                  Doğum saatin bilinmediği için bu profil öğlen 12:00’ye göre tahminidir; yorumlarda kullanılmaz.
+                </p>
+              )}
               <p><strong className="text-[#F2D680]">Strateji:</strong> {hd.strategyTr}</p>
               <p><strong className="text-[#F2D680]">Karar Kuralı:</strong> {hd.authorityRuleTr}</p>
               <p><strong className="text-[#F2D680]">Net Gerçek:</strong> {hd.bluntRule}</p>

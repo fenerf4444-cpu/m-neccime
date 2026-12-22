@@ -1,6 +1,20 @@
-import { BirthInput, FortuneDossier, PersonalTransitAspect } from '../types';
-import { computePersonalTransits, getCosmicWeatherForDate } from './dailyTransits';
-import { buildNumerologyDossier } from './numerologyEngine';
+import { BirthInput, FortuneDossier } from '../types';
+import { getCosmicWeatherForDate } from './dailyTransits';
+import {
+  HOUSE_AREA,
+  describeWindowAdvice,
+  describeWindowArea,
+  describeWindowBasis,
+  describeWindowClause,
+  describeWindowHeadline,
+  describeWindowPrediction,
+  findTransitWindows,
+  formatDayTr,
+  getNatalPoints,
+  windowWeight,
+  type PersonalSignal,
+  type TransitWindow,
+} from './personalSignalEngine';
 
 export type TimeframeForecastId = 'today' | 'week' | 'month' | 'year';
 
@@ -17,215 +31,235 @@ export interface TimeframeForecast {
   trackablePrediction: string;
   suggestedDaysAhead: number;
   askPrompt: string;
+  /** Calculated transits the forecast is built on. */
+  basis: string[];
 }
 
-const HOUSE_LIFE_DOMAINS: Record<number, { topic: string; moneyOrLove: string }> = {
-  1: { topic: 'dış görünüşün, özgüvenin ve tek başına alacağın kararlar', moneyOrLove: 'senin duruşun ve ilk izlenimin' },
-  2: { topic: 'cebindeki para, maaşın, alacak verecek ve öz değerin', moneyOrLove: 'maddi kazanç ve harcama dengesi' },
-  3: { topic: 'yakın çevren, kardeşlerin, kısa yolculuklar ve beklediğin mesajlar', moneyOrLove: 'kritik konuşmalar, imzalar ve haberler' },
-  4: { topic: 'evin, ailen, yaşadığın yer ve iç huzurun', moneyOrLove: 'ev içi meseleler ve aile bağları' },
-  5: { topic: 'aşk heyecanı, flört, yaratıcılık ve kalbini kıpırdatan işler', moneyOrLove: 'kalp atışı ve romantik çekim' },
-  6: { topic: 'günlük iş temposu, çalışma ortamın, sağlığın ve yorucu angaryalar', moneyOrLove: 'iş düzenin ve beden sağlığın' },
-  7: { topic: 'evlilik, ciddi ilişki, ortaklık ve karşı tarafın açık hamlesi', moneyOrLove: 'ikili ilişki ve yüzleşme' },
-  8: { topic: 'ortak paralar, borçlar, gizli meseleler ve büyük ruhsal değişim', moneyOrLove: 'beklenmedik para veya derin bağlar' },
-  9: { topic: 'uzak yollar, eğitim, hukuk ve ufkunu açan büyük kararlar', moneyOrLove: 'resmi işler, yolculuk ve yeni vizyon' },
-  10: { topic: 'kariyerin, statün, patronlarla ilişkin ve toplum önündeki adın', moneyOrLove: 'terfi, itibar ve iş kapısı' },
-  11: { topic: 'arkadaş grubun, sosyal çevren, büyük hayallerin ve destekçilerin', moneyOrLove: 'çevreden gelecek destek ve yeni hedefler' },
-  12: { topic: 'perde arkası olaylar, rüyaların, gizli düşmanlıklar ve dinlenme ihtiyacı', moneyOrLove: 'arka planda dönenler ve iç sesin' },
-};
+type Tense = 'now' | 'future';
 
-function getEverydayTransitAction(aspect: PersonalTransitAspect): {
-  support: string;
-  risk: string;
-} {
-  const trPlanet = aspect.transitPlanetTr;
-  const natPlanet = aspect.natalPlanetTr;
+const HOUR_MS = 3600000;
+const DAY_MS = 86400000;
 
-  const targetTopic =
-    natPlanet === 'Venüs'
-      ? 'aşk hayatında, sevgi görme beklentinde ve keyif harcamalarında'
-      : natPlanet === 'Mars'
-      ? 'öfkeni tutmakta, cesaretinde ve harekete geçme hızında'
-      : natPlanet === 'Merkür'
-      ? 'yazışmalarında, sözlerinde ve kafandaki hesaplarda'
-      : natPlanet === 'Ay'
-      ? 'duygusal tepkilerinde, uyku düzeninde ve ev huzurunda'
-      : natPlanet === 'Jüpiter'
-      ? 'şans, büyüme ve maddi beklentilerinde'
-      : natPlanet === 'Satürn'
-      ? 'sabır gerektiren sorumluluklarında ve otoriteyle ilişkinde'
-      : 'temel kararlarında ve kendi özgüveninde';
-
-  const triggerMood =
-    trPlanet === 'Ay'
-      ? 'anlık ruh halin ve iç sesin hızla değişiyor'
-      : trPlanet === 'Merkür'
-      ? 'beklenmedik bir telefon, mesaj veya dedikodu trafiği açılıyor'
-      : trPlanet === 'Venüs'
-      ? 'gönül işleri, ilgi görme ve para akışı hareketleniyor'
-      : trPlanet === 'Mars'
-      ? 'sabırsızlık, tartışma kıvılcımı veya ani bir hamle enerjisi yükseliyor'
-      : trPlanet === 'Jüpiter'
-      ? 'büyütücü bir fırsat ve cesaret rüzgarı esiyor'
-      : trPlanet === 'Satürn'
-      ? 'ciddi bir gerçekle yüzleşme ve gecikmeli ama kalıcı sınav çalışıyor'
-      : 'beklenmedik bir dönemeç ve köklü karar kapısı aralanıyor';
-
-  return {
-    support: `Şu ara ${targetTopic} önün açılıyor; çünkü ${triggerMood}.`,
-    risk: `Özellikle ${targetTopic} aceleci ya da kırıcı davranırsan pürüz çıkabilir.`,
-  };
+function toneOf(w: TransitWindow | undefined): TimeframeForecast['energyTone'] {
+  if (!w) return 'akışkan';
+  if (w.kind === 'conj') return 'dönüşüm';
+  return w.kind === 'hard' ? 'dikkat' : 'fırsat';
 }
 
-function addDays(base: Date, days: number): Date {
-  const d = new Date(base.getTime());
-  d.setDate(d.getDate() + days);
-  return d;
+const isHard = (w: TransitWindow) =>
+  w.kind === 'hard' ||
+  (w.kind === 'conj' && ['mars', 'saturn', 'uranus', 'neptune', 'pluto'].includes(w.transitId));
+
+const isActive = (w: TransitWindow, now: Date) => w.start <= now && w.end >= now;
+
+function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1);
 }
 
-function formatShortTr(d: Date): string {
-  return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
+const dayLabel = (d: Date, now: Date) =>
+  d.toDateString() === now.toDateString() ? 'Bugün' : formatDayTr(d);
+
+/** Day of the peak, with the hour for the Moon because it only stays for a few hours. */
+function whenLabel(w: TransitWindow, now: Date): string {
+  const day = dayLabel(w.peak, now);
+  if (w.transitId !== 'moon') return day === 'Bugün' ? day : `${day} civarında`;
+  const hour = w.peak.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  return `${day} saat ${hour} civarında`;
+}
+
+function describe(w: TransitWindow, now: Date): string {
+  const area = describeWindowArea(w);
+  if (isActive(w, now) && w.peak <= now) {
+    const end = dayLabel(w.end, now);
+    const until = end === 'Bugün' ? end : `${end} tarihine kadar`;
+    return `${until} ${area}${describeWindowClause(w, 'now')}.`;
+  }
+  return `${whenLabel(w, now)} ${area}${describeWindowClause(w, 'future')}.`;
 }
 
 export function buildTimeframeForecasts(
   birthInput: BirthInput,
-  dossier: FortuneDossier
+  dossier: FortuneDossier,
+  now = new Date()
 ): TimeframeForecast[] {
-  const now = new Date();
   const { latitude, longitude, timezone } = birthInput.location;
-  const numerology = buildNumerologyDossier(birthInput.name, birthInput.birthDate);
+  const timeUnknown = dossier.isTimeApproximate;
+  const { numbers } = dossier.numerology;
+  const points = getNatalPoints(dossier.westernChart, timeUnknown);
+  const weather = getCosmicWeatherForDate(now, latitude, longitude, timezone, birthInput.ayanamsa);
 
-  // 1. TODAY
-  const todayWeather = getCosmicWeatherForDate(now, latitude, longitude, timezone, birthInput.ayanamsa);
-  const todayHits = computePersonalTransits(dossier.westernChart.planets, todayWeather.dailyTransits);
-  const todayGood = todayHits.find((h) => h.nature === 'Uyumlu');
-  const todayHard = todayHits.find((h) => h.nature === 'Zorlayıcı');
-  const todayCore = todayGood || todayHard || todayHits[0];
+  const at = (days: number) => new Date(now.getTime() + days * DAY_MS);
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
 
-  const todaySupport = todayGood
-    ? getEverydayTransitAction(todayGood).support
-    : `Bugün ${todayWeather.moonPhaseName.split('·')[0].trim()} enerjisi senin doğal ${dossier.dominantElement.toLowerCase()} mizacınla el sıkışıyor; yarım kalan bir konuşmayı toparlamak kolaylaşır.`;
-  const todayWatch = todayHard
-    ? getEverydayTransitAction(todayHard).risk
-    : todayWeather.retrogradePlanets.length > 0
-    ? 'Eski bir meseleyi kurcalayıp öfkeyle kesin söz vermemeye dikkat et; söylenen söz büyüyebilir.'
-    : 'Gün içinde dikkatin dağılıp gereksiz harcama ya da yorgunluk üstüne binebilir; akşamı sakin tut.';
+  // Starts before today so that an influence already running keeps its real start and peak.
+  const quick = findTransitWindows(
+    points,
+    ['sun', 'mercury', 'venus', 'mars'],
+    at(-8),
+    at(38),
+    0.5,
+    1.5
+  );
+  const moon = findTransitWindows(points, ['moon'], at(-1), at(8), (2 * HOUR_MS) / DAY_MS, 2);
+  const slow = [...dossier.signals.current, ...dossier.signals.upcoming].flatMap(
+    (s) => s.window || []
+  );
 
-  const todayHeadline = todayHard && !todayGood
-    ? 'Bugün Sözüne ve Sabrına Dikkat Etme Günü'
-    : todayGood
-    ? 'Bugün Beklediğin Bir Kapının Aralanma İhtimali Yüksek'
-    : 'Bugün İç Sesini Dinleyip Küçük Pürüzleri Temizleme Günü';
+  const within = (list: TransitWindow[], end: Date) =>
+    list.filter((w) => w.end >= now && w.start <= end);
+  const byWeight = (a: TransitWindow, b: TransitWindow) => windowWeight(b) - windowWeight(a);
+  const peaksIn = (list: TransitWindow[], end: Date) =>
+    list.filter((w) => w.peak >= now && w.peak <= end);
 
-  const todayForecast: TimeframeForecast = {
-    id: 'today',
-    label: 'Bugün',
-    dateRangeLabel: todayWeather.currentDate,
-    energyTone: todayHard && !todayGood ? 'dikkat' : todayGood ? 'fırsat' : 'akışkan',
-    headline: todayHeadline,
-    everydayMeaning: todayCore
-      ? `${todaySupport} ${todayWeather.moonPhaseName.includes('Dolunay') ? 'Duyguların bugün normalden daha görünür ve taşmaya müsait.' : 'Küçük bir detay bugün büyük bir gerçeği ele verebilir.'}`
-      : `Bugün ruh halin dışarıya olduğundan daha sakin görünse de kafanın içinde tarttığın bir konu netleşmek istiyor.`,
-    opportunity: todaySupport,
-    watchOut: todayWatch,
-    luckyWindow: `En rahat saatler: ${todayWeather.muhurtas.abhijit} arası · Dikkat saatleri: ${todayWeather.muhurtas.rahuKalam}`,
-    trackablePrediction:
-      todayGood
-        ? 'Bugün gün bitmeden aklındaki bir kişiden ya da işten olumlu, yumuşatıcı bir işaret veya mesaj alabilirsin.'
-        : 'Bugün gün içinde küçük bir yanlış anlaşılma ya da sabır testi yaşayıp bunu sakince yönetmen gerekebilir.',
-    suggestedDaysAhead: 1,
-    askPrompt: `Bugünkü gerçek gökyüzüne göre (${todayWeather.currentDate}) gün bitmeden başıma ne gelebilir, kime veya hangi işime dikkat etmeliyim?`,
+  const moonNote = `Ay bugün ${weather.moonSign} burcunda, evresi ${weather.moonPhaseName
+    .split('·')[0]
+    .trim()
+    .toLocaleLowerCase('tr-TR')}.`;
+
+  const compose = (params: {
+    id: TimeframeForecastId;
+    label: string;
+    range: string;
+    windows: TransitWindow[];
+    extraMeaning: string;
+    extraWarning: string;
+    fallbackHeadline: string;
+    luckyWindow: string;
+    /** Left out for the year, where the lead transit itself says when to look back. */
+    dueInDays?: number;
+    dueLabel: string;
+    askPrompt: string;
+  }): TimeframeForecast => {
+    const sorted = [...params.windows].sort(byWeight);
+    const lead = sorted[0];
+    const good = sorted.find((w) => !isHard(w));
+    const hard = sorted.find(isHard);
+    const tense: Tense = lead && isActive(lead, now) ? 'now' : 'future';
+    const others = sorted.filter((w) => w !== lead && w.natalId !== lead?.natalId).slice(0, 1);
+    const used = [...new Set([lead, good, hard, ...others])].filter(
+      (w): w is TransitWindow => Boolean(w)
+    );
+    return {
+      id: params.id,
+      label: params.label,
+      dateRangeLabel: params.range,
+      energyTone: toneOf(lead),
+      headline: lead ? describeWindowHeadline(lead, tense) : params.fallbackHeadline,
+      everydayMeaning: [lead && describe(lead, now), ...others.map((w) => describe(w, now)), params.extraMeaning]
+        .filter(Boolean)
+        .join(' '),
+      opportunity: good
+        ? `${describe(good, now)} ${describeWindowAdvice(good)}`
+        : 'Bu aralıkta haritana belirgin bir destek açısı düşmüyor; yeni bir şey zorlamak yerine elindekini tamamla.',
+      watchOut: [
+        hard
+          ? `${describe(hard, now)} ${describeWindowAdvice(hard)}`
+          : 'Bu aralıkta haritana belirgin bir sert açı düşmüyor.',
+        params.extraWarning,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      luckyWindow: params.luckyWindow,
+      trackablePrediction: lead
+        ? `${params.dueLabel} ${describeWindowPrediction(lead)}.`
+        : `${params.dueLabel} belirgin bir dış olay beklenmiyor; gündemin ${params.fallbackHeadline.toLocaleLowerCase('tr-TR')} etrafında dönecek.`,
+      suggestedDaysAhead:
+        params.dueInDays ??
+        (lead ? Math.max(1, Math.min(365, Math.ceil((lead.end.getTime() - now.getTime()) / DAY_MS))) : 365),
+      askPrompt: params.askPrompt,
+      basis: used.length > 0 ? used.map(describeWindowBasis) : [moonNote],
+    };
   };
 
-  // 2. THIS WEEK (+1..+7 days)
-  const weekSamples = [1, 2, 3, 4, 5, 6, 7].map((offset) => {
-    const d = addDays(now, offset);
-    const w = getCosmicWeatherForDate(d, latitude, longitude, timezone, birthInput.ayanamsa);
-    const hits = computePersonalTransits(dossier.westernChart.planets, w.dailyTransits);
-    const goodCount = hits.filter((h) => h.nature === 'Uyumlu').length;
-    const hardCount = hits.filter((h) => h.nature === 'Zorlayıcı').length;
-    return { d, w, hits, score: goodCount * 2 - hardCount };
-  });
-
-  const bestWeekDay = [...weekSamples].sort((a, b) => b.score - a.score)[0];
-  const tenseWeekDay = [...weekSamples].sort((a, b) => a.score - b.score)[0];
-  const weekEnd = addDays(now, 7);
-
-  const bestWeekHit = bestWeekDay.hits.find((h) => h.nature === 'Uyumlu') || bestWeekDay.hits[0];
-  const tenseWeekHit = tenseWeekDay.hits.find((h) => h.nature === 'Zorlayıcı') || tenseWeekDay.hits[0];
-
-  const weekForecast: TimeframeForecast = {
-    id: 'week',
-    label: 'Bu Hafta',
-    dateRangeLabel: `${formatShortTr(now)} – ${formatShortTr(weekEnd)}`,
-    energyTone: bestWeekDay.score >= 1 ? 'fırsat' : 'dönüşüm',
-    headline: `${formatShortTr(bestWeekDay.d)} Civarı Haftanın Kırılma Anı`,
-    everydayMeaning: `Önümüzdeki 7 günde tempo sabit kalmıyor: ${formatShortTr(tenseWeekDay.d)} günü sabrın ve sinirlerin biraz gerilebilir, ama ${formatShortTr(bestWeekDay.d)} civarında beklediğin bir konuşma ya da iş akışı hızla lehinize dönmeye başlıyor.`,
-    opportunity: bestWeekHit
-      ? `${formatShortTr(bestWeekDay.d)} günü en şanslı penceren: ${getEverydayTransitAction(bestWeekHit).support}`
-      : `${formatShortTr(bestWeekDay.d)} günü bekleyen bir telefon, teklif veya barışma hamlesi için en uygun gün.`,
-    watchOut: tenseWeekHit
-      ? `${formatShortTr(tenseWeekDay.d)} civarı riskli: ${getEverydayTransitAction(tenseWeekHit).risk}`
-      : `${formatShortTr(tenseWeekDay.d)} günü gereksiz alınganlık ve sert mesajlardan uzak dur.`,
-    luckyWindow: `Haftanın en açık günü: ${formatShortTr(bestWeekDay.d)} · Kritik gün: ${formatShortTr(tenseWeekDay.d)}`,
-    trackablePrediction: `Bu hafta bitmeden (${formatShortTr(weekEnd)} tarihine kadar) ertelenmiş bir konuşma netleşecek ya da iş/para tarafında beklediğin somut bir haber gelecek.`,
-    suggestedDaysAhead: 7,
-    askPrompt: `Önümüzdeki 7 gün içinde (${formatShortTr(now)} - ${formatShortTr(weekEnd)}) aşk, para ve iş tarafında başıma tam olarak ne geleceğini gün vererek açıkça söyle.`,
+  const peakDays = (list: TransitWindow[]) => {
+    const good = [...list].filter((w) => !isHard(w)).sort(byWeight)[0];
+    const hard = [...list].filter(isHard).sort(byWeight)[0];
+    return (
+      [
+        good && `En açık gün: ${formatDayTr(good.peak)}`,
+        hard && `Dikkat günü: ${formatDayTr(hard.peak)}`,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Bu aralıkta öne çıkan tek bir gün yok'
+    );
   };
 
-  // 3. THIS MONTH (+10, +18, +26, +30 days)
-  const monthSamples = [10, 18, 25, 30].map((offset) => {
-    const d = addDays(now, offset);
-    const w = getCosmicWeatherForDate(d, latitude, longitude, timezone, birthInput.ayanamsa);
-    const hits = computePersonalTransits(dossier.westernChart.planets, w.dailyTransits);
-    const goodCount = hits.filter((h) => h.nature === 'Uyumlu').length;
-    const hardCount = hits.filter((h) => h.nature === 'Zorlayıcı').length;
-    return { d, w, hits, score: goodCount * 2 - hardCount };
-  });
+  // Shorter ranges use faster planets: slow ones would say the same thing on every tab.
+  const quickToday = within(quick, endOfToday);
+  const nearPeak = quickToday.filter(
+    (w) => Math.abs(w.peak.getTime() - now.getTime()) <= 1.5 * DAY_MS
+  );
+  const moonToday = within(moon, endOfToday);
+  const todayWindows =
+    nearPeak.length + moonToday.length > 0 ? [...nearPeak, ...moonToday] : quickToday;
+  const weekEnd = at(7);
+  const weekWindows = [...peaksIn(quick, weekEnd), ...peaksIn(moon, weekEnd)];
+  const monthEnd = at(30);
+  const monthWindows = peaksIn(quick, monthEnd).filter((w) => w.peak > weekEnd);
+  const monthSlow = slow.filter((w) => w.peak >= now && w.peak <= monthEnd);
 
-  const bestMonthPeak = [...monthSamples].sort((a, b) => b.score - a.score)[0];
-  const hardMonthPeak = [...monthSamples].sort((a, b) => a.score - b.score)[0];
-  const monthEnd = addDays(now, 30);
+  const profection = timeUnknown ? undefined : dossier.hellenisticProfile.profection;
+  const yearNumber: PersonalSignal = dossier.signals.numerology[0];
+  const yearTheme = `kişisel yıl ${numbers.personalYear}`;
 
-  const monthHouseNum = dossier.hellenisticProfile.profection.profectedHouse || 1;
-  const monthHouseDomain = HOUSE_LIFE_DOMAINS[monthHouseNum] || HOUSE_LIFE_DOMAINS[10];
-
-  const monthForecast: TimeframeForecast = {
-    id: 'month',
-    label: 'Bu Ay',
-    dateRangeLabel: `Önümüzdeki 30 Gün (${formatShortTr(monthEnd)}’a kadar)`,
-    energyTone: hardMonthPeak.score < -1 ? 'dönüşüm' : 'akışkan',
-    headline: 'Eski Bir Düğüm Çözülüyor, Önün Açılıyor',
-    everydayMeaning: `Önümüzdeki 30 gün boyunca hayatında en çok "${monthHouseDomain.topic}" alanı hareketlenecek. İç dünyanda bir süredir sessizce taşıdığın kararsızlık, ${formatShortTr(bestMonthPeak.d)} civarında artık saklanamayacak kadar net bir karara dönüşüyor.`,
-    opportunity: `Ayın ortasından sonra ${monthHouseDomain.moneyOrLove} konusunda eline somut bir fırsat geçiyor. Özellikle ${formatShortTr(bestMonthPeak.d)} civarında atacağın cesur adım karşılık bulur.`,
-    watchOut: `${formatShortTr(hardMonthPeak.d)} civarında geçmişten yarım kalmış bir konu ya da güven testi tekrar önüne düşebilir. Eski hatalara geri dönme tuzağına düşme.`,
-    luckyWindow: `Ayın zirve günleri: ${formatShortTr(bestMonthPeak.d)} civarı · Dikkat eşiği: ${formatShortTr(hardMonthPeak.d)}`,
-    trackablePrediction: `Önümüzdeki 30 gün içinde (${formatShortTr(monthEnd)} tarihine kadar) ${monthHouseDomain.moneyOrLove} alanında net bir karar verip uzun süren bir belirsizliği bitireceksin.`,
-    suggestedDaysAhead: 30,
-    askPrompt: `Bu ay bitmeden önümüzdeki 30 günde beni bekleyen en büyük fırsat ve başıma dert açabilecek tuzak ne? Dürüstçe anlat.`,
-  };
-
-  // 4. THIS YEAR (Profection Life Domain + Saturn Exam + Numerology Personal Year)
-  const yearHouseNum = dossier.hellenisticProfile.profection.profectedHouse || 1;
-  const yearDomain = HOUSE_LIFE_DOMAINS[yearHouseNum] || HOUSE_LIFE_DOMAINS[10];
-  const saturnDomain = HOUSE_LIFE_DOMAINS[dossier.karmicProfile.saturnHouse] || HOUSE_LIFE_DOMAINS[10];
-  const fragileArea = dossier.houseStrengths.find((h) => h.band === 'Kırılgan');
-  const yearEnd = addDays(now, 180);
-
-  const yearForecast: TimeframeForecast = {
-    id: 'year',
-    label: 'Bu Yıl',
-    dateRangeLabel: `${now.getFullYear()} Yılı Ana Kader Rotası`,
-    energyTone: numerology.currentCycleNature === 'sınavvedüzen' || numerology.currentCycleNature === 'değişimfırtınası' ? 'dönüşüm' : 'fırsat',
-    headline: 'Hayatının Ana Sahnesi Değişiyor',
-    everydayMeaning: `${numerology.currentPersonalYearStory} Bu yıl kaderin tüm ışığı "${yearDomain.topic}" üzerine düşüyor. Küçük oyalanmaları bırakıp seni gerçekten büyütecek hamleleri yapman bekleniyor.`,
-    opportunity: `Bu yıl en büyük kazancın ${yearDomain.moneyOrLove} tarafından gelecek. Kendi çizginden şaşmazsan yılın ikinci yarısında hem itibarın hem elin güçlenir.`,
-    watchOut: `${numerology.numerologyShadowWarning} Ayrıca "${saturnDomain.topic}" alanında yarım yamalak yapılan hiçbir işi hayat bu yıl kabul etmeyecek.${fragileArea ? ` Özellikle ${fragileArea.domainTitle.toLowerCase()} konusunda sınırlarını net çizmelisin.` : ''}`,
-    luckyWindow: `Yılın ödül kapısı: Emek verdiğin ve ertelemediğin işlerde kalıcı yükseliş · İlk büyük kontrol noktası: ${formatShortTr(yearEnd)}`,
-    trackablePrediction: `Bu yıl içinde "${yearDomain.moneyOrLove}" konusunda hayat düzenini değiştiren büyük bir adım atacak ve sana yük olan bir alışkanlığı/bağı geride bırakacaksın.`,
-    suggestedDaysAhead: 90,
-    askPrompt: `${now.getFullYear()} yılı boyunca başıma gelecek en büyük kırılma, büyük şans kapısı ve asla yapmamam gereken hata nedir?`,
-  };
-
-  return [todayForecast, weekForecast, monthForecast, yearForecast];
+  return [
+    compose({
+      id: 'today',
+      label: 'Bugün',
+      range: weather.currentDate,
+      windows: todayWindows,
+      extraMeaning: `${moonNote} Kişisel gün sayın ${numbers.personalDay}: ${dossier.numerology.personalDayStory}`,
+      extraWarning: '',
+      fallbackHeadline: dossier.numerology.personalDayTag,
+      luckyWindow: `Öğle penceresi: ${weather.muhurtas.abhijit} · Dikkat saatleri: ${weather.muhurtas.rahuKalam}`,
+      dueInDays: 1,
+      dueLabel: 'Bugün bitmeden',
+      askPrompt: `Bugünkü gerçek gökyüzüne göre (${weather.currentDate}) bugün hangi işime ve kime dikkat etmeliyim?`,
+    }),
+    compose({
+      id: 'week',
+      label: 'Bu Hafta',
+      range: `${formatDayTr(now)} – ${formatDayTr(weekEnd)}`,
+      windows: weekWindows,
+      extraMeaning: '',
+      extraWarning: '',
+      fallbackHeadline: dossier.numerology.personalMonthTag,
+      luckyWindow: peakDays(weekWindows),
+      dueInDays: 7,
+      dueLabel: `${formatDayTr(weekEnd)} tarihine kadar`,
+      askPrompt: `Önümüzdeki 7 gün içinde (${formatDayTr(now)} - ${formatDayTr(weekEnd)}) aşk, para ve iş tarafında haritama düşen etkileri gün vererek anlat.`,
+    }),
+    compose({
+      id: 'month',
+      label: 'Bu Ay',
+      range: `${formatDayTr(now)} – ${formatDayTr(monthEnd)}`,
+      windows: [...monthSlow, ...monthWindows],
+      extraMeaning: `Kişisel ay sayın ${numbers.personalMonth}: ${dossier.numerology.personalMonthStory}`,
+      extraWarning: '',
+      fallbackHeadline: dossier.numerology.personalMonthTag,
+      luckyWindow: peakDays([...monthSlow, ...monthWindows]),
+      dueInDays: 30,
+      dueLabel: `${formatDayTr(monthEnd)} tarihine kadar`,
+      askPrompt: 'Önümüzdeki 30 günde haritama düşen en büyük fırsat ve en büyük risk ne? Tarih vererek dürüstçe anlat.',
+    }),
+    compose({
+      id: 'year',
+      label: 'Bu Yıl',
+      range: `${formatDayTr(now, true)} – ${formatDayTr(at(365), true)}`,
+      windows: slow,
+      extraMeaning: [
+        yearNumber.story,
+        profection &&
+          `${profection.age} yaş döngünde ${HOUSE_AREA[profection.profectedHouse]} alanı öne çıkıyor, yılı ${profection.lordOfYearTr} yönetiyor.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      extraWarning: dossier.numerology.numerologyShadowWarning,
+      fallbackHeadline: capitalize(yearTheme),
+      luckyWindow: peakDays(slow.filter((w) => w.peak >= now)),
+      dueLabel: `${formatDayTr(at(365), true)} tarihine kadar`,
+      askPrompt: 'Önümüzdeki 12 ayda haritama düşen en büyük kırılma, en büyük fırsat ve yapmamam gereken hata ne? Tarih ver.',
+    }),
+  ];
 }

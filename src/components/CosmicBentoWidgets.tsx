@@ -1,6 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { FortuneDossier } from '../types';
-import { TAROT_DECK } from '../services/tarotEngine';
+import { drawDailyCard, getDailyCard } from '../services/dailyCardService';
 import { TarotCardVisual } from './TarotCardVisual';
 import { hapticFlip, hapticTick } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
@@ -49,18 +49,26 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
   onOpenChart,
   onShareCard,
 }) => {
-  const [dailyFlipped, setDailyFlipped] = useState(false);
+  const profileKey = `${dossier.personName}|${birthDate}`;
+  const [dailyFlipped, setDailyFlipped] = useState(() => getDailyCard(profileKey) !== null);
+  const [drawn, setDrawn] = useState(() => getDailyCard(profileKey));
 
-  // Deterministic Daily Tarot Card from today's date + user's birth date
-  const dailyCard = useMemo(() => {
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const seed = `${todayKey}_${birthDate}`;
-    let hash = 0;
-    for (let i = 0; i < seed.length; i++) {
-      hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-    }
-    return TAROT_DECK[hash % TAROT_DECK.length];
-  }, [birthDate]);
+  useEffect(() => {
+    setDailyFlipped(getDailyCard(profileKey) !== null);
+    setDrawn(getDailyCard(profileKey));
+  }, [profileKey]);
+
+  const dailyMeaning = drawn
+    ? drawn.isReversed
+      ? drawn.card.reversedMeaning
+      : drawn.card.uprightMeaning
+    : '';
+  const dailyKeywords = drawn
+    ? drawn.isReversed
+      ? drawn.card.reversedKeywords
+      : drawn.card.uprightKeywords
+    : [];
+  const dailyName = drawn ? `${drawn.card.nameTr}${drawn.isReversed ? ' (Ters)' : ''}` : '';
 
   // Real Live Retrograde Planets from actual astronomy engine calculation
   const liveRetros = useMemo(
@@ -71,9 +79,15 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
     [dossier.todayTransits]
   );
 
-  const illuminationPct = Math.round(
-    (1 - Math.abs(dossier.liveSky.moonPhaseRatio - 0.5) * 2) * 100
+  const illuminationPct = Math.round(dossier.liveSky.moonIllumination);
+
+  // Where the current retrogrades touch this chart, tightest contact first.
+  const retroHit = dossier.personalTransits.find((t) =>
+    liveRetros.some((r) => r.nameTr === t.transitPlanetTr)
   );
+  const retroText = retroHit
+    ? `Geri giden ${retroHit.transitPlanetTr}, doğum haritandaki ${retroHit.natalPlanetTr} ile ${retroHit.aspectNameTr.toLocaleLowerCase('tr-TR')} açıda.`
+    : 'Geri giden gezegenler bugün doğum haritana yakın açı yapmıyor.';
 
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -89,6 +103,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
           onClick={() => {
             hapticFlip();
             playTarotCardChime(dailyFlipped ? 0 : 3);
+            if (!dailyFlipped) setDrawn(drawDailyCard(profileKey));
             setDailyFlipped((prev) => !prev);
           }}
           className="perspective w-full flex items-center gap-2.5 text-left cursor-pointer group"
@@ -102,15 +117,23 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
               <TarotCardVisual faceDown size="xs" className="!w-12" />
             </div>
             <div className="absolute inset-0 backface-hidden rotate-y-180">
-              <TarotCardVisual card={dailyCard} foilShimmer={dailyFlipped} size="xs" className="!w-12" />
+              {drawn && (
+                <TarotCardVisual
+                  card={drawn.card}
+                  isReversed={drawn.isReversed}
+                  foilShimmer={dailyFlipped}
+                  size="xs"
+                  className="!w-12"
+                />
+              )}
             </div>
           </div>
           <div className="min-w-0 flex-1">
             <span className="font-retro italic text-sm font-semibold text-[#F4EFE0] block truncate">
-              {dailyFlipped ? dailyCard.nameTr : 'Kapalı Kart'}
+              {dailyFlipped ? dailyName : 'Kapalı Kart'}
             </span>
             <span className="text-[10px] text-[#B9B2A0] leading-snug line-clamp-2 block mt-0.5">
-              {dailyFlipped ? dailyCard.uprightKeywords.slice(0, 2).join(' · ') : 'Bugünün net mesajını aç'}
+              {dailyFlipped ? dailyKeywords.slice(0, 2).join(' · ') : 'Bugünün kartını çek'}
             </span>
           </div>
         </button>
@@ -125,9 +148,9 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
                   onShareCard({
                     kind: 'daily_card',
                     kicker: 'Günün Tarot Kartı',
-                    headline: dailyCard.nameTr,
-                    body: dailyCard.uprightMeaning,
-                    footerNote: dailyCard.uprightKeywords.slice(0, 3).join(' · '),
+                    headline: dailyName,
+                    body: dailyMeaning,
+                    footerNote: dailyKeywords.slice(0, 3).join(' · '),
                     accentColor: '#10B981',
                   });
                 }}
@@ -143,7 +166,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
               type="button"
               onClick={() => {
                 playOrbChime();
-                onAskDailyCard(dailyCard.nameTr, dailyCard.uprightMeaning);
+                onAskDailyCard(dailyName, dailyMeaning);
               }}
               className="text-[10px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
             >
@@ -200,14 +223,14 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
               {liveRetros.slice(0, 3).map((r) => `${r.glyph} ${r.nameTr}`).join(' · ')}
             </p>
             <p className="text-[10px] text-[#B9B2A0] line-clamp-2 leading-snug">
-              Eski konular, ertelenen kararlar ve gecikmelere dikkat et.
+              {retroText}
             </p>
           </div>
         ) : (
           <div className="space-y-0.5">
             <p className="text-xs font-semibold text-[#6EE7B7]">Tüm Gezegenler Düz</p>
             <p className="text-[10px] text-[#B9B2A0] leading-snug">
-              Yeni başlangıçlar için gökyüzü açık.
+              Bugün geri hareket eden gezegen yok.
             </p>
           </div>
         )}

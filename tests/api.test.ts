@@ -99,6 +99,20 @@ describe('API', () => {
     });
   });
 
+  it('asks for an opening from the person\'s own signal and sends the whole chart file', async () => {
+    create.mockResolvedValue(answer);
+    const dossierText = `${'a'.repeat(30_000)}SON`;
+    await post('/api/oracle', { mode: 'welcome', dossierText });
+    await post('/api/oracle-stream', { mode: 'welcome', dossierText });
+    expect(create.mock.calls.length).toBeGreaterThanOrEqual(2);
+    for (const [request] of create.mock.calls) {
+      expect(request.input).toContain('AÇILIŞ SİNYALİ');
+      expect(request.input).toContain('aSON');
+      expect(request.input).not.toMatch(/hayal kırıklığını, yorgunluğu|nereden bildin/);
+      expect(request.system_instruction).toContain('KİŞİYE ÖZEL AÇILIŞ');
+    }
+  });
+
   it('reports an answer that was cut off instead of showing half of it', async () => {
     create.mockResolvedValueOnce(
       (async function* () {
@@ -138,6 +152,47 @@ describe('API', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('stops asking models whose daily quota is used up and says when it renews', async () => {
+    create.mockRejectedValue(
+      Object.assign(new Error('429 You exceeded your current quota'), {
+        error: { details: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] },
+      })
+    );
+    const ask = async () => (await post('/api/oracle-stream', { dossierText: 'x' })).text();
+    const first = await ask();
+    expect(first).toContain('AI_QUOTA');
+    const { retryAt } = JSON.parse(first.trim().slice(6));
+    const wait = new Date(retryAt).getTime() - Date.now();
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(25 * 3600_000);
+    // Each of the four models once, no second round, and nothing for the next question.
+    expect(create).toHaveBeenCalledTimes(4);
+    expect(await ask()).toContain('AI_QUOTA');
+    expect((await post('/api/oracle', { dossierText: 'x' })).status).toBe(503);
+    expect(create).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps answering with the other models when one has used up its day', async () => {
+    create
+      .mockRejectedValueOnce(new Error('429 quota exceeded: requests per day'))
+      .mockResolvedValue(answer);
+    for (let i = 0; i < 2; i++) {
+      expect((await post('/api/oracle', { dossierText: 'x' })).status).toBe(200);
+    }
+    expect(create.mock.calls.map(([r]) => r.model)).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-helium',
+      'gemini-helium',
+    ]);
+  });
+
+  it('tries only one model when the account has no credit left', async () => {
+    create.mockRejectedValue(new Error('402 Your prepayment credits are depleted.'));
+    const text = await (await post('/api/oracle-stream', { dossierText: 'x' })).text();
+    expect(text).toContain('AI_CREDIT');
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it('counts streaming routes against the same limit', async () => {

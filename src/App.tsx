@@ -12,7 +12,9 @@ import {
   SavedBirthProfile,
 } from './types';
 import {
-  DEFAULT_BIRTH_INPUT,
+  EMPTY_BIRTH_INPUT,
+  buildCurrentSkyInput,
+  hasBirthData,
   loadSavedProfiles,
   replaceSavedProfiles,
   saveBirthProfile,
@@ -62,7 +64,6 @@ import {
 import { fetchSseStream } from './services/streamingClient';
 import {
   GuestRecordCounts,
-  SEED_PROFILE_IDS,
   declineGuestRecords,
   getActiveAccount,
   getPendingGuestRecords,
@@ -104,11 +105,19 @@ interface OracleApiResponse {
   teaserQuestion?: string;
   suggestedReplies?: string[];
   activeFocus?: OracleActiveFocus;
+  basisIds?: string[];
   tarotConfirmationNeeded?: boolean;
   tarotConfirmationReason?: string;
   predictionCue?: string;
   predictionDaysAhead?: number;
   error?: string;
+}
+
+/** Turns the signal ids the AI cites into the calculated data; unknown ids are ignored. */
+function describeBasis(dossier: FortuneDossier, ids: unknown): string | undefined {
+  if (!Array.isArray(ids)) return undefined;
+  const cited = dossier.signals.all.filter((s) => ids.includes(s.id));
+  return cited.map((s) => s.basis).join(' | ') || undefined;
 }
 
 interface OracleCallPayload {
@@ -131,7 +140,7 @@ export const App: React.FC = () => {
     loadSavedProfiles()
   );
   const [birthInput, setBirthInput] = useState<BirthInput>(
-    () => loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT
+    () => loadSavedProfiles()[0]?.input || EMPTY_BIRTH_INPUT
   );
   const [isTimeApprox, setIsTimeApprox] = useState<boolean>(() =>
     Boolean(birthInput.timeUnknown)
@@ -161,7 +170,7 @@ export const App: React.FC = () => {
 
   const [reminders, setReminders] = useState<PredictionReminder[]>(() => loadReminders());
   const [archiveRecords, setArchiveRecords] = useState<ArchiveRecord[]>(() =>
-    loadArchiveForProfile(loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT)
+    loadArchiveForProfile(loadSavedProfiles()[0]?.input || EMPTY_BIRTH_INPUT)
   );
   const [enneagramVersion, setEnneagramVersion] = useState<number>(0);
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
@@ -233,7 +242,10 @@ export const App: React.FC = () => {
   const dueReminders = useMemo(() => getDueReminders(reminders), [reminders]);
 
   const dossier: FortuneDossier = useMemo(
-    () => buildFortuneDossier(birthInput, isTimeApprox),
+    () =>
+      hasBirthData(birthInput)
+        ? buildFortuneDossier(birthInput, isTimeApprox)
+        : buildFortuneDossier(buildCurrentSkyInput(), false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [birthInput, isTimeApprox, enneagramVersion]
   );
@@ -281,7 +293,7 @@ export const App: React.FC = () => {
     stopSpeaking();
     setIsSpeaking(false);
     setSpeakingMsgId(null);
-    const input = loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT;
+    const input = loadSavedProfiles()[0]?.input || EMPTY_BIRTH_INPUT;
     setBirthInput(input);
     setIsTimeApprox(Boolean(input.timeUnknown));
     setHasStartedReading(false);
@@ -316,7 +328,7 @@ export const App: React.FC = () => {
       setArchiveRecords(
         loadArchiveForProfile(
           previous
-            ? profiles[0]?.input || DEFAULT_BIRTH_INPUT
+            ? profiles[0]?.input || EMPTY_BIRTH_INPUT
             : context.birthInput
         )
       );
@@ -324,12 +336,11 @@ export const App: React.FC = () => {
       // The guest's chart may be someone else's: do not leave it filled in for this account.
       if (
         guestChart &&
-        !SEED_PROFILE_IDS.includes(guestChart.id) &&
         !context.hasStartedReading &&
         buildProfileKey(guestChart.input) === buildProfileKey(context.birthInput)
       ) {
         guestFormClearedRef.current = true;
-        const input = profiles[0]?.input || DEFAULT_BIRTH_INPUT;
+        const input = profiles[0]?.input || EMPTY_BIRTH_INPUT;
         setBirthInput(input);
         setIsTimeApprox(Boolean(input.timeUnknown));
       }
@@ -340,7 +351,7 @@ export const App: React.FC = () => {
   /** Fills the cleared form again once the account's own charts are known. */
   const refillClearedForm = useCallback(() => {
     const first = loadSavedProfiles()[0];
-    if (!guestFormClearedRef.current || !first || SEED_PROFILE_IDS.includes(first.id)) return;
+    if (!guestFormClearedRef.current || !first) return;
     guestFormClearedRef.current = false;
     if (latestContextRef.current.hasStartedReading) return;
     setBirthInput(first.input);
@@ -402,7 +413,7 @@ export const App: React.FC = () => {
       // Push records that only this device has
       const cloudProfIds = new Set(cloud.profiles.map((p) => p.id));
       const localOnlyProfs = localProfiles.filter(
-        (p) => !cloudProfIds.has(p.id) && !SEED_PROFILE_IDS.includes(p.id)
+        (p) => !cloudProfIds.has(p.id)
       );
       for (const p of localOnlyProfs.slice(0, 15)) {
         if (!isCurrent()) return;
@@ -685,6 +696,7 @@ export const App: React.FC = () => {
                 horizon: nextHorizon,
                 mood: nextMood,
                 activeFocus: data.activeFocus,
+                basis: describeBasis(activeDossier, data.basisIds),
                 tarotConfirmationNeeded: Boolean(data.tarotConfirmationNeeded),
                 tarotConfirmationReason: data.tarotConfirmationReason || undefined,
                 predictionCue:
@@ -753,6 +765,8 @@ export const App: React.FC = () => {
         const local = buildLocalReading(activeDossier, {
           mode: payload.mode,
           focusHorizon: payload.focusHorizon,
+          question: payload.userMessage,
+          birthInput: activeBirth,
           cards: payload.attachedCards,
           synastry: context.activeSynastry,
           usedLabels: context.messages.flatMap((m) => m.activeFocus?.aspectLabel || []),
@@ -805,6 +819,10 @@ export const App: React.FC = () => {
       if (targetArchive.length > 0) {
         const restored = restoreMessagesFromArchive(targetArchive, 5);
         setMessages(restored);
+        // Today's answers are already on screen; asking again would only spend the AI quota.
+        if (new Date(targetArchive[0].createdAt).toDateString() === new Date().toDateString()) {
+          return;
+        }
         callOracleServer({
           mode: 'chat',
           userMessage:
@@ -845,6 +863,16 @@ export const App: React.FC = () => {
     const freshArchive = loadArchiveForProfile(data);
     setArchiveRecords(freshArchive);
     startWelcomeReading(freshDossier, data, freshArchive);
+  };
+
+  const handleStageTouch = () => {
+    if (hasStartedReading) {
+      handleSelectTab('chat');
+    } else if (hasBirthData(birthInput) && birthInput.name !== 'Misafir') {
+      handleBirthRitualSubmit(birthInput, isTimeApprox);
+    } else {
+      document.getElementById('ritual-name')?.focus();
+    }
   };
 
   const handlePreviewChange = useCallback(
@@ -1024,20 +1052,8 @@ export const App: React.FC = () => {
                       horizon="overview"
                       isThinking={false}
                       isSpeaking={isSpeaking}
-                      onAskAboutPlacement={() => {
-                        if (!hasStartedReading) {
-                          handleBirthRitualSubmit(birthInput, isTimeApprox);
-                        } else {
-                          handleSelectTab('chat');
-                        }
-                      }}
-                      onTouchOrb={() => {
-                        if (!hasStartedReading) {
-                          handleBirthRitualSubmit(birthInput, isTimeApprox);
-                        } else {
-                          handleSelectTab('chat');
-                        }
-                      }}
+                      onAskAboutPlacement={handleStageTouch}
+                      onTouchOrb={handleStageTouch}
                       onStopSpeaking={handleStopSpeaking}
                     />
                   </Suspense>

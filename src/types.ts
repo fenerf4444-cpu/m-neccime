@@ -393,20 +393,7 @@ export interface QnAItem {
   tags: string[];
 }
 
-// Daily Transit & Horoscope
-export interface DailySignHoroscope {
-  signId: ZodiacSignId;
-  signNameTr: string;
-  symbol: string;
-  element: string;
-  general: string;
-  love: string;
-  career: string;
-  luckyNumber: number;
-  luckyTime: string;
-  energyColor: string;
-}
-
+// Daily transits
 export interface PersonalTransitAspect {
   transitPlanetTr: string;
   transitGlyph: string;
@@ -430,8 +417,6 @@ export interface DailyCosmicOverview {
   moonPhaseAngle: number;
   moonIlluminationPercent: number;
   dominantElement: string;
-  cosmicLuckyNumber: number;
-  cosmicEnergyColor: string;
   retrogradePlanets: string[];
   muhurtas: {
     sunrise: string;
@@ -446,7 +431,6 @@ export interface DailyCosmicOverview {
   };
   dailyTransits: PlanetPosition[];
   liveAspects: AspectData[];
-  horoscopes: DailySignHoroscope[];
 }
 
 export type OracleMood = 'idle' | 'listening' | 'gazing' | 'smiling' | 'surprised' | 'mystic';
@@ -506,6 +490,7 @@ export interface KarmicProfile {
 }
 
 import type { HellenisticProfile, LiveMysticSky } from './services/hellenisticEngine';
+import type { PersonalSignalReport } from './services/personalSignalEngine';
 import type { StelliumSynthesis } from './services/stelliumEngine';
 import type { NumerologyDossier } from './services/numerologyEngine';
 import type { HumanDesignDossier } from './services/humanDesignEngine';
@@ -540,6 +525,7 @@ export interface FortuneDossier {
   stellium: StelliumSynthesis;
   liveSky: LiveMysticSky;
   shadowWarnings: string[];
+  signals: PersonalSignalReport;
   astroNumerologyBridge: string;
   pastYearThemes: AstrologicalChapterFact[];
   todayThemes: AstrologicalChapterFact[];
@@ -567,6 +553,8 @@ export interface OracleMessage {
   /** Built on the device because the AI service could not answer. */
   isLocal?: boolean;
   localNotice?: string;
+  /** Calculated data the reading rests on, shown under the message. */
+  basis?: string;
   isStreaming?: boolean;
 }
 

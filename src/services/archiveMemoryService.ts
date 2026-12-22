@@ -51,7 +51,7 @@ export function buildProfileKey(input: BirthInput): string {
     .toLocaleLowerCase('tr-TR')
     .replace(/\s+/g, ' ')
     .trim();
-  return `${normName}|${input.birthDate || '1995-05-15'}`;
+  return `${normName}|${input.birthDate}`;
 }
 
 export function buildLiveSnapshot(dossier: FortuneDossier): ArchiveLiveSnapshot {
