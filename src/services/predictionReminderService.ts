@@ -1,3 +1,4 @@
+import { REMINDERS_KEY, accountKey } from './accountStorage';
 export type ReminderStatus = 'pending' | 'true' | 'partial' | 'false';
 
 export type PredictionDomain = 'love' | 'career' | 'money' | 'personal' | 'general';
@@ -46,7 +47,6 @@ export interface PredictionAccuracyStats {
   weakestDomain: DomainAccuracyStat | null;
 }
 
-const STORAGE_KEY = 'muneccime_prediction_reminders_v1';
 const DAILY_ALERT_KEY = 'muneccime_last_daily_alert_date_v1';
 
 export function inferPredictionDomain(title: string, text: string): PredictionDomain {
@@ -118,7 +118,7 @@ function normalizeReminder(raw: Partial<PredictionReminder>): PredictionReminder
 
 export function loadReminders(): PredictionReminder[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(accountKey(REMINDERS_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -132,7 +132,7 @@ export function loadReminders(): PredictionReminder[] {
 
 export function saveReminders(list: PredictionReminder[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    localStorage.setItem(accountKey(REMINDERS_KEY), JSON.stringify(list));
   } catch {
     // ignore storage quota failures
   }

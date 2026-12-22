@@ -51,6 +51,7 @@ import {
   ArchiveRecord,
   appendArchiveRecord,
   buildArchiveAiMemory,
+  buildProfileKey,
   clearArchiveForProfile,
   deleteArchiveRecord,
   loadAllLocalArchiveRecords,
@@ -59,6 +60,15 @@ import {
   restoreMessagesFromArchive,
 } from './services/archiveMemoryService';
 import { fetchSseStream } from './services/streamingClient';
+import {
+  GuestRecordCounts,
+  SEED_PROFILE_IDS,
+  declineGuestRecords,
+  getActiveAccount,
+  getPendingGuestRecords,
+  moveGuestRecordsToAccount,
+  setActiveAccount,
+} from './services/accountStorage';
 import { ShareCardPayload } from './services/shareCardGenerator';
 import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
 import {
@@ -160,10 +170,15 @@ export const App: React.FC = () => {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [pendingGuest, setPendingGuest] = useState<GuestRecordCounts | null>(null);
 
   const dueNotifiedRef = useRef<boolean>(false);
   const lastPayloadRef = useRef<OracleCallPayload | null>(null);
   const syncedUidRef = useRef<string | null>(null);
+  /** Goes up when the person using the app changes, so late answers for the last one are dropped. */
+  const sessionRef = useRef<number>(0);
+  /** The form showed a guest's saved chart when an account opened, so it was cleared. */
+  const guestFormClearedRef = useRef<boolean>(false);
 
   const handleSelectTab = useCallback(
     (next: WorkspaceTabId) => {
@@ -247,6 +262,7 @@ export const App: React.FC = () => {
     messages,
     reminders,
     cloudUser,
+    hasStartedReading,
   });
   latestContextRef.current = {
     birthInput,
@@ -256,97 +272,203 @@ export const App: React.FC = () => {
     messages,
     reminders,
     cloudUser,
+    hasStartedReading,
   };
+
+  /** Clears everything the previous person left on screen. */
+  const resetSession = useCallback(() => {
+    sessionRef.current += 1;
+    stopSpeaking();
+    setIsSpeaking(false);
+    setSpeakingMsgId(null);
+    const input = loadSavedProfiles()[0]?.input || DEFAULT_BIRTH_INPUT;
+    setBirthInput(input);
+    setIsTimeApprox(Boolean(input.timeUnknown));
+    setHasStartedReading(false);
+    setIsEditingBirth(false);
+    setActiveTab('chat');
+    setTabHistory([]);
+    setMessages([]);
+    setActiveFocus(undefined);
+    setActiveCards(undefined);
+    setActiveSynastry(null);
+    setShareCardPayload(null);
+    setIsThinking(false);
+    lastPayloadRef.current = null;
+    guestFormClearedRef.current = false;
+    dueNotifiedRef.current = false;
+  }, []);
+
+  /** Points storage at the given account's own area and shows its records. */
+  const switchAccount = useCallback(
+    (uid: string | null) => {
+      const previous = getActiveAccount();
+      if (previous === uid) return;
+      const context = latestContextRef.current;
+      const guestChart = previous ? undefined : loadSavedProfiles()[0];
+      setActiveAccount(uid);
+      setPendingGuest(null);
+      // Someone who signs in part-way keeps their reading; leaving an account clears it.
+      if (previous) resetSession();
+      const profiles = loadSavedProfiles();
+      setSavedProfiles(profiles);
+      setReminders(loadReminders());
+      setArchiveRecords(
+        loadArchiveForProfile(
+          previous
+            ? profiles[0]?.input || DEFAULT_BIRTH_INPUT
+            : context.birthInput
+        )
+      );
+      setEnneagramVersion((v) => v + 1);
+      // The guest's chart may be someone else's: do not leave it filled in for this account.
+      if (
+        guestChart &&
+        !SEED_PROFILE_IDS.includes(guestChart.id) &&
+        !context.hasStartedReading &&
+        buildProfileKey(guestChart.input) === buildProfileKey(context.birthInput)
+      ) {
+        guestFormClearedRef.current = true;
+        const input = profiles[0]?.input || DEFAULT_BIRTH_INPUT;
+        setBirthInput(input);
+        setIsTimeApprox(Boolean(input.timeUnknown));
+      }
+    },
+    [resetSession]
+  );
+
+  /** Fills the cleared form again once the account's own charts are known. */
+  const refillClearedForm = useCallback(() => {
+    const first = loadSavedProfiles()[0];
+    if (!guestFormClearedRef.current || !first || SEED_PROFILE_IDS.includes(first.id)) return;
+    guestFormClearedRef.current = false;
+    if (latestContextRef.current.hasStartedReading) return;
+    setBirthInput(first.input);
+    setIsTimeApprox(Boolean(first.input.timeUnknown));
+  }, []);
+
+  const syncAccount = useCallback(async (user: User) => {
+    const uid = user.uid;
+    // The account can change during any request; nothing may be stored after that.
+    const isCurrent = () => getActiveAccount() === uid;
+    setIsCloudSyncing(true);
+
+    try {
+      await ensureUserAccountDoc(user);
+      const cloud = await loadUserCloudBundle(uid);
+      if (!isCurrent()) return;
+
+      // Guest records this account already has in the cloud are its own older copies.
+      moveGuestRecordsToAccount(
+        new Set([...cloud.profiles, ...cloud.archive, ...cloud.reminders].map((r) => r.id))
+      );
+      setEnneagramVersion((v) => v + 1);
+
+      // Merge profiles (cloud + local)
+      const localProfiles = loadSavedProfiles();
+      const profMap = new Map<string, SavedBirthProfile>();
+      for (const p of [...cloud.profiles, ...localProfiles]) {
+        const cloudCopy = profMap.get(p.id);
+        if (!cloudCopy) {
+          profMap.set(p.id, p);
+        } else if (cloudCopy.input.timeUnknown === undefined) {
+          // Written before the cloud stored these fields: keep what this device knows.
+          cloudCopy.input.timeUnknown = p.input.timeUnknown;
+          cloudCopy.input.location.timeZoneId ??= p.input.location.timeZoneId;
+        }
+      }
+      const mergedProfiles = replaceSavedProfiles(Array.from(profMap.values()));
+      setSavedProfiles(mergedProfiles);
+      refillClearedForm();
+
+      // Merge archive
+      const localArchive = loadAllLocalArchiveRecords();
+      setArchiveRecords(
+        mergeArchiveRecordsFromCloud(cloud.archive, latestContextRef.current.birthInput)
+      );
+
+      // Merge reminders
+      const localReminders = loadReminders();
+      const remMap = new Map<string, PredictionReminder>();
+      for (const r of [...cloud.reminders, ...localReminders]) {
+        if (!remMap.has(r.id)) remMap.set(r.id, r);
+      }
+      const mergedReminders = Array.from(remMap.values()).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt)
+      );
+      setReminders(mergedReminders);
+      saveReminders(mergedReminders);
+
+      // Push records that only this device has
+      const cloudProfIds = new Set(cloud.profiles.map((p) => p.id));
+      const localOnlyProfs = localProfiles.filter(
+        (p) => !cloudProfIds.has(p.id) && !SEED_PROFILE_IDS.includes(p.id)
+      );
+      for (const p of localOnlyProfs.slice(0, 15)) {
+        if (!isCurrent()) return;
+        await upsertCloudProfile(uid, p).catch(() => undefined);
+      }
+      const cloudArcIds = new Set(cloud.archive.map((a) => a.id));
+      for (const rec of localArchive.filter((a) => !cloudArcIds.has(a.id)).slice(0, 20)) {
+        if (!isCurrent()) return;
+        await createCloudArchiveRecord(uid, rec).catch(() => undefined);
+      }
+      const cloudRemIds = new Set(cloud.reminders.map((r) => r.id));
+      for (const rem of localReminders.filter((r) => !cloudRemIds.has(r.id)).slice(0, 20)) {
+        if (!isCurrent()) return;
+        await createCloudReminder(uid, rem).catch(() => undefined);
+      }
+    } catch (err) {
+      console.error('Cloud sync failed:', err);
+      if (isCurrent()) {
+        setCloudError('Bulut verileri eşlenirken bağlantı sorunu oluştu. Yerel kayıtların korunuyor.');
+      }
+    } finally {
+      if (isCurrent()) {
+        setIsCloudSyncing(false);
+        const pending = getPendingGuestRecords();
+        setPendingGuest(pending);
+        // The question is asked in the birth form.
+        if (pending) setIsEditingBirth(true);
+      }
+    }
+  }, [refillClearedForm]);
 
   // Subscribe to Firebase Auth & hydrate merged cloud bundle
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
+    const unsub = onAuthStateChanged(auth, (user) => {
       setCloudUser(user);
       setCloudError(null);
+      switchAccount(user?.emailVerified ? user.uid : null);
 
-      if (!user) {
+      if (!user?.emailVerified) {
         syncedUidRef.current = null;
-        return;
-      }
-
-      if (!user.emailVerified) {
-        setCloudError('Bulut senkronizasyonu için doğrulanmış bir Google e-posta hesabı gerekiyor.');
+        setIsCloudSyncing(false);
+        if (user) {
+          setCloudError('Bulut senkronizasyonu için doğrulanmış bir Google e-posta hesabı gerekiyor.');
+        }
         return;
       }
 
       if (syncedUidRef.current === user.uid) return;
       syncedUidRef.current = user.uid;
-      setIsCloudSyncing(true);
-
-      try {
-        await ensureUserAccountDoc(user);
-        const cloud = await loadUserCloudBundle(user.uid);
-
-        // Merge profiles (cloud + local)
-        const localProfiles = loadSavedProfiles();
-        const profMap = new Map<string, SavedBirthProfile>();
-        for (const p of [...cloud.profiles, ...localProfiles]) {
-          const cloudCopy = profMap.get(p.id);
-          if (!cloudCopy) {
-            profMap.set(p.id, p);
-          } else if (cloudCopy.input.timeUnknown === undefined) {
-            // Written before the cloud stored these fields: keep what this device knows.
-            cloudCopy.input.timeUnknown = p.input.timeUnknown;
-            cloudCopy.input.location.timeZoneId ??= p.input.location.timeZoneId;
-          }
-        }
-        const mergedProfiles = replaceSavedProfiles(Array.from(profMap.values()));
-        setSavedProfiles(mergedProfiles);
-
-        // Push local-only profiles up once
-        const cloudProfIds = new Set(cloud.profiles.map((p) => p.id));
-        const localOnlyProfs = localProfiles.filter(
-          (p) => !cloudProfIds.has(p.id) && p.id !== 'default-istanbul' && p.id !== 'ankara-chart'
-        );
-        for (const p of localOnlyProfs.slice(0, 15)) {
-          await upsertCloudProfile(user.uid, p).catch(() => undefined);
-        }
-
-        // Merge archive
-        const localArchive = loadAllLocalArchiveRecords();
-        const mergedActiveArchive = mergeArchiveRecordsFromCloud(
-          cloud.archive,
-          latestContextRef.current.birthInput
-        );
-        setArchiveRecords(mergedActiveArchive);
-
-        const cloudArcIds = new Set(cloud.archive.map((a) => a.id));
-        const localOnlyArc = localArchive.filter((a) => !cloudArcIds.has(a.id));
-        for (const rec of localOnlyArc.slice(0, 20)) {
-          await createCloudArchiveRecord(user.uid, rec).catch(() => undefined);
-        }
-
-        // Merge reminders
-        const localReminders = loadReminders();
-        const remMap = new Map<string, PredictionReminder>();
-        for (const r of [...cloud.reminders, ...localReminders]) {
-          if (!remMap.has(r.id)) remMap.set(r.id, r);
-        }
-        const mergedReminders = Array.from(remMap.values()).sort((a, b) =>
-          b.createdAt.localeCompare(a.createdAt)
-        );
-        setReminders(mergedReminders);
-        saveReminders(mergedReminders);
-
-        const cloudRemIds = new Set(cloud.reminders.map((r) => r.id));
-        const localOnlyRems = localReminders.filter((r) => !cloudRemIds.has(r.id));
-        for (const rem of localOnlyRems.slice(0, 20)) {
-          await createCloudReminder(user.uid, rem).catch(() => undefined);
-        }
-      } catch (err) {
-        console.error('Cloud sync failed:', err);
-        setCloudError('Bulut verileri eşlenirken bağlantı sorunu oluştu. Yerel kayıtların korunuyor.');
-      } finally {
-        setIsCloudSyncing(false);
-      }
+      void syncAccount(user);
     });
 
     return () => unsub();
+  }, [switchAccount, syncAccount]);
+
+  const handleImportGuestRecords = useCallback(() => {
+    const user = latestContextRef.current.cloudUser;
+    if (!user || getActiveAccount() !== user.uid) return;
+    setPendingGuest(null);
+    moveGuestRecordsToAccount();
+    void syncAccount(user);
+  }, [syncAccount]);
+
+  const handleKeepGuestRecords = useCallback(() => {
+    declineGuestRecords();
+    setPendingGuest(null);
   }, []);
 
   const handleSignInCloud = useCallback(async () => {
@@ -493,6 +615,8 @@ export const App: React.FC = () => {
       ).promptExpertBlock;
 
       const msgId = `oracle_${Date.now()}`;
+      const session = sessionRef.current;
+      const isStale = () => sessionRef.current !== session;
       let placeholderAdded = false;
 
       try {
@@ -516,6 +640,7 @@ export const App: React.FC = () => {
           },
           {
             onDelta: (_chunk, accumulated) => {
+              if (isStale()) return;
               if (!placeholderAdded) {
                 placeholderAdded = true;
                 setMessages((prev) => [
@@ -537,6 +662,7 @@ export const App: React.FC = () => {
               }
             },
             onDone: (fullText, data) => {
+              if (isStale()) return;
               const nextMood: OracleMood = data.mood || 'mystic';
               const nextHorizon: OracleTimeHorizon =
                 data.horizon || payload.focusHorizon || 'overview';
@@ -588,6 +714,7 @@ export const App: React.FC = () => {
           }
         );
 
+        if (isStale()) return;
         if (streamError) {
           throw new Error(streamError);
         }
@@ -616,6 +743,7 @@ export const App: React.FC = () => {
           }
         }
       } catch (err: unknown) {
+        if (isStale()) return;
         const message =
           err instanceof Error
             ? err.message
@@ -652,7 +780,7 @@ export const App: React.FC = () => {
           },
         ]);
       } finally {
-        setIsThinking(false);
+        if (!isStale()) setIsThinking(false);
       }
     },
     [handleSpeakMessage, handleStopSpeaking, voiceEnabled]
@@ -917,6 +1045,7 @@ export const App: React.FC = () => {
 
                 <div className="lg:col-span-7 order-1 lg:order-2">
                   <BirthRitualForm
+                    key={sessionRef.current}
                     currentInput={birthInput}
                     previewDossier={dossier}
                     savedProfiles={savedProfiles}
@@ -937,6 +1066,9 @@ export const App: React.FC = () => {
                     cloudError={cloudError}
                     onSignInCloud={() => void handleSignInCloud()}
                     onSignOutCloud={() => void handleSignOutCloud()}
+                    pendingGuest={pendingGuest}
+                    onImportGuest={handleImportGuestRecords}
+                    onKeepGuest={handleKeepGuestRecords}
                   />
                 </div>
               </div>

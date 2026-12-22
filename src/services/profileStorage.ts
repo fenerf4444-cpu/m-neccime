@@ -1,7 +1,5 @@
 import { BirthInput, SavedBirthProfile, SavedTarotReading } from '../types';
-
-const STORAGE_KEY = 'kozmik_portal_profiles_v2';
-const TAROT_JOURNAL_KEY = 'kozmik_portal_tarot_journal_v1';
+import { PROFILES_KEY, TAROT_JOURNAL_KEY, accountKey } from './accountStorage';
 
 export const DEFAULT_BIRTH_INPUT: BirthInput = {
   name: 'Harita A · İstanbul',
@@ -46,9 +44,9 @@ const SEED_PROFILES: SavedBirthProfile[] = [
 
 export function loadSavedProfiles(): SavedBirthProfile[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(accountKey(PROFILES_KEY));
     if (!raw) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(SEED_PROFILES));
+      localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(SEED_PROFILES));
       return SEED_PROFILES;
     }
     const parsed = JSON.parse(raw);
@@ -84,7 +82,7 @@ export function saveBirthProfile(
       : [entry, ...profiles];
 
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(next));
   } catch {
     // Ignore storage quota errors
   }
@@ -94,7 +92,7 @@ export function saveBirthProfile(
 export function replaceSavedProfiles(next: SavedBirthProfile[]): SavedBirthProfile[] {
   const safe = next.length > 0 ? next : SEED_PROFILES;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(safe));
+    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(safe));
   } catch {
     // Ignore storage quota errors
   }
@@ -106,7 +104,7 @@ export function deleteBirthProfile(id: string): SavedBirthProfile[] {
   const filtered = profiles.filter((p) => p.id !== id);
   const finalProfiles = filtered.length > 0 ? filtered : SEED_PROFILES;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(finalProfiles));
+    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(finalProfiles));
   } catch {
     // Ignore
   }
@@ -115,7 +113,7 @@ export function deleteBirthProfile(id: string): SavedBirthProfile[] {
 
 export function loadTarotJournal(): SavedTarotReading[] {
   try {
-    const raw = localStorage.getItem(TAROT_JOURNAL_KEY);
+    const raw = localStorage.getItem(accountKey(TAROT_JOURNAL_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -128,7 +126,7 @@ export function saveTarotReading(entry: SavedTarotReading): SavedTarotReading[] 
   const current = loadTarotJournal();
   const next = [entry, ...current].slice(0, 20);
   try {
-    localStorage.setItem(TAROT_JOURNAL_KEY, JSON.stringify(next));
+    localStorage.setItem(accountKey(TAROT_JOURNAL_KEY), JSON.stringify(next));
   } catch {
     // Ignore
   }
@@ -139,7 +137,7 @@ export function deleteTarotReading(id: string): SavedTarotReading[] {
   const current = loadTarotJournal();
   const next = current.filter((item) => item.id !== id);
   try {
-    localStorage.setItem(TAROT_JOURNAL_KEY, JSON.stringify(next));
+    localStorage.setItem(accountKey(TAROT_JOURNAL_KEY), JSON.stringify(next));
   } catch {
     // Ignore
   }

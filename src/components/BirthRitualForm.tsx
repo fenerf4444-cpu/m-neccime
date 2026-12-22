@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import type { GuestRecordCounts } from '../services/accountStorage';
 import {
   BirthInput,
   FortuneDossier,
@@ -56,6 +57,10 @@ interface BirthRitualFormProps {
   isFirstTime?: boolean;
   cloudUser?: { displayName: string | null; email: string | null } | null;
   isCloudSyncing?: boolean;
+  /** Records made on this device before signing in, waiting for the person's choice. */
+  pendingGuest?: GuestRecordCounts | null;
+  onImportGuest?: () => void;
+  onKeepGuest?: () => void;
   cloudError?: string | null;
   onSignInCloud?: () => void;
   onSignOutCloud?: () => void;
@@ -78,6 +83,9 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   isFirstTime = false,
   cloudUser,
   isCloudSyncing = false,
+  pendingGuest,
+  onImportGuest,
+  onKeepGuest,
   cloudError,
   onSignInCloud,
   onSignOutCloud,
@@ -477,6 +485,41 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             )}
           </div>
         </div>
+        {pendingGuest && (
+          <div
+            role="region"
+            aria-label="Bu cihazdaki kayıtlar"
+            className="rounded-xl border border-[#D4AF37]/35 bg-[#D4AF37]/8 px-3.5 py-3 space-y-2.5"
+          >
+            <p className="text-xs text-[#F4EFE0] leading-relaxed">
+              Bu cihazda giriş yapılmadan oluşturulmuş kayıtlar var:{' '}
+              {[
+                pendingGuest.profiles && `${pendingGuest.profiles} harita`,
+                pendingGuest.archive && `${pendingGuest.archive} arşiv kaydı`,
+                pendingGuest.reminders && `${pendingGuest.reminders} hatırlatıcı`,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              . Sana aitse hesabına ekle. Cihazı başkasıyla paylaşıyorsan ekleme.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onImportGuest}
+                className="h-10 px-3.5 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-xs font-semibold text-[#0A1116] cursor-pointer"
+              >
+                Benim, hesabıma ekle
+              </button>
+              <button
+                type="button"
+                onClick={onKeepGuest}
+                className="h-10 px-3.5 rounded-xl border border-[#D4AF37]/30 text-xs font-semibold text-[#F4EFE0] cursor-pointer"
+              >
+                Ekleme
+              </button>
+            </div>
+          </div>
+        )}
         {cloudError && (
           <p className="text-xs text-[#FDA4AF] bg-[#FB7185]/10 border border-[#FB7185]/35 rounded-xl px-3 py-2">
             {cloudError}
