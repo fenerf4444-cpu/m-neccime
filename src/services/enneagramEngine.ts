@@ -1,3 +1,4 @@
+import { ENNEAGRAM_KEY, accountKey, enneagramProfileKey } from './accountStorage';
 import { BirthInput, WesternChartResult } from '../types';
 
 export interface EnneagramTypeInfo {
@@ -226,18 +227,12 @@ export interface EnneagramDossier {
   promptSummary: string;
 }
 
-const STORAGE_KEY = 'muneccime_enneagram_v1';
-
-function getProfileKey(input: BirthInput): string {
-  return `${(input.name || 'misafir').trim().toLocaleLowerCase('tr-TR')}|${input.birthDate || ''}`;
-}
-
 export function loadSavedEnneagram(input: BirthInput): { type: number; wing: number } | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(accountKey(ENNEAGRAM_KEY));
     if (!raw) return null;
     const map = JSON.parse(raw) as Record<string, { type: number; wing: number }>;
-    return map[getProfileKey(input)] || null;
+    return map[enneagramProfileKey(input)] || null;
   } catch {
     return null;
   }
@@ -245,10 +240,10 @@ export function loadSavedEnneagram(input: BirthInput): { type: number; wing: num
 
 export function saveEnneagram(input: BirthInput, type: number, wing: number): void {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(accountKey(ENNEAGRAM_KEY));
     const map = raw ? (JSON.parse(raw) as Record<string, { type: number; wing: number }>) : {};
-    map[getProfileKey(input)] = { type, wing };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(map));
+    map[enneagramProfileKey(input)] = { type, wing };
+    localStorage.setItem(accountKey(ENNEAGRAM_KEY), JSON.stringify(map));
   } catch {
     // ignore storage errors
   }

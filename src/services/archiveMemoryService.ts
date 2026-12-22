@@ -1,3 +1,4 @@
+import { ARCHIVE_KEY, accountKey } from './accountStorage';
 import { BirthInput, DrawnCardState, FortuneDossier, OracleMessage, OracleTimeHorizon } from '../types';
 import { formatLocationDisplay } from './locationService';
 import { computeDueDateIso, getTodayIsoDate } from './predictionReminderService';
@@ -43,7 +44,6 @@ export interface ArchiveComparisonReport {
   archivedSuggestedRepliesList: string[];
 }
 
-const ARCHIVE_STORAGE_KEY = 'muneccime_archive_v1';
 const MAX_RECORDS_TOTAL = 240;
 
 export function buildProfileKey(input: BirthInput): string {
@@ -71,7 +71,7 @@ export function buildLiveSnapshot(dossier: FortuneDossier): ArchiveLiveSnapshot 
 
 function loadAllArchiveRecords(): ArchiveRecord[] {
   try {
-    const raw = localStorage.getItem(ARCHIVE_STORAGE_KEY);
+    const raw = localStorage.getItem(accountKey(ARCHIVE_KEY));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
@@ -82,7 +82,7 @@ function loadAllArchiveRecords(): ArchiveRecord[] {
 
 function saveAllArchiveRecords(records: ArchiveRecord[]): void {
   try {
-    localStorage.setItem(ARCHIVE_STORAGE_KEY, JSON.stringify(records.slice(0, MAX_RECORDS_TOTAL)));
+    localStorage.setItem(accountKey(ARCHIVE_KEY), JSON.stringify(records.slice(0, MAX_RECORDS_TOTAL)));
   } catch {
     // ignore storage quota errors gracefully
   }
