@@ -106,7 +106,20 @@ const ATTEMPT_TIMEOUT_MS = 24_000;
 // Stays under the 60 second limit of serverless hosts, so the user gets our error, not theirs.
 const TOTAL_AI_BUDGET_MS = 50_000;
 
+/**
+ * Netlify fills in GEMINI_API_KEY with its AI Gateway when no key of ours is set. That usage
+ * is paid from the team's credits, and running out pauses every site of the team, so it has
+ * to be switched on deliberately.
+ */
+function isUnapprovedNetlifyGateway(): boolean {
+  return (
+    Boolean(process.env.NETLIFY_AI_GATEWAY_KEY && process.env.GOOGLE_GEMINI_BASE_URL) &&
+    process.env.ALLOW_NETLIFY_AI_GATEWAY !== 'true'
+  );
+}
+
 function readApiKey(): string | null {
+  if (isUnapprovedNetlifyGateway()) return null;
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
