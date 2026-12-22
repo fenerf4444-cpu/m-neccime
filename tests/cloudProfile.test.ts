@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('../src/lib/firebase', () => ({ db: {}, handleFirestoreError: vi.fn(), OperationType: {} }));
 
 import { buildProfilePayload } from '../src/services/cloudSyncService';
-import { DEFAULT_BIRTH_INPUT } from '../src/services/profileStorage';
+import { SAMPLE_INPUT } from './fixtures/person';
 
 const london = {
   id: 'p1',
   createdAt: '',
   input: {
-    ...DEFAULT_BIRTH_INPUT,
+    ...SAMPLE_INPUT,
     timeUnknown: true,
     location: {
       city: 'Londra',

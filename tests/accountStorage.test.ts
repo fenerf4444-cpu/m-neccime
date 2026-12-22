@@ -20,13 +20,13 @@ import {
   saveReminders,
 } from '../src/services/predictionReminderService';
 import {
-  DEFAULT_BIRTH_INPUT,
   loadSavedProfiles,
   replaceSavedProfiles,
   saveBirthProfile,
 } from '../src/services/profileStorage';
+import { SAMPLE_INPUT } from './fixtures/person';
 
-const person = (name: string) => ({ ...DEFAULT_BIRTH_INPUT, name });
+const person = (name: string) => ({ ...SAMPLE_INPUT, name });
 const names = () => loadSavedProfiles().map((p) => p.input.name);
 const addReminder = () =>
   saveReminders([
@@ -45,6 +45,15 @@ beforeEach(() => {
 });
 
 describe('account storage', () => {
+  it('starts empty and hides the sample charts older versions stored', () => {
+    expect(loadSavedProfiles()).toEqual([]);
+    store.set(
+      'kozmik_portal_profiles_v2',
+      JSON.stringify([{ id: 'default-istanbul', createdAt: '', input: person('Harita A') }])
+    );
+    expect(loadSavedProfiles()).toEqual([]);
+  });
+
   it('never shows one account the records of another', () => {
     setActiveAccount('a');
     saveBirthProfile(person('Ayşe'));

@@ -1,3 +1,13 @@
+/** Adds the local time at which a used-up daily AI quota starts again. */
+function describeFailure(failure: { error?: string; retryAt?: string }, fallback: string): string {
+  const message = failure.error || fallback;
+  const retryAt = failure.retryAt ? new Date(failure.retryAt) : null;
+  if (!retryAt || Number.isNaN(retryAt.getTime())) return message;
+  const when = retryAt.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+  const day = retryAt.toDateString() === new Date().toDateString() ? 'Bugün' : 'Yarın';
+  return `${message} ${day} saat ${when} civarında yenilenir.`;
+}
+
 export interface SseCallbacks<TMeta = Record<string, unknown>> {
   onDelta: (textChunk: string, accumulated: string) => void;
   onDone: (fullText: string, meta: TMeta) => void;
@@ -25,8 +35,7 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
     let errMsg = 'Sunucu yanıt vermekte gecikti. Lütfen tekrar dene.';
     try {
       const txt = await res.text();
-      const parsed = JSON.parse(txt) as { error?: string };
-      if (parsed?.error) errMsg = parsed.error;
+      errMsg = describeFailure(JSON.parse(txt) ?? {}, errMsg);
     } catch {
       // ignore non-json error bodies
     }
@@ -49,7 +58,7 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
       if (!line.startsWith('data:')) continue;
       const jsonStr = line.slice(5).trim();
       if (!jsonStr) continue;
-      let evt: { type?: string; text?: string; fullText?: string; meta?: TMeta; error?: string };
+      let evt: { type?: string; text?: string; fullText?: string; meta?: TMeta; error?: string; retryAt?: string };
       try {
         evt = JSON.parse(jsonStr);
       } catch {
@@ -59,6 +68,8 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
       if (evt.type === 'delta' && typeof evt.text === 'string' && evt.text.length > 0) {
         accumulated += evt.text;
         callbacks.onDelta(evt.text, accumulated);
+      } else if (evt.type === 'reset') {
+        accumulated = '';
       } else if (evt.type === 'done') {
         doneFired = true;
         callbacks.onDone(
@@ -67,7 +78,7 @@ export async function fetchSseStream<TMeta = Record<string, unknown>>(
         );
       } else if (evt.type === 'error') {
         doneFired = true;
-        callbacks.onError(evt.error || 'Akış sırasında beklenmedik bir hata oluştu.');
+        callbacks.onError(describeFailure(evt, 'Akış sırasında beklenmedik bir hata oluştu.'));
       }
     }
   };

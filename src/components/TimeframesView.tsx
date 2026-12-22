@@ -1,4 +1,5 @@
 import React, { useState, useMemo } from 'react';
+import { buildLocalMirror } from '../services/localQuestionEngine';
 import { motion } from 'motion/react';
 import { BirthInput, FortuneDossier } from '../types';
 import {
@@ -159,16 +160,19 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
           },
           onDone: (fullText, meta) => {
             const cleanFull = fullText.trim();
+            if (!cleanFull && !meta.bluntTruth) {
+              streamFailed = 'Aynadan boş yanıt geldi. Tekrar dene.';
+              return;
+            }
             setMirrorStreamText('');
             setMirrorResult({
               mirrorStance:
                 (typeof meta.mirrorStance === 'string' && meta.mirrorStance.trim()) ||
                 cleanFull.split(/[.!?]/)[0]?.trim() ||
-                'Ayna seni süslemeden gösteriyor.',
+                '',
               bluntTruth:
                 (typeof meta.bluntTruth === 'string' && meta.bluntTruth.trim()) ||
-                cleanFull ||
-                'Şu an ertelediğin karar seni yavaşlatıyor.',
+                cleanFull,
               futureMoves: Array.isArray(meta.futureMoves) ? meta.futureMoves.slice(0, 4) : [],
               beneficialAdvice: Array.isArray(meta.beneficialAdvice)
                 ? meta.beneficialAdvice.slice(0, 5)
@@ -188,7 +192,10 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
       }
     } catch (err: unknown) {
       setMirrorStreamText('');
-      setMirrorError(err instanceof Error ? err.message : 'Ayna bağlantısında sorun oluştu.');
+      setMirrorError(
+        `${err instanceof Error ? err.message : 'Ayna bağlantısında sorun oluştu.'} Aşağıdaki sonuç haritandan cihazında derlendi.`
+      );
+      setMirrorResult(buildLocalMirror(dossier, `${mirrorQuestion} ${chosenFocus}`));
     } finally {
       setMirrorLoading(false);
     }
@@ -562,6 +569,16 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                 “{activeForecast.trackablePrediction}”
               </p>
               <p className="text-[11px] text-[#9AA2A5]">{activeForecast.luckyWindow}</p>
+              <details className="text-[11px] text-[#9AA2A5]">
+                <summary className="cursor-pointer text-[#F2D680] font-semibold">
+                  Bu tahmin neye dayanıyor?
+                </summary>
+                <ul className="mt-1.5 space-y-1 list-disc pl-4">
+                  {activeForecast.basis.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
+              </details>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2">

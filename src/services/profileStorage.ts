@@ -1,64 +1,51 @@
 import { BirthInput, SavedBirthProfile, SavedTarotReading } from '../types';
-import { PROFILES_KEY, TAROT_JOURNAL_KEY, accountKey } from './accountStorage';
+import { PROFILES_KEY, SEED_PROFILE_IDS, TAROT_JOURNAL_KEY, accountKey } from './accountStorage';
 
-export const DEFAULT_BIRTH_INPUT: BirthInput = {
-  name: 'Harita A · İstanbul',
-  birthDate: '1995-05-15',
-  birthTime: '14:30',
-  location: {
-    district: 'Fatih',
-    city: 'İstanbul',
-    country: 'Türkiye',
-    latitude: 41.0082,
-    longitude: 28.9784,
-    timezone: 3,
-  },
+/** Starting state of the form. Nothing is read from it until the person fills it in. */
+export const EMPTY_BIRTH_INPUT: BirthInput = {
+  name: '',
+  birthDate: '',
+  birthTime: '',
+  location: { city: '', country: 'Türkiye', latitude: 39, longitude: 35, timezone: 3 },
   houseSystem: 'placidus',
   ayanamsa: 'lahiri',
 };
 
-const SEED_PROFILES: SavedBirthProfile[] = [
-  {
-    id: 'default-istanbul',
-    createdAt: '2026-01-01T00:00:00.000Z',
-    input: DEFAULT_BIRTH_INPUT,
-  },
-  {
-    id: 'ankara-chart',
-    createdAt: '2026-01-02T00:00:00.000Z',
-    input: {
-      name: 'Harita B · Ankara',
-      birthDate: '1991-11-08',
-      birthTime: '06:45',
-      location: {
-        district: 'Çankaya',
-        city: 'Ankara',
-        country: 'Türkiye',
-        latitude: 39.9208,
-        longitude: 32.8541,
-        timezone: 3,
-      },
-      houseSystem: 'placidus',
-      ayanamsa: 'lahiri',
+export function hasBirthData(input: BirthInput): boolean {
+  return Boolean(
+    input.birthDate && input.location.city && (input.birthTime || input.timeUnknown)
+  );
+}
+
+/** Chart of the present moment, drawn on the start screen while there is no birth data yet. */
+export function buildCurrentSkyInput(now = new Date()): BirthInput {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    ...EMPTY_BIRTH_INPUT,
+    name: 'Bugünkü Gökyüzü',
+    birthDate: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+    birthTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+    location: {
+      // An unnamed country keeps the device's own offset instead of the Turkish zone.
+      city: '',
+      country: '',
+      latitude: 41.0082,
+      longitude: 28.9784,
+      timezone: -now.getTimezoneOffset() / 60,
     },
-  },
-];
+  };
+}
 
 export function loadSavedProfiles(): SavedBirthProfile[] {
   try {
-    const raw = localStorage.getItem(accountKey(PROFILES_KEY));
-    if (!raw) {
-      localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(SEED_PROFILES));
-      return SEED_PROFILES;
-    }
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
+    const parsed = JSON.parse(localStorage.getItem(accountKey(PROFILES_KEY)) || '[]');
+    // Older versions stored two sample charts on every device.
+    return Array.isArray(parsed)
+      ? parsed.filter((p: SavedBirthProfile) => !SEED_PROFILE_IDS.includes(p.id))
+      : [];
   } catch {
-    // Fallback to starter profiles if storage is unavailable
+    return [];
   }
-  return SEED_PROFILES;
 }
 
 export function saveBirthProfile(
@@ -92,25 +79,23 @@ export function saveBirthProfile(
 }
 
 export function replaceSavedProfiles(next: SavedBirthProfile[]): SavedBirthProfile[] {
-  const safe = next.length > 0 ? next : SEED_PROFILES;
   try {
-    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(safe));
+    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(next));
   } catch {
     // Ignore storage quota errors
   }
-  return safe;
+  return next;
 }
 
 export function deleteBirthProfile(id: string): SavedBirthProfile[] {
   const profiles = loadSavedProfiles();
   const filtered = profiles.filter((p) => p.id !== id);
-  const finalProfiles = filtered.length > 0 ? filtered : SEED_PROFILES;
   try {
-    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(finalProfiles));
+    localStorage.setItem(accountKey(PROFILES_KEY), JSON.stringify(filtered));
   } catch {
     // Ignore
   }
-  return finalProfiles;
+  return filtered;
 }
 
 export function loadTarotJournal(): SavedTarotReading[] {

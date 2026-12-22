@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { buildLocalTarotReading } from '../services/localQuestionEngine';
 import { motion, AnimatePresence } from 'motion/react';
 import { BirthInput, DrawnCardState, FortuneDossier, TarotCard, TarotSpreadConfig } from '../types';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
@@ -211,7 +212,12 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
       }
     } catch (err: unknown) {
       setStreamVerdict('');
-      setAiError(err instanceof Error ? err.message : 'Tarot yorum motorunda sorun çıktı.');
+      setAiError(
+        `${err instanceof Error ? err.message : 'Tarot yorum motorunda sorun çıktı.'} Aşağıdaki okuma haritandan cihazında derlendi.`
+      );
+      setReadingResult(
+        buildLocalTarotReading(dossier, drawn, activeSpread.nameTr.split('(')[0].trim(), question)
+      );
     } finally {
       setAiLoading(false);
     }

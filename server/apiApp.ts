@@ -74,7 +74,19 @@ KESKİN, HIZLI, HİSSETTİREN UZMAN ÜSLUP:
 6. Arşiv hafızası varsa önceki tespitleri hatırla, güncel verilerle kıyasla ve aynı soruyu/cevabı ASLA tekrarlama.
 7. "predictionCue": Ölçülebilir somut bir tahmin varsa tek net cümle ve "predictionDaysAhead" (1..365) döndür.
 8. "teaserQuestion" & "suggestedReplies": Arşivde olmayan, kullanıcıyı bir sonraki gerçek katmana çeken tek cümlelik soru ve TAM 3 kısa devam şıkkı üret.
-9. "activeFocus": 3D/Dinamik haritada aydınlatılacak ev numaraları (1..12), gezegen ID'leri ve 2–3 kelimelik net Türkçe başlık.`;
+9. "activeFocus": 3D/Dinamik haritada aydınlatılacak ev numaraları (1..12), gezegen ID'leri ve 2–3 kelimelik net Türkçe başlık.
+10. "basisIds": Cevabını dayandırdığın sinyallerin köşeli parantez içindeki kimlikleri (ör. "S1", "S4"); en fazla 3 tane ve yalnız dosyada geçenler.`;
+
+/** Added to every reading prompt, so two people never get the same first sentence. */
+const PERSONAL_OPENING_RULE = `
+
+KİŞİYE ÖZEL AÇILIŞ (KESİN KURAL):
+- İlk cümle, dosyadaki "KİŞİYE ÖZEL SİNYALLER" bölümünden seçtiğin tek bir sinyalin tarihini ya da yaşam alanını içersin. Bu cümle başka birinin haritasına uymamalı.
+- "Geçen yıl", "Son dönemde", "Son zamanlarda", "İç dünyanda", "Şu sıralar" gibi herkese uyan kalıplarla başlama.
+- Dosyada olmayan tarih, olay, kişi ya da sayı uydurma. Sinyal bir eğilimi gösterir; yaşanmış bir olayı kesin bilgi gibi anlatma.
+- Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme, "houseNumbers" alanını boş bırak.
+- Tarihleri "BUGÜNÜN TARİHİ" satırına göre geçmiş ya da gelecek olarak anlat. Açının yanındaki tarih etkinin en güçlü olduğu gündür, bitişi değildir; "şu tarihe kadar" derken yalnızca "arasında sürüyor" ifadesindeki son günü kullan.
+- Sayı (numeroloji) ya da kart kullandığında hangi sayı veya kart olduğunu söyle; adını dosyadaki gibi yaz (yaşam yolu 5, kişisel yıl 5).`;
 
 const MIRROR_SYSTEM_INSTRUCTION = `Sen kadim ama bilim ve psikoloji bilen "Hakikat Aynası"sın. Kullanıcı sana "Ayna ayna, söyle bana..." dedi.
 Görevin: Güzelleme yapmadan, masalsı boş laf etmeden, sadece gönderilen gerçek natal harita + evler + numeroloji + günlük/haftalık/aylık gökyüzü çekimleri + çapraz çatışmalara dayanarak kullanıcının tam karşısına geçip duruşunu, yüzüne vurulması gereken gerçeği, gelecekte yapacağı somut hamleleri ve ona gerçekten iyi gelecek kaliteli önerileri söylemektir.
@@ -164,11 +176,14 @@ function getAudioAi(): GoogleGenAI | null {
   return cachedAudioAi;
 }
 
+const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 const ttsAudioCache = new Map<string, string>();
 const tarotImageCache = new Map<string, { buffer: Buffer; contentType: string }>();
 
 const DEFAULT_LLM_TIMEOUT_MS = 28000;
-const MAX_TEXT_FIELD_LEN = 24000;
+const MAX_TEXT_FIELD_LEN = 40_000;
+/** Tarot prompts carry the cards as the main data, so the chart file is shorter there. */
+const TAROT_DOSSIER_LEN = 12_000;
 const MAX_SHORT_FIELD_LEN = 4000;
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;
 
@@ -212,7 +227,7 @@ function sleep(ms: number) {
 
 function isTransientError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
-  return /503|429|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timed? ?out|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
+  return /503|429|\b402\b|UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded|timed? ?out|ECONNRESET|ETIMEDOUT|fetch failed/i.test(
     msg
   );
 }
@@ -223,22 +238,102 @@ function isMissingModelError(err: unknown): boolean {
   return /404|NOT_FOUND|is not found|not supported/i.test(msg);
 }
 
+type QuotaKind = 'minute' | 'day' | 'credit';
+
+/** Google answers 429 (sometimes 402) for all three; only the text tells them apart. */
+function quotaKindOf(err: unknown): QuotaKind | null {
+  const msg = err instanceof Error ? err.message : String(err);
+  const body = err && typeof err === 'object' && 'error' in err ? JSON.stringify(err.error) : '';
+  const text = `${msg} ${body}`;
+  if (/credits? (?:are|is) depleted|\b402\b/i.test(text)) return 'credit';
+  if (!/429|RESOURCE_EXHAUSTED|quota/i.test(text)) return null;
+  return /per ?day|daily/i.test(text) ? 'day' : 'minute';
+}
+
+/** Daily limits start again at midnight in California. */
+function nextDailyReset(now: number): number {
+  const [h, m, s] = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'America/Los_Angeles',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(now)
+    .split(':')
+    .map(Number);
+  return now + (24 * 3600 - (h * 3600 + m * 60 + s)) * 1000;
+}
+
 // Models that just failed are skipped for a while, so one busy model does not slow every answer.
 const MODEL_COOLDOWN_MS = 60_000;
-const modelCooldowns = new Map<string, number>();
+// A used-up model is still tried now and then, so a raised limit or a top-up is noticed.
+const DAILY_QUOTA_COOLDOWN_MS = 60 * 60_000;
+const CREDIT_COOLDOWN_MS = 5 * 60_000;
+const modelCooldowns = new Map<string, { until: number; quota: QuotaKind | null }>();
 
 function noteModelFailure(model: string, err: unknown): void {
-  if (isTransientError(err) || isMissingModelError(err)) {
-    modelCooldowns.set(model, Date.now() + MODEL_COOLDOWN_MS);
+  const now = Date.now();
+  const quota = quotaKindOf(err);
+  if (quota === 'credit') {
+    // Credits belong to the whole account, so no other model would answer either.
+    for (const { model: name } of listModels()) {
+      modelCooldowns.set(name, { until: now + CREDIT_COOLDOWN_MS, quota });
+    }
+    return;
   }
+  if (quota === 'day') {
+    const until = Math.min(nextDailyReset(now), now + DAILY_QUOTA_COOLDOWN_MS);
+    modelCooldowns.set(model, { until, quota });
+    return;
+  }
+  if (isTransientError(err) || isMissingModelError(err)) {
+    modelCooldowns.set(model, { until: now + MODEL_COOLDOWN_MS, quota });
+  }
+}
+
+function quotaBlock(model: string): QuotaKind | null {
+  const cooldown = modelCooldowns.get(model);
+  return cooldown && cooldown.until > Date.now() ? cooldown.quota : null;
+}
+
+/** Says why no model can answer right now, or null when at least one is not out of quota. */
+function usedUpQuota(): { code: string; error: string; retryAt?: string } | null {
+  const blocks = listModels().map((a) => quotaBlock(a.model));
+  if (blocks.some((b) => b === null)) return null;
+  if (blocks.includes('credit')) {
+    return { code: 'AI_CREDIT', error: 'Yapay zekâ kredisi bitti.' };
+  }
+  if (blocks.includes('minute')) {
+    return { code: 'AI_BUSY', error: 'Yapay zekâ bu dakikaki sınırına ulaştı. Bir dakika sonra tekrar dene.' };
+  }
+  return {
+    code: 'AI_QUOTA',
+    error: 'Yapay zekânın bugünkü kullanım hakkı doldu.',
+    retryAt: new Date(nextDailyReset(Date.now())).toISOString(),
+  };
+}
+
+function aiErrorResult(err: unknown, busy: string, unexpected: string): ApiHandlerResult {
+  const quota = usedUpQuota();
+  if (quota) return { status: 503, json: quota };
+  return isTransientError(err)
+    ? { status: 503, json: { error: busy } }
+    : { status: 502, json: { error: unexpected } };
 }
 
 export function resetModelCooldowns(): void {
   modelCooldowns.clear();
 }
 
-function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] {
-  const defaults: { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] = [
+interface ModelAttempt {
+  model: string;
+  thinkingLevel: 'low' | 'minimal';
+  delayMs: number;
+}
+
+function listModels(): ModelAttempt[] {
+  const defaults: ModelAttempt[] = [
     { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 0 },
     { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 0 },
     { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 0 },
@@ -246,14 +341,17 @@ function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; 
   ];
 
   const override = process.env.GEMINI_MODEL?.trim();
-  const attempts = override
+  return override
     ? [
         { model: override, thinkingLevel: 'low' as const, delayMs: 0 },
         ...defaults.filter((item) => item.model !== override),
       ]
     : defaults;
+}
 
-  const available = attempts.filter((a) => (modelCooldowns.get(a.model) ?? 0) <= Date.now());
+function getModelAttempts(): ModelAttempt[] {
+  const attempts = listModels().filter((a) => !quotaBlock(a.model));
+  const available = attempts.filter((a) => (modelCooldowns.get(a.model)?.until ?? 0) <= Date.now());
   const pool = available.length > 0 ? available : attempts;
   // "High demand" errors come back at once and often clear in a second: try the light models again.
   const light = pool.filter((a) => a.model.includes('lite'));
@@ -272,6 +370,8 @@ async function callFastStructuredInteraction(
 
   const attempts = getModelAttempts();
   for (const attempt of attempts) {
+    // Asking a model again right after it ran out of quota only wastes requests.
+    if (quotaBlock(attempt.model)) continue;
     const limit = attempt === attempts.at(-1) ? ATTEMPT_TIMEOUT_MS : FALLBACK_TIMEOUT_MS;
     const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
     if (remaining < 3000) break;
@@ -359,6 +459,11 @@ const ORACLE_RESPONSE_SCHEMA = {
         },
       },
       required: ['houseNumbers', 'planetIds', 'aspectLabel'],
+    },
+    basisIds: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Cevabın dayandığı sinyal kimlikleri, örn. S1. En fazla 3.',
     },
     tarotConfirmationNeeded: {
       type: 'boolean',
@@ -731,43 +836,7 @@ export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerR
     return { status: 400, json: { error: 'Astrolojik dosya bilgisi eksik.' } };
   }
 
-  const historyLines = (Array.isArray(body.history) ? body.history : [])
-    .slice(-10)
-    .filter((h) => h && typeof h.text === 'string')
-    .map((h) => `${h.sender === 'oracle' ? 'Müneccime' : 'Danışan'}: ${clampText(h.text, 1000)}`)
-    .join('\n');
-
-  const coveredNote =
-    body.coveredTopics && body.coveredTopics.length > 0
-      ? `SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR (TEKRAR ETME, BAŞKA EVE VE BAŞKA İZDÜŞÜME GEÇ!):\n- ${body.coveredTopics.join('\n- ')}`
-      : 'SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR: Henüz yok (ilk açılış).';
-
-  let taskPrompt = '';
-  if (body.mode === 'welcome') {
-    taskPrompt =
-      'Danışan bilgilerini yeni verdi ve senden hiç astroloji terimi duymadan hayatına dair gerçek bir okuma bekliyor! ÖNCE geçmişte özellikle geçen yıl veya son dönemde yaşadığı en belirgin hayal kırıklığını, yorgunluğu veya kırılmayı dosyadaki verilerden yakalayıp nokta atışı yüzüne söyle ki "nereden bildin?" desin; HEMEN ARDINDAN önündeki günlerde/aylarda karşısına çıkacak en somut riski veya kapıyı günlük dille anlat (toplam 3-4 cümle, sıfır teknik jargon!).';
-  } else if (body.mode === 'tarot') {
-    taskPrompt = `Danışan Tarot kartı seçti:\n${body.tarotSummary || ''}\nKartların düz/ters anlamını haritadaki gerçek durumla birleştir; astroloji terimi kullanmadan, doğrudan başına ne gelebileceğini ve ne yapması gerektiğini 3 net cümlede söyle. Kötüyse kötü, iyiyse iyi de. Bu turda tarotConfirmationNeeded: false döndür.`;
-  } else if (body.mode === 'love') {
-    taskPrompt = `Danışan iki kişilik ilişki uyumu (Synastry) sordu:\n${body.synastrySummary || ''}\nAstroloji terimi saymadan, kimin kimi yoracağını, sadakat/kopuş riskini ve çekimin nereye gideceğini 3-4 sade ama çarpıcı cümlede söyle. Kararsız bir kırılma varsa tarotConfirmationNeeded: true yap.`;
-  } else if (body.focusHorizon === 'karma') {
-    taskPrompt = `Danışan geçmişten getirdiği yükü ve bu hayattaki ana sınavını sordu: "${body.userMessage || ''}"
-${coveredNote}
-Önceki sohbet:
-${historyLines || '(Yeni sohbet)'}
-GÖREVİN: Teknik terim kullanmadan geçmişten bu yana tekrar eden yanlış alışkanlığını (insan seçimi, para veya korku) ve şu an hayatını kilitleyen asıl korku eşiğini 3-4 çarpıcı günlük Türkçe cümlede anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
-  } else {
-    taskPrompt = `Danışanın seçtiği/sorduğu soru: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"
-Odak: ${body.focusHorizon || 'genel'}
-${body.tarotSummary ? `Masadaki açık Tarot kartları:\n${body.tarotSummary}\n` : ''}${
-      body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''
-    }${coveredNote}
-
-Önceki sohbet:
-${historyLines || '(Yeni sohbet)'}
-
-GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüzü, ilerleyen dönemler, kalıplar, numeroloji) SADECE GÜNLÜK HAYAT ANLAMINA çevirerek cevap ver. Mümkünse önce geçmişten küçük bir iz doğrula, sonra geleceğe dair zaman pencereli somut tahmin ver. Güzelleme yapma; teknik astroloji terimleri kullanma!`;
-  }
+  const taskPrompt = buildOracleTaskPrompt(body);
 
   const archiveBlock =
     typeof body.archiveMemory === 'string' && body.archiveMemory.trim()
@@ -789,7 +858,7 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      SYSTEM_INSTRUCTION,
+      SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
       fullPrompt,
       ORACLE_RESPONSE_SCHEMA
     );
@@ -804,6 +873,7 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
         suggestedReplies: Array.isArray(parsed.suggestedReplies)
           ? parsed.suggestedReplies.slice(0, 4)
           : [],
+        basisIds: Array.isArray(parsed.basisIds) ? parsed.basisIds.slice(0, 3) : [],
         activeFocus: parsed.activeFocus || undefined,
         tarotConfirmationNeeded: Boolean(parsed.tarotConfirmationNeeded),
         tarotConfirmationReason: parsed.tarotConfirmationReason || undefined,
@@ -828,22 +898,11 @@ GÖREVİN: Dosyadaki tüm verileri (geçmiş yıl olayları, bugünkü gökyüz�
       };
     }
 
-    if (isTransientError(err)) {
-      return {
-        status: 503,
-        json: {
-          error:
-            'Küre şu an aşırı yoğunluk nedeniyle geçici olarak yanıt veremedi. Birkaç saniye içinde Tekrar Dene butonuna basabilirsin.',
-        },
-      };
-    }
-
-    return {
-      status: 502,
-      json: {
-        error: 'Küreyle bağlantı kurulurken beklenmedik bir sorun oluştu. Lütfen tekrar dene.',
-      },
-    };
+    return aiErrorResult(
+      err,
+      'Küre şu an aşırı yoğunluk nedeniyle geçici olarak yanıt veremedi. Birkaç saniye içinde Tekrar Dene butonuna basabilirsin.',
+      'Küreyle bağlantı kurulurken beklenmedik bir sorun oluştu. Lütfen tekrar dene.'
+    );
   }
 }
 
@@ -878,10 +937,15 @@ export async function handleTts(body: { text?: string; voice?: string }): Promis
     };
   }
 
+  // The browser's own voice takes over at once while the speech quota is used up.
+  if (quotaBlock(TTS_MODEL)) {
+    return { status: 503, json: { error: 'Yapay zeka sesi şu an yanıt veremedi.' } };
+  }
+
   try {
     const interaction = await withTimeout(
       audioAi.interactions.create({
-        model: 'gemini-3.8-flash-lite-tts',
+        model: TTS_MODEL,
         input: [
           {
             type: 'text',
@@ -929,6 +993,7 @@ export async function handleTts(body: { text?: string; voice?: string }): Promis
     };
   } catch (err) {
     console.error('Gemini TTS error:', err);
+    noteModelFailure(TTS_MODEL, err);
     return { status: 503, json: { error: 'Yapay zeka sesi şu an yanıt veremedi.' } };
   }
 }
@@ -964,7 +1029,7 @@ Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikol
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      MIRROR_SYSTEM_INSTRUCTION,
+      MIRROR_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
       fullPrompt,
       MIRROR_RESPONSE_SCHEMA
     );
@@ -983,16 +1048,11 @@ Tüm alanları gerçek verilere yaslayarak, güzelleme yapmadan, bilimsel/psikol
     };
   } catch (err: unknown) {
     console.error('Mirror Gemini error:', err);
-    if (isTransientError(err)) {
-      return {
-        status: 503,
-        json: {
-          error:
-            'Ayna şu an yoğunluk nedeniyle geçici olarak yanıt veremedi. Birkaç saniye sonra tekrar dene.',
-        },
-      };
-    }
-    return { status: 502, json: { error: 'Ayna bağlantısı kurulurken beklenmedik bir sorun oluştu.' } };
+    return aiErrorResult(
+      err,
+      'Ayna şu an yoğunluk nedeniyle geçici olarak yanıt veremedi. Birkaç saniye sonra tekrar dene.',
+      'Ayna bağlantısı kurulurken beklenmedik bir sorun oluştu.'
+    );
   }
 }
 
@@ -1024,7 +1084,7 @@ ${clampText(body.expertBlock, MAX_TEXT_FIELD_LEN)}
 ${clampText(body.tarotSummary, MAX_SHORT_FIELD_LEN)}
 
 DANIŞANIN TEMEL HARİTA & DÖNGÜ DOSYASI:
-${clampText(body.dossierText, 4500)}
+${clampText(body.dossierText, TAROT_DOSSIER_LEN)}
 ${isNonEmptyString(body.accuracyCalibration) ? `\n\n${clampText(body.accuracyCalibration, MAX_SHORT_FIELD_LEN)}` : ''}
 ${isNonEmptyString(body.archiveMemory) ? `\n\n${clampText(body.archiveMemory, 1800)}` : ''}
 
@@ -1033,7 +1093,7 @@ Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak,
   try {
     const parsed: Record<string, any> = await callFastStructuredInteraction(
       ai,
-      TAROT_LIFE_SYSTEM_INSTRUCTION,
+      TAROT_LIFE_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE,
       fullPrompt,
       TAROT_LIFE_RESPONSE_SCHEMA
     );
@@ -1053,18 +1113,11 @@ Her bir kart için cardReadings dizisinde pozisyonunu ve kart adını koruyarak,
     };
   } catch (err: unknown) {
     console.error('Tarot Life Gemini error:', err);
-    if (isTransientError(err)) {
-      return {
-        status: 503,
-        json: {
-          error: 'Tarot yorum motoru şu an yoğun. Birkaç saniye sonra tekrar dene.',
-        },
-      };
-    }
-    return {
-      status: 502,
-      json: { error: 'Tarot hayat okuması alınırken beklenmedik bir sorun oluştu.' },
-    };
+    return aiErrorResult(
+      err,
+      'Tarot yorum motoru şu an yoğun. Birkaç saniye sonra tekrar dene.',
+      'Tarot hayat okuması alınırken beklenmedik bir sorun oluştu.'
+    );
   }
 }
 
@@ -1256,11 +1309,14 @@ function toWebStreamResponse(run: NonNullable<ApiHandlerResult['stream']>): Resp
 const STREAM_META_MARKER = '---META---';
 
 type SseEmit = (event: {
-  type: 'delta' | 'done' | 'error';
+  /** `reset` drops the text sent so far: that model stopped half-way and another one takes over. */
+  type: 'delta' | 'reset' | 'done' | 'error';
   text?: string;
   fullText?: string;
   meta?: Record<string, unknown>;
   error?: string;
+  code?: string;
+  retryAt?: string;
 }) => void;
 
 function buildOracleTaskPrompt(body: OracleRequestBody): string {
@@ -1275,10 +1331,15 @@ function buildOracleTaskPrompt(body: OracleRequestBody): string {
       : 'SOHBETTE ŞİMDİYE KADAR KONUŞULAN ODAKLAR: Henüz yok (ilk açılış).';
 
   if (body.mode === 'welcome') {
-    return 'Danışan bilgilerini yeni verdi ve senden hiç astroloji terimi duymadan hayatına dair gerçek bir okuma bekliyor! ÖNCE geçmişte özellikle geçen yıl veya son dönemde yaşadığı en belirgin hayal kırıklığını, yorgunluğu veya kırılmayı dosyadaki verilerden yakalayıp nokta atışı yüzüne söyle ki "nereden bildin?" desin; HEMEN ARDINDAN önündeki günlerde/aylarda karşısına çıkacak en somut riski veya kapıyı günlük dille anlat (toplam 3-4 cümle, sıfır teknik jargon!).';
+    return `Danışan bilgilerini yeni verdi; bu onun ilk okuması.
+1. cümle: "AÇILIŞ SİNYALİ" ile işaretlenen sinyali, tarihini ve yaşam alanını koruyarak günlük dile çevir.
+2. cümle: Başka bir bölümden (geçmiş, gelecek ya da doğuştan gelen) ikinci bir sinyali bununla bağla.
+3. cümle: Kişisel yıl sayısının bunu desteklediğini mi yoksa zorladığını mı sayıyı söyleyerek açıkla.
+4. cümle: Önündeki ilk tarih için tek bir somut öneri ver.
+Teknik terim kullanma ve kalıp cümle kurma.`;
   }
   if (body.mode === 'tarot') {
-    return `Danışan Tarot kartı seçti:\n${body.tarotSummary || ''}\nKartların düz/ters anlamını haritadaki gerçek durumla birleştir; astroloji terimi kullanmadan, doğrudan başına ne gelebileceğini ve ne yapması gerektiğini 3 net cümlede söyle. Kötüyse kötü, iyiyse iyi de. Bu turda tarotConfirmationNeeded: false döndür.`;
+    return `Danışan Tarot kartı seçti:\n${body.tarotSummary || ''}\nİlk cümlede seçilen kartlardan birini adıyla an ve bir sinyale bağla. Kartların düz/ters anlamını haritadaki gerçek durumla birleştir; astroloji terimi kullanmadan, doğrudan başına ne gelebileceğini ve ne yapması gerektiğini 3 net cümlede söyle. Kötüyse kötü, iyiyse iyi de. Bu turda tarotConfirmationNeeded: false döndür.`;
   }
   if (body.mode === 'love') {
     return `Danışan iki kişilik ilişki uyumu (Synastry) sordu:\n${body.synastrySummary || ''}\nAstroloji terimi saymadan, kimin kimi yoracağını, sadakat/kopuş riskini ve çekimin nereye gideceğini 3-4 sade ama çarpıcı cümlede söyle. Kararsız bir kırılma varsa tarotConfirmationNeeded: true yap.`;
@@ -1286,7 +1347,7 @@ function buildOracleTaskPrompt(body: OracleRequestBody): string {
   if (body.focusHorizon === 'karma') {
     return `Danışan geçmişten getirdiği yükü ve bu hayattaki ana sınavını sordu: "${body.userMessage || ''}"\n${coveredNote}\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\nGÖREVİN: Teknik terim kullanmadan geçmişten bu yana tekrar eden yanlış alışkanlığını ve şu an hayatını kilitleyen asıl korku eşiğini 3-4 çarpıcı günlük Türkçe cümlede anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
   }
-  return `Danışanın seçtiği/sorduğu soru: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\nOdak: ${body.focusHorizon || 'genel'}\n${body.tarotSummary ? `Masadaki açık Tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\n\nGÖREVİN: Dosyadaki tüm verileri SADECE GÜNLÜK HAYAT ANLAMINA çevirerek cevap ver. Mümkünse önce geçmişten küçük bir iz doğrula, sonra geleceğe dair zaman pencereli somut tahmin ver. Güzelleme yapma; teknik astroloji terimleri kullanma!`;
+  return `Danışanın seçtiği/sorduğu soru: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\nOdak: ${body.focusHorizon || 'genel'}\n${body.tarotSummary ? `Masadaki açık Tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n\nÖnceki sohbet:\n${historyLines || '(Yeni sohbet)'}\n\nGÖREVİN: Dosyadaki tüm verileri SADECE GÜNLÜK HAYAT ANLAMINA çevirerek cevap ver. Cevaba soruyla en ilgili ve henüz konuşulmamış sinyalle başla, sonra dosyadaki bir tarihe dayanan somut tahmin ver. Güzelleme yapma; teknik astroloji terimleri kullanma!`;
 }
 
 async function runTextStreamWithMarker(
@@ -1301,6 +1362,8 @@ async function runTextStreamWithMarker(
   let lastError: unknown = null;
 
   for (const attempt of attempts) {
+    // Asking a model again right after it ran out of quota only wastes requests.
+    if (quotaBlock(attempt.model)) continue;
     const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
     if (isClosed() || remaining < 3000) break;
     if (attempt.delayMs > 0) await sleep(attempt.delayMs);
@@ -1406,15 +1469,19 @@ async function runTextStreamWithMarker(
     } catch (err: unknown) {
       lastError = err;
       noteModelFailure(attempt.model, err);
-      if (emittedAny || !(isTransientError(err) || isMissingModelError(err))) {
-        break;
-      }
+      if (!(isTransientError(err) || isMissingModelError(err))) break;
+      if (emittedAny) emit({ type: 'reset' });
       console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
     }
   }
 
   if (isClosed()) return;
   console.error('Gemini stream error:', lastError);
+  const quota = usedUpQuota();
+  if (quota) {
+    emit({ type: 'error', ...quota });
+    return;
+  }
   const rawMsg = lastError instanceof Error ? lastError.message : '';
   if (/PERMISSION_DENIED|API_KEY_INVALID|\b40[013]\b/i.test(rawMsg)) {
     emit({ type: 'error', error: 'Yapay zekâ yorumu şu an kapalı.' });
@@ -1442,9 +1509,9 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
     if (!isNonEmptyString(b.dossierText)) {
       return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
     }
-    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kullanıcıya söylenecek 3–4 kısa, keskin Türkçe cümleyi düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kullanıcıya söylenecek 3–4 kısa, keskin Türkçe cümleyi düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
     return {
-      system: SYSTEM_INSTRUCTION + formatNote,
+      system: SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
       input: `GERÇEK ASTROLOJİ, EVLER, İZDÜŞÜMLER VE TAM NUMEROLOJİ DOSYASI:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${
         isNonEmptyString(b.expertBlock) ? `\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN).trim()}` : ''
       }${isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''}${
@@ -1470,7 +1537,7 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
       : 'Kullanıcı doğrudan "Ayna ayna, söyle bana..." dedi.';
     const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce canlı okunacak net ve vurucu 3–4 cümlelik "Yüzüne Vurulan Gerçek ve Duruş" paragrafını düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"mirrorStance":"1-2 cümle","bluntTruth":"2-3 cümle","futureMoves":["adım 1","adım 2","adım 3"],"beneficialAdvice":["öneri 1","öneri 2","öneri 3"],"redLine":"1 cümle","closingLine":"1 kısa mühür cümle"}`;
     return {
-      system: MIRROR_SYSTEM_INSTRUCTION + formatNote,
+      system: MIRROR_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
       input: `DANIŞANIN VERİLERİ:\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}${
         isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''
       }${isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, MAX_SHORT_FIELD_LEN).trim()}` : ''}\n\nODAK: ${focusLabel}\n${customLine}`,
@@ -1483,12 +1550,12 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
   }
   const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce kartların ve haritanın genel sonucunu anlatan 3–4 cümlelik keskin Türkçe paragrafı düz metin olarak yaz.\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında geçerli JSON nesnesi yaz: {"headline":"max 6 kelime","overallVerdict":"2-3 cümle","cardReadings":[{"positionTitle":"","cardNameTr":"","meaningForUser":"","actionCue":""}],"natalBridge":"2 cümle","futureTrajectory":"2 cümle","concreteActions":["eylem 1","eylem 2","eylem 3"],"warning":"1 cümle"}`;
   return {
-    system: TAROT_LIFE_SYSTEM_INSTRUCTION + formatNote,
+    system: TAROT_LIFE_SYSTEM_INSTRUCTION + PERSONAL_OPENING_RULE + formatNote,
     input: `AÇILIM TÜRÜ: ${clampText(b.spreadName, 200)}\nODAKLANILAN NİYET: "${
       clampText(b.question, 800).trim() || 'Hayatımın genel akışı, risklerim ve önümdeki dönemeçler'
     }"\n\n${clampText(b.expertBlock, MAX_TEXT_FIELD_LEN)}\n\nÇEKİLEN KARTLAR:\n${clampText(b.tarotSummary, MAX_SHORT_FIELD_LEN)}\n\nTEMEL HARİTA:\n${clampText(
       b.dossierText,
-      4500
+      TAROT_DOSSIER_LEN
     )}${isNonEmptyString(b.accuracyCalibration) ? `\n\n${clampText(b.accuracyCalibration, MAX_SHORT_FIELD_LEN).trim()}` : ''}${
       isNonEmptyString(b.archiveMemory) ? `\n\n${clampText(b.archiveMemory, 1800)}` : ''
     }`,

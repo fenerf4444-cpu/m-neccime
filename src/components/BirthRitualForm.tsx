@@ -68,8 +68,7 @@ interface BirthRitualFormProps {
   onSignOutCloud?: () => void;
 }
 
-const editableName = (name: string) =>
-  name === 'Misafir' || name.startsWith('Harita ') ? '' : name;
+const editableName = (name: string) => (name === 'Misafir' ? '' : name);
 
 export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   currentInput,
@@ -114,6 +113,11 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   const [isResolvingLocation, setIsResolvingLocation] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
+  /** Date, place and time (or "unknown") are all given, so a chart can be calculated. */
+  const isComplete = Boolean(
+    birthDate && selectedLocation.city && (birthTime || unknownTime)
+  );
+
   const lastDraftRef = useRef<BirthInput | null>(null);
   const cityDropdownRef = useRef<HTMLDivElement>(null);
   const districtDropdownRef = useRef<HTMLDivElement>(null);
@@ -132,7 +136,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   }, [currentInput]);
 
   useEffect(() => {
-    if (!onPreviewChange || !birthDate) return;
+    if (!onPreviewChange || !isComplete) return;
     const timer = setTimeout(() => {
       const draft = buildInput();
       lastDraftRef.current = draft;
@@ -196,6 +200,14 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
 
     return () => clearTimeout(timer);
   }, [districtQuery, cityQuery, selectedLocation.city, showDistrictDropdown, unknownDistrict]);
+
+  // A first city typed in full counts as chosen once the search knows its coordinates.
+  useEffect(() => {
+    if (selectedLocation.city) return;
+    const plain = (text: string) => text.trim().toLocaleLowerCase('tr-TR');
+    const match = cityResults.find((loc) => plain(loc.city) === plain(cityQuery));
+    if (match) setSelectedLocation(match);
+  }, [cityResults, cityQuery, selectedLocation.city]);
 
   const applyLocationSelection = (loc: LocationCoordinates) => {
     setSelectedLocation(loc);
@@ -332,16 +344,14 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                       </span>
                     )}
                   </button>
-                  {savedProfiles.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteProfile(prof.id)}
-                      aria-label="Sil"
-                      className="h-8 w-7 flex items-center justify-center text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => onDeleteProfile(prof.id)}
+                    aria-label="Sil"
+                    className="h-8 w-7 flex items-center justify-center text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
                 </div>
               );
             })}
@@ -357,7 +367,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             <button
               key={notable.id}
               type="button"
-              onClick={() => onSubmit(notable.input, false)}
+              onClick={() => onSubmit(notable.input, Boolean(notable.input.timeUnknown))}
               className="h-7 px-2.5 rounded-lg border border-[#D4AF37]/18 bg-[#0A131A] hover:border-[#34D399]/60 text-[11px] text-[#E5DFD0] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {notable.name}
@@ -550,6 +560,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               id="ritual-time"
               type="time"
               value={birthTime}
+              required={!unknownTime}
               onChange={(e) => setBirthTime(e.target.value)}
               disabled={unknownTime}
               className="w-full h-11 bg-[#060C12] border border-[#D4AF37]/24 rounded-xl px-3.5 text-sm text-[#F4EFE0] focus:outline-none focus:border-[#D4AF37] disabled:opacity-40"
@@ -709,6 +720,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         )}
 
         {/* Live Readout Preview */}
+        {isComplete && (
         <div className="glass-card rounded-xl px-4 py-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/12 text-[11px]">
             <span className="font-semibold text-[#F4EFE0]">{name.trim() || 'Misafir'}</span>
@@ -735,12 +747,14 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             </div>
             <div>
               <span className="text-[10px] text-[#8F9699] block">Human Design</span>
-              <span className="font-retro italic text-sm font-semibold text-[#6EE7B7] truncate block">{previewDossier.humanDesign.energyType}</span>
+              <span className="font-retro italic text-sm font-semibold text-[#6EE7B7] truncate block">{unknownTime ? 'Belirsiz' : previewDossier.humanDesign.energyType}</span>
             </div>
           </div>
         </div>
+        )}
 
         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          {isComplete && (
           <button
             type="button"
             onClick={handleQuickSave}
@@ -759,6 +773,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               </>
             )}
           </button>
+          )}
 
           <button
             type="submit"

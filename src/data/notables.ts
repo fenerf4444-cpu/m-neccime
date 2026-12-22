@@ -9,9 +9,8 @@ export interface NotableProfileEntry {
 }
 
 /**
- * Verified historical & cultural birth charts (Stellium `data/notables` inspired).
- * Every profile uses real historical birth dates/coordinates and is calculated live
- * through the astronomical & Stellium engine (zero mock interpretations).
+ * Birth data of well-known people. `timeUnknown` marks the ones without a published birth
+ * time, so houses and the ascendant are not read for them.
  */
 export const NOTABLE_PROFILES: NotableProfileEntry[] = [
   {
@@ -23,6 +22,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Mustafa Kemal Atatürk',
       birthDate: '1881-05-19',
       birthTime: '06:00',
+      timeUnknown: true,
       location: {
         city: 'Selanik',
         country: 'Yunanistan',
@@ -144,6 +144,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Barış Manço',
       birthDate: '1943-01-02',
       birthTime: '12:00',
+      timeUnknown: true,
       location: {
         district: 'Üsküdar',
         city: 'İstanbul',
@@ -165,6 +166,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Sezen Aksu',
       birthDate: '1954-07-13',
       birthTime: '12:00',
+      timeUnknown: true,
       location: {
         district: 'Sarayköy',
         city: 'Denizli',
@@ -186,6 +188,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Türkan Şoray',
       birthDate: '1945-06-28',
       birthTime: '12:00',
+      timeUnknown: true,
       location: {
         district: 'Eyüpsultan',
         city: 'İstanbul',
@@ -207,6 +210,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Kemal Sunal',
       birthDate: '1944-11-11',
       birthTime: '12:00',
+      timeUnknown: true,
       location: {
         district: 'Fatih',
         city: 'İstanbul',
@@ -228,6 +232,7 @@ export const NOTABLE_PROFILES: NotableProfileEntry[] = [
       name: 'Tarkan',
       birthDate: '1972-10-17',
       birthTime: '12:00',
+      timeUnknown: true,
       location: {
         city: 'Alzey',
         country: 'Almanya',
