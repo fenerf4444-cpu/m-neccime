@@ -35,23 +35,50 @@ export function formatLocationDisplay(loc: LocationCoordinates): string {
   return `${loc.city} (${loc.country})`;
 }
 
-export async function searchLocations(query: string): Promise<LocationCoordinates[]> {
+export function formatCoordinatesShort(loc: LocationCoordinates): string {
+  const latLabel = `${Math.abs(loc.latitude).toFixed(4)}° ${loc.latitude >= 0 ? 'K' : 'G'}`;
+  const lonLabel = `${Math.abs(loc.longitude).toFixed(4)}° ${loc.longitude >= 0 ? 'D' : 'B'}`;
+  return `${latLabel}, ${lonLabel}`;
+}
+
+export async function searchLocations(
+  query: string,
+  cityHint?: string
+): Promise<LocationCoordinates[]> {
   const trimmed = query.trim();
+  const hint = cityHint?.trim() || '';
   if (trimmed.length < 2) return [];
 
   const qLower = trimmed.toLocaleLowerCase('tr-TR');
-  const localMatches = PRESET_LOCATIONS.filter(
-    (loc) =>
-      loc.city.toLocaleLowerCase('tr-TR').includes(qLower) ||
-      (loc.district && loc.district.toLocaleLowerCase('tr-TR').includes(qLower))
-  );
+  const hintLower = hint.toLocaleLowerCase('tr-TR');
+  const localMatches = PRESET_LOCATIONS.filter((loc) => {
+    const cityMatch = loc.city.toLocaleLowerCase('tr-TR').includes(qLower);
+    const distMatch = Boolean(loc.district && loc.district.toLocaleLowerCase('tr-TR').includes(qLower));
+    if (hintLower) {
+      return distMatch && loc.city.toLocaleLowerCase('tr-TR').includes(hintLower);
+    }
+    return cityMatch || distMatch;
+  });
+
+  const apiQuery =
+    hint && !trimmed.includes(',') && !qLower.includes(hintLower)
+      ? `${trimmed}, ${hint}`
+      : trimmed;
 
   try {
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(trimmed)}`);
+    const res = await fetch(`/api/geocode?q=${encodeURIComponent(apiQuery)}`);
     if (!res.ok) return localMatches;
     const data = (await res.json()) as { results?: LocationCoordinates[] };
     if (Array.isArray(data.results) && data.results.length > 0) {
-      return data.results;
+      const seen = new Set<string>();
+      const merged: LocationCoordinates[] = [];
+      for (const item of [...localMatches, ...data.results]) {
+        const key = `${(item.district || '').toLocaleLowerCase('tr-TR')}|${item.city.toLocaleLowerCase('tr-TR')}|${item.country.toLocaleLowerCase('tr-TR')}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      return merged.slice(0, 10);
     }
     return localMatches;
   } catch {

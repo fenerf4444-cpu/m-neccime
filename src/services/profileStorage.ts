@@ -6,6 +6,7 @@ export const DEFAULT_BIRTH_INPUT: BirthInput = {
   birthDate: '1995-05-15',
   birthTime: '14:30',
   location: {
+    district: 'Fatih',
     city: 'İstanbul',
     country: 'Türkiye',
     latitude: 41.0082,
@@ -30,10 +31,11 @@ const SEED_PROFILES: SavedBirthProfile[] = [
       birthDate: '1991-11-08',
       birthTime: '06:45',
       location: {
+        district: 'Çankaya',
         city: 'Ankara',
         country: 'Türkiye',
-        latitude: 39.9334,
-        longitude: 32.8597,
+        latitude: 39.9208,
+        longitude: 32.8541,
         timezone: 3,
       },
       houseSystem: 'placidus',

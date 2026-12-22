@@ -224,9 +224,9 @@ function isMissingModelError(err: unknown): boolean {
 
 function getModelAttempts(): { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] {
   const defaults: { model: string; thinkingLevel: 'low' | 'minimal'; delayMs: number }[] = [
-    { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 0 },
+    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 0 },
     { model: 'gemini-helium', thinkingLevel: 'low', delayMs: 450 },
-    { model: 'gemini-3.5-flash-lite', thinkingLevel: 'minimal', delayMs: 650 },
+    { model: 'gemini-4-hydrogen', thinkingLevel: 'low', delayMs: 650 },
   ];
 
   const override = process.env.GEMINI_MODEL?.trim();
@@ -492,16 +492,33 @@ function getTimezoneOffsetHours(timeZone?: string, lon?: number): number {
   return 3;
 }
 
+function normalizeSearchText(input: string): string {
+  return input
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .trim();
+}
+
 export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult> {
   const q = clampText(rawQuery, 120).trim();
   if (q.length < 2) {
     return { status: 200, json: { results: [] } };
   }
 
+  const parts = q
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const primaryName = parts[0] || q;
+  const hintRaw = parts.length > 1 ? parts.slice(1).join(' ') : '';
+  const hintNorm = hintRaw ? normalizeSearchText(hintRaw) : '';
+
   try {
     const omUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-      q
-    )}&count=8&language=tr&format=json`;
+      primaryName
+    )}&count=12&language=tr&format=json`;
     const omResp = await fetch(omUrl, { signal: AbortSignal.timeout(4500) });
     if (omResp.ok) {
       const omData = (await omResp.json()) as {
@@ -514,26 +531,45 @@ export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult>
           latitude: number;
           longitude: number;
           timezone?: string;
+          population?: number;
+          feature_code?: string;
         }>;
       };
       if (Array.isArray(omData.results) && omData.results.length > 0) {
-        const results = omData.results.map((item) => {
-          const isDistrict = Boolean(item.admin1 && item.admin1 !== item.name);
-          const tz =
-            item.country_code === 'TR'
-              ? 3
-              : getTimezoneOffsetHours(item.timezone, item.longitude);
-          return {
-            district: isDistrict ? item.name : item.admin2 || undefined,
-            city: isDistrict ? item.admin1 || item.name : item.name,
-            country: item.country || 'Türkiye',
-            latitude: Number(item.latitude.toFixed(4)),
-            longitude: Number(item.longitude.toFixed(4)),
-            timezone: tz,
-            timeZoneId: item.timezone,
-          };
-        });
-        return { status: 200, json: { results } };
+        const mapped = omData.results
+          .filter((item) => item.feature_code !== 'AIRP')
+          .map((item) => {
+            const isDistrict = Boolean(item.admin1 && item.admin1 !== item.name);
+            const tz =
+              item.country_code === 'TR'
+                ? 3
+                : getTimezoneOffsetHours(item.timezone, item.longitude);
+            return {
+              district: isDistrict ? item.name : item.admin2 || undefined,
+              city: isDistrict ? item.admin1 || item.name : item.name,
+              country: item.country || 'Türkiye',
+              latitude: Number(item.latitude.toFixed(4)),
+              longitude: Number(item.longitude.toFixed(4)),
+              timezone: tz,
+              timeZoneId: item.timezone,
+              _pop: item.population || 0,
+            };
+          })
+          .sort((a, b) => b._pop - a._pop);
+
+        const stripPop = ({ _pop: _ignored, ...rest }: (typeof mapped)[number]) => rest;
+
+        if (hintNorm) {
+          const hintMatched = mapped.filter((m) =>
+            normalizeSearchText(`${m.city} ${m.country}`).includes(hintNorm)
+          );
+          if (hintMatched.length > 0) {
+            return { status: 200, json: { results: hintMatched.slice(0, 8).map(stripPop) } };
+          }
+          // Fall through to Nominatim so exact "ilçe, il" pairs resolve accurately
+        } else {
+          return { status: 200, json: { results: mapped.slice(0, 8).map(stripPop) } };
+        }
       }
     }
   } catch {
@@ -558,6 +594,8 @@ export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult>
           county?: string;
           suburb?: string;
           city_district?: string;
+          municipality?: string;
+          village?: string;
           city?: string;
           province?: string;
           state?: string;
@@ -567,12 +605,22 @@ export async function handleGeocode(rawQuery: string): Promise<ApiHandlerResult>
       }>;
       const results = nomData.map((item) => {
         const addr = item.address || {};
-        const district = addr.town || addr.county || addr.city_district || addr.suburb || item.name;
-        const city = addr.province || addr.city || addr.state || item.name || q;
+        const district =
+          addr.town ||
+          addr.city_district ||
+          addr.county ||
+          addr.municipality ||
+          addr.suburb ||
+          addr.village ||
+          item.name;
+        const city = addr.province || addr.city || addr.state || item.name || primaryName;
         const lon = parseFloat(item.lon);
         const tz = addr.country_code === 'tr' ? 3 : getTimezoneOffsetHours(undefined, lon);
         return {
-          district: district && district !== city ? district : undefined,
+          district:
+            district && normalizeSearchText(district) !== normalizeSearchText(city)
+              ? district
+              : undefined,
           city,
           country: addr.country || 'Türkiye',
           latitude: Number(parseFloat(item.lat).toFixed(4)),
