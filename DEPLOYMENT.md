@@ -15,10 +15,10 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
 2. Burada yaptığın değişiklikleri GitHub'a aktardığında depo güncellenir.
 3. GitHub deponu Vercel veya Netlify'a bağladığında her güncelleme otomatik olarak yeniden derlenip yayına alınır.
 
-## Cloudflare Workers Üzerinde Yayınlama (önerilen)
-1. Cloudflare panelinde **Workers & Pages → Create application → GitHub** diyerek bu depoyu seç.
-2. Proje adı `muneccime` olmalı; `wrangler.jsonc` içindeki adla aynı değilse derleme hata verir. Dal `main`, deploy komutu `npx wrangler deploy` kalsın.
-3. İlk yayından sonra projede **Settings → Variables and Secrets** altında `GEMINI_API_KEY` adıyla bir **Secret** ekle. Build değişkenlerine değil, buraya ekle; build değişkenleri çalışan uygulamaya ulaşmaz.
+## Cloudflare Pages Üzerinde Yayınlama (önerilen)
+1. Cloudflare panelinde **Workers & Pages → Create → Pages → Connect to Git** diyerek bu depoyu seç. Proje adı `muneccime`, dal `main` olsun.
+2. Build command: `npm run build`, output directory: `dist`. Diğer ayarlar `wrangler.jsonc` dosyasından gelir.
+3. **Settings → Variables and Secrets** altında `GEMINI_API_KEY` adıyla bir **Secret** ekle ve yeniden yayınla.
 4. `main` dalına gelen her değişiklik kendiliğinden yayınlanır.
 5. Adresi Firebase Console'da **Authentication → Settings → Authorized domains** listesine ekle.
 

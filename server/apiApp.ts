@@ -1484,7 +1484,7 @@ function normalizeApiPath(rawPathname: string): string {
 }
 
 /**
- * Web Request/Response dispatcher for Cloudflare Workers and Netlify Functions.
+ * Web Request/Response dispatcher for Cloudflare Pages and Netlify Functions.
  * `clientAddress` must come from the host itself, because it decides the rate limit.
  */
 export async function handleWebApiRequest(
