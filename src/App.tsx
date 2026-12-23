@@ -51,7 +51,12 @@ import {
 } from './services/predictionReminderService';
 import {
   ArchiveRecord,
+  DAY_CARD_LABEL,
+  DAY_READING_LABEL,
+  FIRST_READING_LABEL,
   appendArchiveRecord,
+  forgetToldFact,
+  keepToldFacts,
   buildArchiveAiMemory,
   buildProfileKey,
   clearArchiveForProfile,
@@ -61,6 +66,18 @@ import {
   mergeArchiveRecordsFromCloud,
   restoreMessagesFromArchive,
 } from './services/archiveMemoryService';
+import { findChartSurprises } from './services/chartSurpriseEngine';
+import { DailyCard, drawDailyCard, getDailyCard } from './services/dailyCardService';
+import { buildDailyPulse } from './services/dailyPulseEngine';
+import {
+  CardReading,
+  DayReading,
+  getSavedReading,
+  joinDayReading,
+  loadCardReading,
+  loadDayReading,
+  pickSurpriseIndex,
+} from './services/dayReadingService';
 import { fetchSseStream } from './services/streamingClient';
 import {
   GuestRecordCounts,
@@ -84,10 +101,13 @@ import {
   snoozeCloudReminder,
   upsertCloudProfile,
 } from './services/cloudSyncService';
+import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { StarfieldCanvas } from './components/StarfieldCanvas';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
 import { BirthRitualForm } from './components/BirthRitualForm';
+import { ChartReveal } from './components/ChartReveal';
+import { accentForChart } from './components/TodayView';
 import { ShareCardModal } from './components/ShareCardModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
@@ -106,6 +126,7 @@ interface OracleApiResponse {
   suggestedReplies?: string[];
   activeFocus?: OracleActiveFocus;
   basisIds?: string[];
+  learnedFacts?: string[];
   tarotConfirmationNeeded?: boolean;
   tarotConfirmationReason?: string;
   predictionCue?: string;
@@ -149,7 +170,7 @@ export const App: React.FC = () => {
   const [isEditingBirth, setIsEditingBirth] = useState<boolean>(false);
 
   // App-like Tab History Stack
-  const [activeTab, setActiveTab] = useState<WorkspaceTabId>('chat');
+  const [activeTab, setActiveTab] = useState<WorkspaceTabId>('today');
   const [tabHistory, setTabHistory] = useState<WorkspaceTabId[]>([]);
 
   const [messages, setMessages] = useState<OracleMessage[]>([]);
@@ -159,6 +180,13 @@ export const App: React.FC = () => {
   const [activeCards, setActiveCards] = useState<DrawnCardState[] | undefined>(undefined);
   const [activeSynastry, setActiveSynastry] = useState<SynastryNarrativeReport | null>(null);
   const [isThinking, setIsThinking] = useState<boolean>(false);
+  const [dayReading, setDayReading] = useState<DayReading | null>(null);
+  const [isDayLoading, setIsDayLoading] = useState<boolean>(false);
+  const [dailyCard, setDailyCard] = useState<DailyCard | null>(null);
+  const [cardReading, setCardReading] = useState<CardReading | null>(null);
+  const [isCardLoading, setIsCardLoading] = useState<boolean>(false);
+  const [isRevealing, setIsRevealing] = useState<boolean>(false);
+  const prefersStill = useReducedMotion();
 
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(
     () => loadPreferences().voiceEnabled
@@ -186,6 +214,8 @@ export const App: React.FC = () => {
   const syncedUidRef = useRef<string | null>(null);
   /** Goes up when the person using the app changes, so late answers for the last one are dropped. */
   const sessionRef = useRef<number>(0);
+  /** Goes up when another chart is opened, so a late reading never lands on it. */
+  const dayRequestRef = useRef<number>(0);
   /** The form showed a guest's saved chart when an account opened, so it was cleared. */
   const guestFormClearedRef = useRef<boolean>(false);
 
@@ -298,7 +328,7 @@ export const App: React.FC = () => {
     setIsTimeApprox(Boolean(input.timeUnknown));
     setHasStartedReading(false);
     setIsEditingBirth(false);
-    setActiveTab('chat');
+    setActiveTab('today');
     setTabHistory([]);
     setMessages([]);
     setActiveFocus(undefined);
@@ -306,6 +336,13 @@ export const App: React.FC = () => {
     setActiveSynastry(null);
     setShareCardPayload(null);
     setIsThinking(false);
+    dayRequestRef.current += 1;
+    setDayReading(null);
+    setIsDayLoading(false);
+    setDailyCard(null);
+    setCardReading(null);
+    setIsCardLoading(false);
+    setIsRevealing(false);
     lastPayloadRef.current = null;
     guestFormClearedRef.current = false;
     dueNotifiedRef.current = false;
@@ -634,6 +671,7 @@ export const App: React.FC = () => {
       try {
         let streamError: string | null = null;
         let finalMsg: OracleMessage | null = null;
+        let learnedFacts: unknown;
 
         await fetchSseStream<OracleApiResponse>(
           '/api/oracle-stream',
@@ -713,6 +751,7 @@ export const App: React.FC = () => {
               };
 
               finalMsg = oracleMsg;
+              learnedFacts = data.learnedFacts;
               setMessages((prev) => {
                 const withoutErr = prev.filter((m) => !m.isError);
                 const exists = withoutErr.some((m) => m.id === msgId);
@@ -737,9 +776,10 @@ export const App: React.FC = () => {
           const updatedArchive = appendArchiveRecord({
             birthInput: activeBirth,
             dossier: activeDossier,
-            question: payload.userMessage || 'İlk Harita & Geçmiş Tespiti',
+            question: payload.userMessage || FIRST_READING_LABEL,
             oracleMsg: completedMsg,
             tarotCards: payload.attachedCards,
+            learnedFacts: keepToldFacts(learnedFacts, payload.userMessage),
           });
           setArchiveRecords(updatedArchive);
 
@@ -801,12 +841,116 @@ export const App: React.FC = () => {
     [handleSpeakMessage, handleStopSpeaking, voiceEnabled]
   );
 
-  const handleRetryLast = useCallback(() => {
-    if (lastPayloadRef.current && !isThinking) {
-      setMessages((prev) => (prev[prev.length - 1]?.isLocal ? prev.slice(0, -1) : prev));
-      callOracleServer(lastPayloadRef.current);
-    }
-  }, [callOracleServer, isThinking]);
+  /** Keeps an answer that did not come from the chat, so later talks can refer to it. */
+  const rememberReading = useCallback(
+    (question: string, oracleMsg: OracleMessage, input: BirthInput, readingDossier: FortuneDossier) => {
+      const updated = appendArchiveRecord({ birthInput: input, dossier: readingDossier, question, oracleMsg });
+      setArchiveRecords(updated);
+      const user = latestContextRef.current.cloudUser;
+      if (user?.emailVerified && updated[0]) {
+        void createCloudArchiveRecord(user.uid, updated[0]).catch(() => undefined);
+      }
+    },
+    []
+  );
+
+  /** Asks for the reading of the day, once per person and day; later visits use the saved one. */
+  const requestDayReading = useCallback(
+    async (readingDossier: FortuneDossier, input: BirthInput, records: ArchiveRecord[]) => {
+      const saved = getSavedReading<DayReading>('day', input);
+      if (saved) {
+        setDayReading(saved);
+        return;
+      }
+      const request = dayRequestRef.current;
+      setIsDayLoading(true);
+      const surprises = findChartSurprises(readingDossier);
+      const reading = await loadDayReading(
+        {
+          dossier: readingDossier,
+          input,
+          pulse: buildDailyPulse(readingDossier),
+          records,
+          accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
+        },
+        surprises[pickSurpriseIndex(surprises.length, records)]
+      );
+      if (dayRequestRef.current !== request) return;
+      setIsDayLoading(false);
+      setDayReading(reading);
+      const message: OracleMessage = {
+        id: `day_${Date.now()}`,
+        sender: 'oracle',
+        text: joinDayReading(reading),
+        teaserQuestion: reading.question,
+        suggestedReplies: [reading.question],
+        horizon: 'today',
+        mood: 'mystic',
+        activeFocus: { aspectLabel: DAY_READING_LABEL },
+        isLocal: reading.isLocal,
+        localNotice: reading.isLocal
+          ? `${reading.notice} Bu metin haritandan cihazında derlendi.`
+          : undefined,
+      };
+      // Something may have been asked meanwhile; the reading still belongs before it.
+      setMessages((prev) => {
+        const rest = prev.filter((m) => !m.id.startsWith('day_'));
+        const firstNew = rest.findIndex((m) => !m.id.startsWith('restored_'));
+        const at = firstNew === -1 ? rest.length : firstNew;
+        return [...rest.slice(0, at), message, ...rest.slice(at)];
+      });
+      if (!reading.isLocal) {
+        rememberReading(
+          records.length === 0 ? FIRST_READING_LABEL : DAY_READING_LABEL,
+          message,
+          input,
+          readingDossier
+        );
+        if (voiceEnabled) handleSpeakMessage(message.id, message.text);
+      }
+    },
+    [handleSpeakMessage, rememberReading, voiceEnabled]
+  );
+
+  const requestCardReading = useCallback(
+    async (card: DailyCard, readingDossier: FortuneDossier, input: BirthInput) => {
+      const saved = getSavedReading<CardReading>('card', input);
+      if (saved) {
+        setCardReading(saved);
+        return;
+      }
+      const request = dayRequestRef.current;
+      setIsCardLoading(true);
+      const reading = await loadCardReading(
+        {
+          dossier: readingDossier,
+          input,
+          pulse: buildDailyPulse(readingDossier),
+          records: latestContextRef.current.archiveRecords,
+          accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
+        },
+        card
+      );
+      if (dayRequestRef.current !== request) return;
+      setIsCardLoading(false);
+      setCardReading(reading);
+      if (!reading.isLocal) {
+        rememberReading(
+          DAY_CARD_LABEL,
+          {
+            id: `card_${Date.now()}`,
+            sender: 'oracle',
+            text: `${card.card.nameTr}${card.isReversed ? ' (ters)' : ''}: ${reading.reading}`,
+            horizon: 'today',
+            activeFocus: { aspectLabel: DAY_CARD_LABEL },
+          },
+          input,
+          readingDossier
+        );
+      }
+    },
+    [rememberReading]
+  );
 
   const startWelcomeReading = useCallback(
     (nextDossier: FortuneDossier, nextInput?: BirthInput, nextArchive?: ArchiveRecord[]) => {
@@ -816,40 +960,37 @@ export const App: React.FC = () => {
       setActiveFocus(undefined);
       setActiveCards(undefined);
       setActiveSynastry(null);
+      setMessages(restoreMessagesFromArchive(targetArchive, 8));
 
-      if (targetArchive.length > 0) {
-        const restored = restoreMessagesFromArchive(targetArchive, 5);
-        setMessages(restored);
-        // Today's answers are already on screen; asking again would only spend the AI quota.
-        if (new Date(targetArchive[0].createdAt).toDateString() === new Date().toDateString()) {
-          return;
-        }
-        callOracleServer({
-          mode: 'chat',
-          userMessage:
-            'Tekrar geldim; arşivdeki önceki tespitlerimiz ile bugünkü güncel gökyüzü ve numeroloji verilerimi karşılaştır. Değişen ne, yeni yaklaşan ne varsa tekrar etmeden özetle.',
-          dossierText: nextDossier.promptDossierText,
-          history: restored.map((m) => ({ sender: m.sender, text: m.text })),
-          coveredTopics: targetArchive.map((a) => a.topicLabel || a.question).slice(0, 8),
-          birthInputOverride: targetInput,
-          dossierOverride: nextDossier,
-          archiveOverride: targetArchive,
-        });
-      } else {
-        setMessages([]);
-        callOracleServer({
-          mode: 'welcome',
-          dossierText: nextDossier.promptDossierText,
-          history: [],
-          coveredTopics: [],
-          birthInputOverride: targetInput,
-          dossierOverride: nextDossier,
-          archiveOverride: [],
-        });
-      }
+      dayRequestRef.current += 1;
+      setDayReading(null);
+      setIsDayLoading(false);
+      setCardReading(null);
+      setIsCardLoading(false);
+      void requestDayReading(nextDossier, targetInput, targetArchive);
+      const card = getDailyCard(`${nextDossier.personName}|${targetInput.birthDate}`);
+      setDailyCard(card);
+      if (card) void requestCardReading(card, nextDossier, targetInput);
     },
-    [callOracleServer]
+    [requestCardReading, requestDayReading]
   );
+
+  const handleRetryLast = () => {
+    if (isThinking || isDayLoading) return;
+    if (messages.at(-1)?.id.startsWith('day_')) {
+      void requestDayReading(dossier, birthInput, archiveRecords);
+      return;
+    }
+    if (!lastPayloadRef.current) return;
+    setMessages((prev) => (prev[prev.length - 1]?.isLocal ? prev.slice(0, -1) : prev));
+    void callOracleServer(lastPayloadRef.current);
+  };
+
+  const handleDrawDailyCard = () => {
+    const card = drawDailyCard(`${dossier.personName}|${birthInput.birthDate}`);
+    setDailyCard(card);
+    void requestCardReading(card, dossier, birthInput);
+  };
 
   const handleBirthRitualSubmit = (data: BirthInput, approx: boolean) => {
     playOrbChime();
@@ -857,12 +998,14 @@ export const App: React.FC = () => {
     setIsTimeApprox(approx);
     setHasStartedReading(true);
     setIsEditingBirth(false);
-    setActiveTab('chat');
+    setActiveTab('today');
     setTabHistory([]);
 
     const freshDossier = buildFortuneDossier(data, approx);
     const freshArchive = loadArchiveForProfile(data);
     setArchiveRecords(freshArchive);
+    setIsRevealing(!prefersStill);
+    window.scrollTo(0, 0);
     startWelcomeReading(freshDossier, data, freshArchive);
   };
 
@@ -976,12 +1119,23 @@ export const App: React.FC = () => {
     });
   };
 
+  const pulse = useMemo(() => buildDailyPulse(dossier), [dossier]);
+  const surprises = useMemo(() => findChartSurprises(dossier), [dossier]);
+  const accent = useMemo(() => accentForChart(dossier), [dossier]);
+  const endReveal = useCallback(() => setIsRevealing(false), []);
+
   const showingWorkspace = hasStartedReading && !isEditingBirth;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
   return (
-    <div className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip">
+    <div
+      className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip"
+      style={{ '--accent': accent } as React.CSSProperties}
+    >
       <StarfieldCanvas />
+      <AnimatePresence>
+        {isRevealing && <ChartReveal dossier={dossier} onDone={endReveal} />}
+      </AnimatePresence>
 
       {/* Subtle Midnight Emerald, Indigo & Amber Cosmic Glows */}
       <div
@@ -1099,6 +1253,23 @@ export const App: React.FC = () => {
               }
             >
               <OracleParlorView
+                key={isRevealing ? 'behind-reveal' : 'shown'}
+                todayProps={{
+                  pulse,
+                  surprises,
+                  surpriseIndex: pickSurpriseIndex(surprises.length, archiveRecords),
+                  reading: dayReading,
+                  isReadingLoading: isDayLoading,
+                  onRetryReading: () => void requestDayReading(dossier, birthInput, archiveRecords),
+                  card: dailyCard,
+                  cardReading,
+                  isCardLoading,
+                  onDrawCard: handleDrawDailyCard,
+                  onRetryCard: () => {
+                    if (dailyCard) void requestCardReading(dailyCard, dossier, birthInput);
+                  },
+                  onForgetFact: (fact) => setArchiveRecords(forgetToldFact(fact, birthInput)),
+                }}
                 activeTab={activeTab}
                 onChangeTab={handleSelectTab}
                 birthInput={birthInput}
@@ -1109,7 +1280,7 @@ export const App: React.FC = () => {
                 activeFocus={activeFocus}
                 activeCards={activeCards}
                 activeSynastry={activeSynastry}
-                isThinking={isThinking}
+                isThinking={isThinking || (isDayLoading && messages.length === 0)}
                 isSpeaking={isSpeaking}
                 speakingMsgId={speakingMsgId}
                 reminders={reminders}

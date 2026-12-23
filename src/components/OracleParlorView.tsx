@@ -16,6 +16,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
+import { TodayView, TodayViewProps } from './TodayView';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
 
 const FortuneTellerStage = lazy(() =>
@@ -100,6 +101,7 @@ import {
 
 
 interface OracleParlorViewProps {
+  todayProps: Omit<TodayViewProps, 'dossier' | 'records' | 'onAsk' | 'onOpenChat'>;
   activeTab: WorkspaceTabId;
   onChangeTab: (tab: WorkspaceTabId) => void;
   birthInput: BirthInput;
@@ -164,6 +166,7 @@ const YEAR_DOOR_PLAIN: Record<number, string> = {
 };
 
 export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
+  todayProps,
   activeTab,
   onChangeTab,
   birthInput,
@@ -676,6 +679,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             </div>
             <div className="lg:col-span-5 space-y-4 px-2.5 sm:px-0 pb-4 lg:pb-0">
               <CosmicBentoWidgets
+                onOpenToday={() => onChangeTab('today')}
                 dossier={dossier}
                 birthDate={birthInput.birthDate}
                 onAskDailyCard={(name, meaning) => {
@@ -695,6 +699,19 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       )}
 
       <ErrorBoundary resetKey={activeTab}>
+      {activeTab === 'today' && (
+        <TodayView
+          {...todayProps}
+          dossier={dossier}
+          records={archiveRecords}
+          onAsk={(question) => {
+            onChangeTab('chat');
+            onSendPrompt(question);
+          }}
+          onOpenChat={() => onChangeTab('chat')}
+        />
+      )}
+
       {/* TAB 3: Tarot Life Reading */}
       {activeTab === 'tarot' && (
         <Suspense fallback={<TabLoadingFallback />}>
@@ -822,6 +839,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           {/* Desktop Left Column: Glassmorphism Bento-Grid + Summary */}
           <aside className="hidden lg:block lg:col-span-5 space-y-4 lg:sticky lg:top-16">
             <CosmicBentoWidgets
+              onOpenToday={() => onChangeTab('today')}
               dossier={dossier}
               birthDate={birthInput.birthDate}
               onAskDailyCard={(name, meaning) =>
@@ -929,6 +947,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               {showMobileBento && (
                 <div className="lg:hidden px-2.5 pb-2.5 pt-1 border-t border-[#D4AF37]/12">
                   <CosmicBentoWidgets
+                    onOpenToday={() => onChangeTab('today')}
                     dossier={dossier}
                     birthDate={birthInput.birthDate}
                     onAskDailyCard={(name, meaning) => {

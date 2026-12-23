@@ -11,6 +11,7 @@ export const AI_ROUTES = new Set([
   '/api/mirror-stream',
   '/api/tarot-life',
   '/api/tarot-life-stream',
+  '/api/daily',
 ]);
 
 type RouteGroup = 'ai' | 'tts' | 'lookup';

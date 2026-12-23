@@ -30,6 +30,8 @@ export interface ArchiveRecord {
   predictionCue?: string;
   predictionDueDate?: string;
   tarotCardsSummary?: string;
+  /** What the person told about themself in this message. Kept on this device only. */
+  learnedFacts?: string[];
   liveSnapshot: ArchiveLiveSnapshot;
 }
 
@@ -45,6 +47,42 @@ export interface ArchiveComparisonReport {
 }
 
 const MAX_RECORDS_TOTAL = 240;
+
+/** Records the app made by itself; there is no question of the person's to show for them. */
+export const FIRST_READING_LABEL = 'İlk Harita & Geçmiş Tespiti';
+export const DAY_READING_LABEL = 'Günün okuması';
+export const DAY_CARD_LABEL = 'Günün kartı';
+export const OWN_LABELS = [FIRST_READING_LABEL, DAY_READING_LABEL, DAY_CARD_LABEL];
+
+const stems = (text: string) =>
+  (text.toLocaleLowerCase('tr-TR').match(/\p{L}{4,}/gu) ?? []).map((w) => w.slice(0, 4));
+
+/** Keeps only facts built from the person's own words, so a guess is never remembered as told. */
+export function keepToldFacts(facts: unknown, userMessage: string | undefined): string[] {
+  if (!Array.isArray(facts) || !userMessage) return [];
+  const said = new Set(stems(userMessage));
+  return facts
+    .filter((f): f is string => typeof f === 'string' && f.trim().length > 3)
+    .map((f) => f.trim().slice(0, 120))
+    .filter((f) => stems(f).filter((w) => said.has(w)).length >= Math.max(1, stems(f).length / 2))
+    .slice(0, 2);
+}
+
+/** Everything the person told so far, newest first, without repeats. */
+export function listToldFacts(records: ArchiveRecord[]): string[] {
+  return [...new Set(records.flatMap((r) => r.learnedFacts ?? []))].slice(0, 16);
+}
+
+export function forgetToldFact(fact: string, input: BirthInput): ArchiveRecord[] {
+  const key = buildProfileKey(input);
+  const updated = loadAllArchiveRecords().map((r) =>
+    r.profileKey === key && r.learnedFacts?.includes(fact)
+      ? { ...r, learnedFacts: r.learnedFacts.filter((f) => f !== fact) }
+      : r
+  );
+  saveAllArchiveRecords(updated);
+  return updated.filter((r) => r.profileKey === key);
+}
 
 export function buildProfileKey(input: BirthInput): string {
   const normName = (input.name || 'Misafir')
@@ -104,9 +142,9 @@ export function mergeArchiveRecordsFromCloud(
   const local = loadAllArchiveRecords();
   const byId = new Map<string, ArchiveRecord>();
   for (const r of [...cloudRecords, ...local]) {
-    if (!byId.has(r.id)) {
-      byId.set(r.id, r);
-    }
+    const cloudCopy = byId.get(r.id);
+    // The cloud does not store what the person told, so this device's list is kept.
+    byId.set(r.id, cloudCopy ? { ...cloudCopy, learnedFacts: r.learnedFacts } : r);
   }
   const merged = Array.from(byId.values())
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -122,8 +160,9 @@ export function appendArchiveRecord(params: {
   question: string;
   oracleMsg: OracleMessage;
   tarotCards?: DrawnCardState[];
+  learnedFacts?: string[];
 }): ArchiveRecord[] {
-  const { birthInput, dossier, question, oracleMsg, tarotCards } = params;
+  const { birthInput, dossier, question, oracleMsg, tarotCards, learnedFacts } = params;
   if (oracleMsg.isError || !oracleMsg.text.trim()) {
     return loadArchiveForProfile(birthInput);
   }
@@ -131,7 +170,7 @@ export function appendArchiveRecord(params: {
   const all = loadAllArchiveRecords();
   const key = buildProfileKey(birthInput);
   const now = new Date();
-  const cleanQuestion = question.trim() || 'İlk Harita & Geçmiş Tespiti';
+  const cleanQuestion = question.trim() || FIRST_READING_LABEL;
   const cleanAnswer = oracleMsg.text.trim();
 
   // Prevent duplicate identical entry back-to-back
@@ -178,6 +217,7 @@ export function appendArchiveRecord(params: {
         ? computeDueDateIso(oracleMsg.predictionDaysAhead)
         : undefined,
     tarotCardsSummary,
+    learnedFacts: learnedFacts?.length ? learnedFacts : undefined,
     liveSnapshot: buildLiveSnapshot(dossier),
   };
 
@@ -211,7 +251,7 @@ export function compareLiveStateWithArchive(
   void birthInput;
   const currentSnap = buildLiveSnapshot(dossier);
   const archivedQuestionsList = Array.from(
-    new Set(records.map((r) => r.question.trim()).filter(Boolean))
+    new Set(records.map((r) => r.question.trim()).filter((q) => q && !OWN_LABELS.includes(q)))
   );
   const archivedSuggestedRepliesList = Array.from(
     new Set(
@@ -310,10 +350,10 @@ export function buildArchiveAiMemory(
 
   const comparison = compareLiveStateWithArchive(dossier, records, birthInput);
   const recentFindings = records
-    .slice(0, 12)
+    .slice(0, 8)
     .map(
       (r, idx) =>
-        `${idx + 1}. [${r.dateLabelTr}${r.topicLabel ? ` · ${r.topicLabel}` : ''}] Soru: "${r.question.slice(0, 110)}" -> Verilen Tespit: "${r.answer.slice(0, 190)}"${
+        `${idx + 1}. [${r.dateLabelTr}${r.topicLabel ? ` · ${r.topicLabel}` : ''}] Soru: "${r.question.slice(0, 110)}" -> Verilen Tespit: "${r.answer.slice(0, 240)}"${
           r.predictionCue ? ` | Tahmin: "${r.predictionCue}"` : ''
         }`
     )
@@ -327,7 +367,13 @@ export function buildArchiveAiMemory(
     .map((q) => `- "${q}"`)
     .join('\n');
 
-  return `DANIŞANIN KAYITLI ARŞİV HAFIZASI (TOPLAM ${records.length} GEÇMİŞ TESPİT — ASLA UNUTMA VE TEKRARLAMA!):
+  const told = listToldFacts(records);
+  const toldBlock =
+    told.length > 0
+      ? `KİŞİNİN KENDİ ANLATTIKLARI (yalnız bunlar biliniyor, gerisini varsayma):\n${told.map((f) => `- ${f}`).join('\n')}\n\n`
+      : '';
+
+  return `${toldBlock}DANIŞANIN KAYITLI ARŞİV HAFIZASI (TOPLAM ${records.length} GEÇMİŞ TESPİT — ASLA UNUTMA VE TEKRARLAMA!):
 GÜNCEL VERİ × ARŞİV KARŞILAŞTIRMASI:
 ${comparison.continuitySummary}
 ${comparison.changesDetected.length > 0 ? comparison.changesDetected.map((c) => `- ${c}`).join('\n') : '- Aynı gün içindeki güncel devam.'}
@@ -346,7 +392,7 @@ export function restoreMessagesFromArchive(records: ArchiveRecord[], limit = 6):
   const recentAsc = [...records].slice(0, limit).reverse();
   const msgs: OracleMessage[] = [];
   for (const rec of recentAsc) {
-    if (rec.question && rec.question !== 'İlk Harita & Geçmiş Tespiti') {
+    if (rec.question && !OWN_LABELS.includes(rec.question)) {
       msgs.push({
         id: `restored_u_${rec.id}`,
         sender: 'user',
