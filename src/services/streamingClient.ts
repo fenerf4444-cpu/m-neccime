@@ -32,6 +32,16 @@ async function postWithRetry(url: string, payload: unknown, signal?: AbortSignal
   }
 }
 
+/** Sends one request and returns its JSON answer; a failure carries the server's own message. */
+export async function postJson<T>(url: string, payload: unknown): Promise<T> {
+  const res = await postWithRetry(url, payload);
+  const body = await res.json().catch(() => null);
+  if (!res.ok || !body) {
+    throw new Error(describeFailure(body ?? {}, 'Sunucu yanıt vermekte gecikti. Lütfen tekrar dene.'));
+  }
+  return body as T;
+}
+
 export interface SseCallbacks<TMeta = Record<string, unknown>> {
   onDelta: (textChunk: string, accumulated: string) => void;
   onDone: (fullText: string, meta: TMeta) => void;

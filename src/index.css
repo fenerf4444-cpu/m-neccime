@@ -207,3 +207,15 @@ input[type='range'].cosmic-slider::-moz-range-thumb {
 button, a, input, select {
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Lines standing in for a reading that is still being written */
+.reading-shimmer {
+  background: linear-gradient(90deg, rgba(244, 239, 224, 0.07) 25%, rgba(242, 214, 128, 0.24) 50%, rgba(244, 239, 224, 0.07) 75%);
+  background-size: 220% 100%;
+  animation: readingShimmer 1.8s linear infinite;
+}
+
+@keyframes readingShimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -40% 0; }
+}

@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FortuneDossier } from '../types';
-import { drawDailyCard, getDailyCard } from '../services/dailyCardService';
+import { getDailyCard } from '../services/dailyCardService';
 import { TarotCardVisual } from './TarotCardVisual';
 import { hapticFlip, hapticTick } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
@@ -11,6 +11,7 @@ interface CosmicBentoWidgetsProps {
   dossier: FortuneDossier;
   birthDate: string;
   onAskDailyCard: (cardName: string, meaning: string) => void;
+  onOpenToday: () => void;
   onOpenSynastry: () => void;
   onOpenChart?: () => void;
   onShareCard?: (payload: ShareCardPayload) => void;
@@ -45,6 +46,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
   dossier,
   birthDate,
   onAskDailyCard,
+  onOpenToday,
   onOpenSynastry,
   onOpenChart,
   onShareCard,
@@ -103,7 +105,11 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
           onClick={() => {
             hapticFlip();
             playTarotCardChime(dailyFlipped ? 0 : 3);
-            if (!dailyFlipped) setDrawn(drawDailyCard(profileKey));
+            // The card is drawn in one place, where it is also read.
+            if (!drawn) {
+              onOpenToday();
+              return;
+            }
             setDailyFlipped((prev) => !prev);
           }}
           className="perspective w-full flex items-center gap-2.5 text-left cursor-pointer group"

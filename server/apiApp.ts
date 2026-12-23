@@ -65,7 +65,7 @@ const READER_RULES = `Sen "Müneccime"sin: doğum haritası, gezegen geçişleri
 
 KANIT KURALLARI:
 - Söylediğin her şey dosyadaki bir veriye dayansın. Dosyada olmayan tarih, sayı, yerleşim, kart ya da olay yazma.
-- İlişkisi, işi, çocuğu olup olmadığı dosyada yazmaz; varsayma. Gerekirse iki durum için de geçerli yaz.
+- İlişkisini, işini, çocuğunu yalnız "KİŞİNİN KENDİ ANLATTIKLARI" bölümünde yazıyorsa biliyorsun. Orada yoksa varsayma; gerekirse iki durum için de geçerli yaz.
 - Harita eğilim ve zamanlama gösterir. Yaşanmış bir olayı biliyormuş gibi anlatma; "bu dönemde ... gündeme gelmiş olabilir" gibi yaz.
 - Bir etkinin süresi "etkin olduğu dönem"dir; açının yanındaki tarih en güçlü olduğu gündür. Geçmiş ve geleceği "BUGÜNÜN TARİHİ"ne göre ayır; tarih verirken yılını da yaz.
 - Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme.
@@ -94,7 +94,31 @@ DİĞER ALANLAR:
 - "teaserQuestion": cevabın açık bıraktığı konuyu soran tek cümle. "suggestedReplies": kişinin sana sorabileceği, 7 kelimeyi geçmeyen TAM 3 farklı soru.
 - "activeFocus": haritada gösterilecek ev numaraları, gezegen kimlikleri ve 2–4 kelimelik Türkçe başlık (terim içermesin).
 - "basisIds": cevabını dayandırdığın sinyallerin köşeli parantez içindeki kimlikleri (ör. "S1"); en fazla 3 tane.
-- Arşiv varsa önceki cevabı tekrarlama; değişeni söyle.`;
+- Arşiv varsa önceki cevabı tekrarlama; değişeni söyle. Soru eski bir konuşmayla ilgiliyse bunu bir cümleyle hatırlat ("Geçen konuşmamızda işini sormuştun" gibi).
+- "learnedFacts": kişinin SON mesajında kendisi hakkında açıkça söylediği kalıcı bilgi varsa, onun kelimeleriyle en fazla 2 kısa cümle ("İki yıldır evli", "Yeni bir iş arıyor"). Soru sormak bilgi vermek değildir; söylemediyse boş liste.`;
+
+const DAY_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+GÖREV: Kişi uygulamayı bugün ilk kez açtı. Ona bugünü ve haftasını kısa ve öz oku. Ekranda her alan ayrı yerde duruyor; aynı şeyi iki alanda söyleme, birbirine gönderme yapma.
+- Her cümlede gözle görülebilen bir sahne, davranış ya da iş olsun: kim, nerede, ne yapıyor. "Gerilim yaşayabilirsin", "verimli bir gün", "fırsatları değerlendir", "içsel huzursuzluk", "farkında ol" gibi herkese uyan sözleri kullanma.
+  Kötü: "Bugün ilişkilerindeki beklentiler arasında bir gerilim hissedebilirsin."
+  İyi: "Bugün birinin geç cevap vermesini kendine yorma; sen bugün her sessizliği beğenilmemek sanıyorsun."
+- Saat ve gün adını yalnız dosyadan al. DESTEK ve ZORLANMA satırındaki hazır cümleyi kopyalama; ne dediğini anla, bu kişiye göre yeniden söyle.
+- "opening": 2 ya da 3 cümle, en çok 45 kelime. İlk ziyaretse "HARİTASINDAKİ NADİR DURUM"dan yola çık: bunun günlük hayatta onu ele veren, dışarıdan bakan birinin bilemeyeceği bir davranışını söyle. Ekranda yazan cümleyi tekrarlama, onun devamını getir. Geri geldiyse önceki konuşmasına ya da anlattığı bir şeye bağlan ve bugün neyin değiştiğini söyle.
+- "today": 2 cümle, en çok 40 kelime. Bugünün en güçlü etkisi onun hangi yanına dokunuyor, gün içinde nasıl görünür. Gün zorsa zor de.
+- "open": BUGÜN satırındaki DESTEK'ten çıkan, bugün yapabileceği tek somut iş, tek cümle. Destek saat aralığıyla verilmişse saati yaz.
+- "careful": BUGÜN satırındaki ZORLANMA'dan çıkan, bugün yapmaması gereken tek somut iş, tek cümle. Saat aralığı verilmişse saati yaz.
+- "week": 2 cümle, en çok 40 kelime. "EN İYİ GÜN" ne için iyi, "EN ZOR GÜN" ne için zor; gün adını yaz.
+- "nameLine": tek cümle. İsminden çıkan sayının haritasındaki bir özellikle uyuştuğunu ya da çeliştiğini günlük hayattan söyle; sayıyı yaz.
+- "question": bu okumanın açık bıraktığı, kişinin sana sormak isteyeceği tek kısa soru; kişinin ağzından, bugünkü okumadaki konuya özel.`;
+
+const CARD_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+GÖREV: Kişi günün tek kartını çekti. Kartı bugünle ve onun haritasıyla birlikte oku. Kitaptaki tanımı tekrarlama; kartın resmindeki tek bir ayrıntıyı onun bugünkü durumuna bağla. Ters kart, konunun tıkanan ya da içeride kalan hâlidir.
+- "reading": 3 cümle, en çok 55 kelime. Kart bugün onun hangi konusuna işaret ediyor, neden, ve gün nasıl bir yöne eğiliyor. İyi de olsa kötü de olsa açık söyle.
+- "doToday": bugün yapacağı tek somut şey, tek cümle.
+- "avoid": bugün yapmaması gereken tek somut şey, tek cümle.
+- "sign": gün bitmeden "çıktı" ya da "çıkmadı" diyebileceği, etkilerden gelen küçük bir işaret, tek cümle. "olabilir" diliyle yaz.`;
 
 const MIRROR_SYSTEM_INSTRUCTION = `${READER_RULES}
 
@@ -469,6 +493,11 @@ const ORACLE_RESPONSE_SCHEMA = {
       type: 'array',
       items: { type: 'string' },
       description: 'Cevabın dayandığı sinyal kimlikleri, örn. S1. En fazla 3.',
+    },
+    learnedFacts: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Kişinin son mesajında kendisi hakkında açıkça söylediği kalıcı bilgiler, en fazla 2. Yoksa boş.',
     },
     tarotConfirmationNeeded: {
       type: 'boolean',
@@ -879,6 +908,7 @@ export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerR
           ? parsed.suggestedReplies.slice(0, 4)
           : [],
         basisIds: Array.isArray(parsed.basisIds) ? parsed.basisIds.slice(0, 3) : [],
+        learnedFacts: Array.isArray(parsed.learnedFacts) ? parsed.learnedFacts.slice(0, 2) : [],
         activeFocus: parsed.activeFocus || undefined,
         tarotConfirmationNeeded: Boolean(parsed.tarotConfirmationNeeded),
         tarotConfirmationReason: parsed.tarotConfirmationReason || undefined,
@@ -1192,6 +1222,85 @@ function parseOracleBody(raw: unknown): OracleRequestBody {
   };
 }
 
+interface DailyRequestBody {
+  mode: 'day' | 'card';
+  isFirstVisit: boolean;
+  dossierText: string;
+  pulseText: string;
+  /** The rare trait shown on screen (day) or the drawn card with its links to the chart (card). */
+  subject: string;
+  archiveMemory?: string;
+  accuracyCalibration?: string;
+}
+
+export function parseDailyBody(raw: unknown): DailyRequestBody {
+  const b = asRecord(raw);
+  const { dossierText, archiveMemory, accuracyCalibration } = parseSharedContext(b);
+  return {
+    mode: b.mode === 'card' ? 'card' : 'day',
+    isFirstVisit: b.isFirstVisit === true,
+    dossierText,
+    archiveMemory,
+    accuracyCalibration,
+    pulseText: cleanText(b.pulseText, 6000),
+    subject: cleanText(b.subject, 3000),
+  };
+}
+
+const DAILY_FIELDS = {
+  day: ['opening', 'today', 'open', 'careful', 'week', 'nameLine', 'question'],
+  card: ['reading', 'doToday', 'avoid', 'sign'],
+} as const;
+
+/** The short reading of the day, or of the day's card. One request each per person and day. */
+export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerResult> {
+  const ai = createGeminiClient();
+  if (!ai) return aiUnavailable();
+  if (!body.dossierText || !body.pulseText || !body.subject) {
+    return { status: 400, json: { error: 'Günün okuması için harita verisi eksik.' } };
+  }
+
+  const fields = DAILY_FIELDS[body.mode];
+  const input = [
+    `KİŞİNİN DOSYASI (hesaplanmış veri):\n${body.dossierText}`,
+    body.pulseText,
+    body.subject,
+    body.accuracyCalibration,
+    body.archiveMemory,
+    body.mode === 'day'
+      ? `GÖREV:\n${body.isFirstVisit ? 'Bu onun ilk ziyareti.' : 'Daha önce geldi; arşivi kullan.'}`
+      : 'GÖREV:\nÇekilen kartı oku.',
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  try {
+    const parsed = await callFastStructuredInteraction(
+      ai,
+      body.mode === 'day' ? DAY_SYSTEM_INSTRUCTION : CARD_SYSTEM_INSTRUCTION,
+      input,
+      {
+        type: 'object',
+        properties: Object.fromEntries(fields.map((f) => [f, { type: 'string' }])),
+        required: [...fields],
+      }
+    );
+    const reading = Object.fromEntries(
+      fields.map((f) => [f, typeof parsed[f] === 'string' ? (parsed[f] as string).trim() : ''])
+    );
+    // The main text can be emptied by the date check; the app then shows its own reading.
+    if (!reading[fields[0]]) throw new Error('UNAVAILABLE: empty daily reading');
+    return { status: 200, json: reading };
+  } catch (err: unknown) {
+    console.error('Daily Gemini error:', err);
+    return aiErrorResult(
+      err,
+      'Müneccime şu an çok yoğun. Biraz sonra tekrar dene.',
+      'Günün okuması hazırlanırken bir sorun oluştu.'
+    );
+  }
+}
+
 const POST_ROUTES = new Set([...AI_ROUTES, '/api/tts']);
 
 interface ApiCall {
@@ -1253,6 +1362,8 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
       return handleOracle(parseOracleBody(raw));
     case '/api/oracle-stream':
       return handleStream('oracle', parseOracleBody(raw));
+    case '/api/daily':
+      return handleDaily(parseDailyBody(raw));
     case '/api/mirror':
       return handleMirror(parseMirrorBody(raw));
     case '/api/mirror-stream':
@@ -1531,7 +1642,7 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
     if (!isNonEmptyString(b.dossierText)) {
       return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
     }
-    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kişiye söylenecek üç paragrafı düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kişiye söylenecek üç paragrafı düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"learnedFacts":[],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
     return {
       system: SYSTEM_INSTRUCTION + formatNote,
       input: `KİŞİNİN DOSYASI (hesaplanmış veri):\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${

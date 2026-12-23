@@ -1,4 +1,7 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
+import { Layers, LayoutGrid, LucideIcon, MessageCircle, Orbit, Sun } from 'lucide-react';
+import iconTodayImg from '../assets/optimized/collage_sun_tarot.webp';
 import iconOracleImg from '../assets/optimized/nav_icon_oracle.webp';
 import iconChartImg from '../assets/optimized/nav_icon_chart.webp';
 import iconTarotImg from '../assets/optimized/nav_icon_tarot.webp';
@@ -10,6 +13,7 @@ import { playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
 
 export type WorkspaceTabId =
+  | 'today'
   | 'chat'
   | 'stage'
   | 'tarot'
@@ -26,8 +30,8 @@ export interface WorkspaceTabDef {
   imgSrc: string;
 }
 
-// Exact order: Fal -> Harita (2nd) -> Tarot (3rd) -> Zaman -> Sistem -> Ünlü -> Arşiv (Last)
 export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
+  { id: 'today', desktopLabel: 'Bugün', mobileLabel: 'Bugün', imgSrc: iconTodayImg },
   { id: 'chat', desktopLabel: 'Fal Odası', mobileLabel: 'Fal', imgSrc: iconOracleImg },
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
   { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg },
@@ -36,6 +40,15 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg },
   { id: 'archive', desktopLabel: 'Arşiv', mobileLabel: 'Arşiv', imgSrc: iconArchiveImg },
 ];
+
+/** Always within reach of the thumb; the rest opens from "Keşfet". */
+const MAIN_TABS: { id: WorkspaceTabId; label: string; Icon: LucideIcon }[] = [
+  { id: 'today', label: 'Bugün', Icon: Sun },
+  { id: 'chat', label: 'Fal', Icon: MessageCircle },
+  { id: 'tarot', label: 'Tarot', Icon: Layers },
+  { id: 'stage', label: 'Harita', Icon: Orbit },
+];
+const MORE_TABS = PRIMARY_WORKSPACE_TABS.filter((t) => !MAIN_TABS.some((m) => m.id === t.id));
 
 interface BottomNavBarProps {
   activeTab: WorkspaceTabId;
@@ -50,62 +63,110 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   archiveCount,
   onSelectTab,
 }) => {
-  return (
-    <nav
-      role="tablist"
-      aria-label="Mobil Alt Menü"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-[#D4AF37]/24 bg-[#060C11]/92 backdrop-blur-xl pb-safe shadow-[0_-10px_28px_-10px_rgba(0,0,0,0.88)]"
-    >
-      <div className="grid grid-cols-7">
-        {PRIMARY_WORKSPACE_TABS.map((tab) => {
-          const isActive = !isEditingBirth && activeTab === tab.id;
-          const badge = tab.id === 'archive' && archiveCount > 0 ? archiveCount : undefined;
+  const [showMore, setShowMore] = useState(false);
+  const isMoreActive = !isEditingBirth && MORE_TABS.some((t) => t.id === activeTab);
 
-          return (
-            <button
-              key={tab.id}
+  const select = (id: WorkspaceTabId) => {
+    hapticTick();
+    playAstrolabeTick('house');
+    setShowMore(false);
+    onSelectTab(id);
+  };
+  const buttonClass = (active: boolean) =>
+    `relative h-[54px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+      active ? 'text-[#F2D680]' : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
+    }`;
+  const marker = (
+    <motion.span
+      layoutId="nav-marker"
+      aria-hidden="true"
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+      className="absolute top-0 inset-x-5 h-[2px] rounded-full bg-[#F2D680]"
+    />
+  );
+
+  return (
+    <div className="lg:hidden">
+      <AnimatePresence>
+        {showMore && (
+          <>
+            <motion.button
               type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                hapticTick();
-                playAstrolabeTick('house');
-                onSelectTab(tab.id);
-              }}
-              className={`relative h-[54px] px-0.5 pt-1 pb-0.5 flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold transition-colors cursor-pointer ${
-                isActive
-                  ? 'text-[#F2D680] bg-[#D4AF37]/12'
-                  : 'text-[#8F9699] hover:text-[#F4EFE0]'
-              }`}
+              aria-label="Menüyü kapat"
+              onClick={() => setShowMore(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-30 bg-[#05090D]/75 cursor-pointer"
+            />
+            <motion.div
+              id="nav-more"
+              initial={{ y: '100%' }}
+              animate={{ y: 0 }}
+              exit={{ y: '100%' }}
+              transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+              className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl bg-[#0C161C] px-4 pt-5 pb-[calc(70px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2"
             >
-              {isActive && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 inset-x-1.5 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#F2D680] to-transparent"
-                />
-              )}
-              <img
-                src={tab.imgSrc}
-                alt={tab.mobileLabel}
-                referrerPolicy="no-referrer"
-                className={`w-[26px] h-[26px] rounded-lg object-cover shrink-0 transition-transform duration-150 border ${
-                  isActive
-                    ? 'border-[#F2D680] scale-105 shadow-[0_0_12px_rgba(212,175,55,0.55)]'
-                    : 'border-[#D4AF37]/25 opacity-85'
-                }`}
-              />
-              <span className="truncate max-w-full leading-none tracking-tight">
-                {tab.mobileLabel}
-              </span>
-              {badge && (
-                <span className="absolute top-0.5 right-0.5 min-w-[14px] h-3.5 px-1 rounded-full bg-[#D4AF37] text-[#060A0E] text-[9px] font-bold flex items-center justify-center leading-none">
-                  {badge}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-    </nav>
+              {MORE_TABS.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => select(tab.id)}
+                  className={`min-h-16 px-3 rounded-2xl flex items-center gap-3 text-left text-[15px] font-semibold cursor-pointer ${
+                    activeTab === tab.id ? 'bg-[#D4AF37]/16 text-[#F2D680]' : 'text-[#F4EFE0] hover:bg-[#F4EFE0]/6'
+                  }`}
+                >
+                  <img src={tab.imgSrc} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
+                  <span>
+                    {tab.desktopLabel}
+                    {tab.id === 'archive' && archiveCount > 0 && (
+                      <span className="block text-xs font-medium text-[#9AA2A5]">{archiveCount} kayıt</span>
+                    )}
+                  </span>
+                </button>
+              ))}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      <nav
+        aria-label="Alt menü"
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-[#D4AF37]/24 bg-[#060C11]/95 backdrop-blur-xl pb-safe"
+      >
+        <div className="grid grid-cols-5">
+          {MAIN_TABS.map(({ id, label, Icon }) => {
+            const isActive = !isEditingBirth && activeTab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => select(id)}
+                className={buttonClass(isActive)}
+              >
+                {isActive && marker}
+                <Icon className="w-[22px] h-[22px]" strokeWidth={isActive ? 2.2 : 1.7} />
+                {label}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-expanded={showMore}
+            aria-controls="nav-more"
+            onClick={() => {
+              hapticTick();
+              setShowMore((open) => !open);
+            }}
+            className={buttonClass(isMoreActive || showMore)}
+          >
+            {isMoreActive && marker}
+            <LayoutGrid className="w-[22px] h-[22px]" strokeWidth={isMoreActive ? 2.2 : 1.7} />
+            Keşfet
+          </button>
+        </div>
+      </nav>
+    </div>
   );
 };
