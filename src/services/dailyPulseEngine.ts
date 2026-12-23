@@ -135,7 +135,8 @@ function windowsAround(dossier: FortuneDossier, from: Date): TransitWindow[] {
 }
 
 export function buildDailyPulse(dossier: FortuneDossier, now = new Date()): DailyPulse {
-  const windows = windowsAround(dossier, startOfDay(now));
+  // Hours that are already over are no use to someone reading in the evening.
+  const windows = windowsAround(dossier, startOfDay(now)).filter((w) => w.end > now);
   const week = Array.from({ length: 7 }, (_, i) => buildDay(windows, addDays(now, i)));
   // Today is told on its own, so the best and the hardest day are looked for after it.
   const strongest = (sign: 1 | -1) =>
@@ -221,6 +222,7 @@ export function linkCardToDay(
   const dayStart = startOfDay(now);
   const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
   const hits = windowsAround(dossier, dayStart)
+    .filter((w) => w.end > now)
     .map((w) => ({ w, strength: strengthOn(w, dayStart, dayEnd) }))
     .filter((x) => x.strength > 0)
     .sort((a, b) => b.strength - a.strength);
