@@ -84,6 +84,17 @@ describe('daily pulse', () => {
     }
   });
 
+  it('leaves out hours that are already over', () => {
+    const late = new Date('2026-12-23T22:00:00+03:00');
+    for (const d of DATES) {
+      const { today } = buildDailyPulse(dossierOf(birth(d)), late);
+      for (const line of [today.open, today.careful]) {
+        const end = line?.when.match(/–(\d{2}):/)?.[1];
+        if (end) expect(Number(end)).toBeGreaterThanOrEqual(late.getHours());
+      }
+    }
+  });
+
   it('differs between two charts on the same day', () => {
     const other = buildDailyPulse(dossierOf(birth('1978-11-02')), NOW);
     expect(describePulseForAi(other)).not.toBe(describePulseForAi(pulse));
