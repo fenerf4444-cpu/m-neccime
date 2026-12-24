@@ -23,6 +23,7 @@ import {
   readSystemToday,
   readTrigrams,
 } from '../services/systemInsightEngine';
+import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
 import { ChartSigil } from './ChartSigil';
@@ -46,7 +47,8 @@ interface SystemsHubViewProps {
   pulse: DailyPulse;
   isThinking: boolean;
   onEnneagramUpdated: () => void;
-  onAskOracle: (prompt: string) => void;
+  /** `facts` go to the AI only; the chat shows the question alone. */
+  onAskOracle: (prompt: string, facts?: string) => void;
 }
 
 const PRIMARY =
@@ -485,7 +487,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
               <button
                 type="button"
                 disabled={isThinking}
-                onClick={() => onAskOracle(`${cast.promptSummary}\nBu sonucu doğum haritamla birleştir ve sorumu 3 kısa cümlede cevapla.`)}
+                onClick={() => onAskOracle(
+                    `I Ching’e “${cast.question}” diye sordum, ${cast.primary.number}. ${cast.primary.nameTr} çıktı. Haritamla birlikte ne diyor?`,
+                    describeCastForAi(cast.promptSummary)
+                  )}
                 className={PRIMARY}
               >
                 Haritamla birlikte yorumla

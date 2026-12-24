@@ -166,6 +166,8 @@ interface OracleCallPayload {
   dossierText: string;
   tarotSummary?: string;
   synastrySummary?: string;
+  /** Results the question is about that are not in the chart, such as a cast hexagram. */
+  extraFacts?: string;
   history: { sender: 'oracle' | 'user'; text: string }[];
   coveredTopics: string[];
   attachedCards?: DrawnCardState[];
@@ -689,12 +691,12 @@ export const App: React.FC = () => {
       const activeArchive = payload.archiveOverride ?? latestContextRef.current.archiveRecords;
       const archiveMemory = buildArchiveAiMemory(activeDossier, activeArchive, activeBirth);
       const accuracyCalibration = buildAccuracyAiCalibration(latestContextRef.current.reminders);
-      const expertBlock = buildReadingFocus(
-        activeDossier,
-        activeBirth,
-        payload.userMessage ?? '',
-        payload.attachedCards
-      );
+      const expertBlock = [
+        payload.extraFacts,
+        buildReadingFocus(activeDossier, activeBirth, payload.userMessage ?? '', payload.attachedCards),
+      ]
+        .filter(Boolean)
+        .join('\n\n');
 
       const msgId = `oracle_${Date.now()}`;
       const session = sessionRef.current;
@@ -1157,7 +1159,8 @@ export const App: React.FC = () => {
     userText: string,
     focusHorizon?: OracleTimeHorizon,
     tarotCards?: DrawnCardState[],
-    synastrySummary?: string
+    synastrySummary?: string,
+    extraFacts?: string
   ) => {
     const userMsg: OracleMessage = {
       id: `user_${Date.now()}`,
@@ -1208,6 +1211,7 @@ export const App: React.FC = () => {
       dossierText: dossier.promptDossierText,
       tarotSummary,
       synastrySummary,
+      extraFacts,
       history: nextHistory,
       coveredTopics,
       attachedCards: tarotCards,

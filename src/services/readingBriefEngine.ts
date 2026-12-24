@@ -3,6 +3,7 @@ import type { BirthInput, DrawnCardState, FortuneDossier, PlanetId, PlanetPositi
 import { calculateJulianDay, getPlanetLongitude, normalizeDegrees } from './astronomyEngine';
 import { analyzeTarotResonance } from './deepSynthesisEngine';
 import { readQuestion, signalsAbout, spanForecast, type Topic } from './localQuestionEngine';
+import { describeSystemsForAi } from './systemFacts';
 import { formatDayTr, getNatalPoints, HOUSE_AREA, type PersonalSignal } from './personalSignalEngine';
 
 /**
@@ -221,6 +222,7 @@ export function buildReadingFocus(
     topic
       ? `SORUNUN KONUSU: ${topic.label}\n${topicFacts(dossier, topic).join('\n')}`
       : 'SORUNUN KONUSU: genel',
+    describeSystemsForAi(dossier, question),
     about.length > 0
       ? `BU SORU İÇİN ÖNCELİKLİ SİNYALLER: ${about.slice(0, 5).map((s) => `[${s.id}]`).join(' ')}`
       : '',

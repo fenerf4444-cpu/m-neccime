@@ -8,6 +8,7 @@ import { buildNumerologyDossier, explainNumerology } from '../src/services/numer
 import {
   ebcedToday, explainEbced, explainEnneagram, explainHumanDesign, findSkyChannel, readCross, readSystemToday, readTrigrams,
 } from '../src/services/systemInsightEngine';
+import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { SAMPLE_INPUT } from './fixtures/person';
 
 const NOW = new Date('2026-12-24T12:00:00+03:00');
@@ -84,5 +85,17 @@ describe('6 Sistem', () => {
   it('reads the halves of a hexagram from the bottom up', () => {
     const { lower, upper } = readTrigrams([7, 9, 7, 8, 6, 8]);
     expect([lower.name, upper.name]).toEqual(['Gök', 'Yer']);
+  });
+
+  it('hands the AI the results a question is about, and only those', () => {
+    const dossier = buildFortuneDossier(SAMPLE_INPUT);
+    const focus = (q: string, d = dossier) => buildReadingFocus(d, SAMPLE_INPUT, q);
+    expect(focus('Human Design profilime göre ne yapmalıyım?')).toContain(`tip ${dossier.humanDesign.energyType}`);
+    expect(focus('Enneagram tipim ne diyor?')).toContain('testi öner');
+    expect(focus('İsmimin ebced sayısı ne?')).toContain(`isim toplamı ${dossier.ebced.kebirTotal}`);
+    expect(focus('Altı sistemi birlikte yorumla').match(/^- (Human Design|Enneagram|Ebced|Numeroloji):/gm)).toHaveLength(4);
+    expect(focus('Aşk hayatım nasıl olacak?')).not.toContain('SORULAN SİSTEMLERİN');
+    const noTime = buildFortuneDossier({ ...SAMPLE_INPUT, timeUnknown: true }, true);
+    expect(focus('Human Design profilim ne?', noTime)).toContain('hesaplanamadı');
   });
 });
