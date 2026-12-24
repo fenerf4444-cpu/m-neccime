@@ -30,6 +30,9 @@ describe('Önce bana sor', () => {
   it('leaves health, law, bets and danger to the people who can help', () => {
     expect(redirectFor('Kendime zarar vermek istiyorum')).toContain('112');
     expect(redirectFor('İlacı bırakayım mı?')).toContain('doktor');
+    expect(redirectFor('Sağlığım nasıl olacak?')).toContain('doktor');
+    expect(redirectFor('Sağlık durumum düzelir mi?')).toContain('doktor');
+    expect(redirectFor('Bu ilişki sağlıklı mı?')).toBeNull();
     expect(redirectFor('Bitcoin alayım mı?')).toContain('evet ya da hayır demiyorum');
     expect(redirectFor('Eşimden boşanayım mı?')).toContain('avukat');
     expect(redirectFor('Hissettiklerimi ona söyleyeyim mi?')).toBeNull();

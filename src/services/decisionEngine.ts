@@ -67,7 +67,7 @@ const NOT_FOR_A_CHART: [RegExp, string][] = [
     'Güvenliğin haritadan önce gelir. Tehlikedeysen 112\'yi ara. ALO 183 Sosyal Destek Hattı günün her saati açık.',
   ],
   [
-    /ilaç|ilac|ameliyat|tedavi|doktor|hamile|kürtaj|hastal|teşhis|aşı ol|diyet|bebek aldır/,
+    /ilaç|ilac|ameliyat|tedavi|doktor|hamile|kürtaj|hastal|teşhis|aşı ol|diyet|bebek aldır|sa[ğg]l[ıi]([ğg]|k(?![lç]))/,
     'Sağlık kararını harita vermez. Bunu doktorunla konuş; istersen o konuşmaya hazırlanman için uygun bir zaman sorabilirsin.',
   ],
   [

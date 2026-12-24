@@ -5,6 +5,7 @@ import { FortuneDossier } from '../types';
 import { ArchiveRecord, OWN_LABELS, listToldFacts } from '../services/archiveMemoryService';
 import { ChartSurprise, describeRarity } from '../services/chartSurpriseEngine';
 import { DailyCard } from '../services/dailyCardService';
+import { strongestElement } from '../services/chartElement';
 import { DailyPulse, DayTone, linkCardToDay } from '../services/dailyPulseEngine';
 import { DecisionResult } from '../services/decisionEngine';
 import { LoggedPrediction, duePredictions } from '../services/predictionLogService';
@@ -25,14 +26,7 @@ const ELEMENT_ACCENT: Record<string, string> = {
 };
 
 export function accentForChart(dossier: FortuneDossier): string {
-  const weights: Record<string, number> = {};
-  for (const p of dossier.westernChart.planets) {
-    const weight = p.id === 'sun' || p.id === 'moon' ? 2 : ['mercury', 'venus', 'mars'].includes(p.id) ? 1 : 0;
-    if (dossier.isTimeApproximate && p.id === 'moon') continue;
-    weights[p.tropicalSign.element] = (weights[p.tropicalSign.element] ?? 0) + weight;
-  }
-  const strongest = Object.entries(weights).sort((a, b) => b[1] - a[1])[0]?.[0];
-  return ELEMENT_ACCENT[strongest] ?? '#F2D680';
+  return ELEMENT_ACCENT[strongestElement(dossier)] ?? '#F2D680';
 }
 
 export interface TodayViewProps {

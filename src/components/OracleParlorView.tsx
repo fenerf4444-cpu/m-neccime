@@ -141,7 +141,8 @@ interface OracleParlorViewProps {
     userMessage: string,
     horizon?: OracleTimeHorizon,
     tarotCards?: DrawnCardState[],
-    synastrySummary?: string
+    synastrySummary?: string,
+    extraFacts?: string
   ) => void;
   onSpeakMessage: (msgId: string, fullText: string) => void;
   onStopSpeaking: () => void;
@@ -760,11 +761,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           <SystemsHubView
             birthInput={birthInput}
             dossier={dossier}
+            pulse={todayProps.pulse}
             isThinking={isThinking}
             onEnneagramUpdated={() => onEnneagramUpdated?.()}
-            onAskOracle={(prompt) => {
+            onAskOracle={(prompt, facts) => {
               onChangeTab('chat');
-              onSendPrompt(prompt, 'overview');
+              onSendPrompt(prompt, 'overview', undefined, undefined, facts);
             }}
           />
         </Suspense>

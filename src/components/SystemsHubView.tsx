@@ -1,55 +1,151 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check } from 'lucide-react';
 import { BirthInput, FortuneDossier } from '../types';
-import { HD_CENTER_NAMES_TR } from '../services/humanDesignEngine';
+import { HD_CENTER_GUIDE, SIGN_ROLES, SYSTEM_GUIDES, SystemId } from '../data/systemGuides';
+import type { DailyPulse } from '../services/dailyPulseEngine';
+import { redirectFor } from '../services/decisionEngine';
 import { calculateEbced } from '../services/ebcedEngine';
 import {
   ENNEAGRAM_QUIZ_STEPS,
+  ENNEAGRAM_TYPES,
   saveEnneagram,
   scoreEnneagramQuiz,
 } from '../services/enneagramEngine';
+import { HD_CENTER_NAMES_TR } from '../services/humanDesignEngine';
 import { castIChingReading, IChingReading } from '../services/iChingEngine';
+import { explainNumerology } from '../services/numerologyEngine';
+import {
+  PACE_LABEL,
+  explainEbced,
+  explainEnneagram,
+  explainHumanDesign,
+  readCross,
+  readSystemToday,
+  readTrigrams,
+} from '../services/systemInsightEngine';
+import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
-import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
-import { ChevronRight, RefreshCw, Check } from 'lucide-react';
+import { ChartSigil } from './ChartSigil';
+import { BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
-type SystemSubTab = 'overview' | 'hd' | 'enneagram' | 'ebced' | 'iching';
+type SubTab = 'overview' | SystemId;
+
+/** Pictures appear as soon as their file is in the folder; without one the screen simply starts with text. */
+const PICTURES = import.meta.glob<string>('../assets/systems/system-*.webp', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const pictureOf = (id: SubTab): string | undefined => PICTURES[`../assets/systems/system-${id}.webp`];
+
+const guideOf = (id: SystemId) => SYSTEM_GUIDES.find((g) => g.id === id)!;
 
 interface SystemsHubViewProps {
   birthInput: BirthInput;
   dossier: FortuneDossier;
+  pulse: DailyPulse;
   isThinking: boolean;
   onEnneagramUpdated: () => void;
-  onAskOracle: (prompt: string) => void;
+  /** `facts` go to the AI only; the chat shows the question alone. */
+  onAskOracle: (prompt: string, facts?: string) => void;
 }
+
+const PRIMARY =
+  'min-h-12 px-5 rounded-full bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[15px] font-bold cursor-pointer disabled:opacity-40';
+const FIELD =
+  'w-full h-14 px-5 rounded-full bg-[#F4EFE0]/8 text-base text-[#F4EFE0] placeholder:text-[#9AA2A5] outline-none focus:ring-2 focus:ring-[#D4AF37]';
+
+const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <section className="space-y-4">
+    <h3 className="font-retro text-[22px] leading-snug font-semibold text-[#F4EFE0]">{title}</h3>
+    {children}
+  </section>
+);
+
+const More: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <details className="border-t border-[#D4AF37]/20 last:border-b">
+    <summary className="min-h-13 py-3.5 cursor-pointer text-[15px] font-semibold text-[var(--accent)]">{label}</summary>
+    <div className="pb-5 space-y-3 text-[15px] leading-relaxed text-[#D8D2C2] max-w-prose">{children}</div>
+  </details>
+);
+
+interface Fact {
+  term: string;
+  value?: string | number;
+  text: string;
+  color?: string;
+}
+
+const Facts: React.FC<{ items: Fact[] }> = ({ items }) => (
+  <dl className="divide-y divide-[#D4AF37]/16">
+    {items.map((f) => (
+      <div key={f.term} className="py-3.5 first:pt-0 space-y-1">
+        <dt className="flex items-baseline justify-between gap-4 text-sm font-semibold" style={{ color: f.color ?? '#F2D680' }}>
+          <span>{f.term}</span>
+          {f.value !== undefined && <span className="text-right text-[#FFF8E3]">{f.value}</span>}
+        </dt>
+        <dd className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{f.text}</dd>
+      </div>
+    ))}
+  </dl>
+);
+
+/** Fades into the page, so any picture sits on the dark ground without a frame. */
+const Picture: React.FC<{ id: SubTab }> = ({ id }) => {
+  const src = pictureOf(id);
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      alt=""
+      width={1200}
+      height={800}
+      className="block w-full aspect-[3/2] lg:rounded-2xl object-cover [mask-image:linear-gradient(to_bottom,black_62%,transparent)]"
+    />
+  );
+};
 
 export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   birthInput,
   dossier,
+  pulse,
   isThinking,
   onEnneagramUpdated,
   onAskOracle,
 }) => {
-  const [subTab, setSubTab] = useState<SystemSubTab>('overview');
-  const [ebcedCustomQuery, setEbcedCustomQuery] = useState('');
+  const [subTab, setSubTab] = useState<SubTab>('overview');
+  const [word, setWord] = useState('');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizSaved, setQuizSaved] = useState(false);
+  const [question, setQuestion] = useState('');
+  const [redirect, setRedirect] = useState<string | null>(null);
+  const [cast, setCast] = useState<IChingReading | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
 
-  const [iChingQuestion, setIChingQuestion] = useState('');
-  const [iChingReading, setIChingReading] = useState<IChingReading | null>(null);
+  const { humanDesign: hd, enneagram: en, numerology: num, isTimeApproximate } = dossier;
+  const cross = useMemo(() => readCross(dossier), [dossier]);
+  const wordResult = useMemo(() => (word.trim() ? calculateEbced(word) : null), [word]);
+  const eb = wordResult ?? dossier.ebced;
+  const today = subTab === 'overview' ? null : readSystemToday(subTab, dossier, pulse);
 
-  const customEbced = useMemo(
-    () => (ebcedCustomQuery.trim() ? calculateEbced(ebcedCustomQuery.trim()) : null),
-    [ebcedCustomQuery]
-  );
+  useEffect(() => {
+    const tabs = tabsRef.current;
+    const active = tabs?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (tabs && active) tabs.scrollLeft = active.offsetLeft - (tabs.clientWidth - active.clientWidth) / 2;
+  }, [subTab]);
 
-  const hd = dossier.humanDesign;
-  const en = dossier.enneagram;
-  const eb = dossier.ebced;
-  const num = dossier.numerology;
+  const open = (id: SubTab) => {
+    hapticTick();
+    playAstrolabeTick('house');
+    setSubTab(id);
+    const top = topRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) window.scrollBy({ top: top - 72, behavior: 'instant' });
+  };
 
-  const handleFinishQuiz = () => {
+  const finishQuiz = () => {
     const result = scoreEnneagramQuiz(quizAnswers);
     saveEnneagram(birthInput, result.type, result.wing);
     setQuizSaved(true);
@@ -57,461 +153,513 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     hapticSelect();
     playOrbChime();
     onEnneagramUpdated();
-    setTimeout(() => setQuizSaved(false), 2500);
   };
 
-  const handleCastIChing = (e: React.FormEvent) => {
+  const throwCoins = (e: React.FormEvent) => {
     e.preventDefault();
+    const text = question.trim();
+    if (!text) return;
     hapticSelect();
-    playOrbChime();
-    const reading = castIChingReading(iChingQuestion || 'Şu anki durumumda ne yapmalıyım?');
-    setIChingReading(reading);
+    // Health, danger, law and bets are not for a coin toss.
+    const answer = redirectFor(text);
+    setRedirect(answer);
+    setCast(answer ? null : castIChingReading(text));
+    if (!answer) playOrbChime();
   };
 
-  const subTabs: { id: SystemSubTab; label: string }[] = [
-    { id: 'overview', label: 'Özet' },
-    { id: 'hd', label: 'Human Design' },
-    { id: 'enneagram', label: 'Enneagram' },
-    { id: 'ebced', label: 'Ebced' },
-    { id: 'iching', label: 'I Ching' },
-  ];
+  const planet = (id: 'sun' | 'moon') => dossier.westernChart.planets.find((p) => p.id === id)!;
+  const typeName = `Tip ${en.type}, ${en.info.titleTr}`;
 
-  const allQuizAnswered = ENNEAGRAM_QUIZ_STEPS.every(
-    (s) => typeof quizAnswers[s.id] === 'number'
-  );
+  /** The result in a few words, and the one sentence worth knowing. */
+  const summary: Record<SystemId, { result: string; line: string }> = {
+    western: {
+      result: isTimeApproximate
+        ? `Güneş ${dossier.sunSignTr}`
+        : `Güneş ${dossier.sunSignTr}, Ay ${dossier.moonSignTr}, Yükselen ${dossier.ascendantSignTr}`,
+      line: SIGN_ROLES[planet('sun').tropicalSign.id].sun,
+    },
+    numerology: { result: `Yaşam yolu ${num.numbers.lifePath}`, line: num.lifePathStory },
+    hd: { result: `${hd.energyType}, ${hd.profile}`, line: hd.bluntRule },
+    enneagram: { result: en.source === 'test' ? typeName : `${typeName} (tahmin)`, line: en.info.blindSpot },
+    ebced: { result: `${dossier.ebced.kebirTotal}, ${dossier.ebced.dominantElement}`, line: dossier.ebced.elementVerdict },
+    iching: cast
+      ? { result: `${cast.primary.number}. ${cast.primary.nameTr}`, line: cast.primary.bluntVerdict }
+      : { result: 'Sorunu bekliyor', line: 'Aklındaki tek soruyu yaz, üç parayı at, cevabı gör.' },
+  };
 
-  return (
-    <div className="glass-panel sm:rounded-2xl overflow-hidden">
-      <div className="px-3.5 sm:px-5 py-3 border-b border-[#D4AF37]/16 bg-[#071016]/70 space-y-2.5">
-        <div className="flex items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={iconSystemsImg}
-              alt="6 Sistem Analizi"
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-full border border-[#D4AF37]/60 object-cover shrink-0"
+  const askFor: Record<Exclude<SystemId, 'iching'>, string> = {
+    western: 'Haritamdaki en güçlü yanım ve en zayıf yanım ne? Bugün buna göre ne yapmalıyım?',
+    numerology: 'Sayılarıma göre bu yıl neye başlamalı, neyi bitirmeliyim?',
+    hd: 'Human Design profilime göre işte ve ilişkide hangi kararı yanlış veriyorum?',
+    enneagram: 'Enneagram tipime göre sıkıştığımda kendime nasıl zarar veriyorum, nasıl çıkarım?',
+    ebced: 'İsmimin ebced sayısı ve unsuru haritamla uyuşuyor mu, nerede çelişiyor?',
+  };
+
+  const body: Record<SystemId, () => React.ReactNode> = {
+    western: () => (
+      <>
+        <ChartSigil dossier={dossier} highlight={isTimeApproximate ? ['sun'] : ['sun', 'moon']} className="w-[min(78vw,320px)] mx-auto" />
+        <Section title={isTimeApproximate ? 'Güneş burcun' : 'Üç ana parçan'}>
+          <Facts
+            items={[
+              { term: 'Güneş, ne istediğin', value: dossier.sunSignTr, text: SIGN_ROLES[planet('sun').tropicalSign.id].sun },
+              ...(isTimeApproximate
+                ? []
+                : [
+                    { term: 'Ay, ne hissettiğin', value: dossier.moonSignTr, text: SIGN_ROLES[planet('moon').tropicalSign.id].moon },
+                    { term: 'Yükselen, nasıl göründüğün', value: dossier.ascendantSignTr, text: SIGN_ROLES[dossier.westernChart.ascendant.sign.id].asc },
+                  ]),
+            ]}
+          />
+          {isTimeApproximate && (
+            <p className="text-sm leading-relaxed text-[#B9B2A0]">Doğum saatini eklersen Ay ve Yükselen burcun da burada çıkar.</p>
+          )}
+        </Section>
+        {dossier.signals.natal.length > 0 && (
+          <Section title="İçindeki en güçlü bağlar">
+            <Facts
+              items={dossier.signals.natal.slice(0, 3).map((s) => ({ term: s.title, text: `${s.story} ${s.advice}` }))}
             />
-            <div className="min-w-0">
-              <h2 className="font-retro italic text-base sm:text-lg font-bold text-[#F4EFE0] leading-tight truncate">
-                6 Sistem Çapraz Analiz
-              </h2>
-              <p className="text-[11px] text-[#9AA2A5] truncate">
-                Batı · Numeroloji · Human Design · Enneagram · Ebced · I Ching
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            disabled={isThinking}
-            onClick={() => {
-              playOrbChime();
-              onAskOracle(
-                'Batı Astrolojisi, Numeroloji, Human Design, Enneagram ve Ebced verilerimin tamamını çapraz kontrol et. Geçmişimdeki ana hata, bugünkü en büyük risk ve önümdeki 30 günün net tahminini 3 kısa, felsefesiz cümlede söyle.'
-              );
-            }}
-            className="h-8 px-3 rounded-lg bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[11px] font-bold whitespace-nowrap shrink-0 flex items-center gap-1 cursor-pointer disabled:opacity-45"
-          >
-            <span>Hepsini Sor</span>
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <div className="flex overflow-x-auto no-scrollbar gap-1 pt-0.5">
-          {subTabs.map((t) => {
-            const active = subTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  hapticTick();
-                  playAstrolabeTick('house');
-                  setSubTab(t.id);
-                }}
-                className={`h-8 px-3 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[#D4AF37] text-[#060A0E]'
-                    : 'bg-[#0C161D] text-[#9AA2A5] border border-[#D4AF37]/16 hover:text-[#F4EFE0]'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="p-3.5 sm:p-5 space-y-4">
-        {subTab === 'overview' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
-            <div className="glass-card p-3.5 rounded-xl space-y-1">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">Batı Astrolojisi</span>
-                <span className="text-[#9AA2A5] truncate">{dossier.sunSignTr} / {dossier.moonSignTr}</span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">
-                {dossier.shadowWarnings[0] || dossier.coreAuraSummary}
-              </p>
-            </div>
-
-            <div className="glass-card p-3.5 rounded-xl space-y-1">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">Numeroloji</span>
-                <span className="text-[#6EE7B7] font-semibold truncate">{num.personalDayTag} · {num.personalMonthTag}</span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">{num.activePinnacleStory}</p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSubTab('hd')}
-              className="glass-card text-left p-3.5 rounded-xl hover:border-[#D4AF37]/50 space-y-1 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">Human Design</span>
-                <span className="text-[#F4EFE0] font-semibold truncate">{hd.energyType} · {hd.profile}</span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">{hd.bluntRule}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSubTab('enneagram')}
-              className="glass-card text-left p-3.5 rounded-xl hover:border-[#D4AF37]/50 space-y-1 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">Enneagram</span>
-                <span className="text-[#F4EFE0] font-semibold">
-                  Tip {en.type}w{en.wing} {en.source === 'test' ? '✓' : '(tahmin)'}
-                </span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">
-                Korku: {en.info.coreFear}. {en.info.futureRule}
-              </p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSubTab('ebced')}
-              className="glass-card text-left p-3.5 rounded-xl hover:border-[#D4AF37]/50 space-y-1 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">Ebced Hesabı</span>
-                <span className="font-mono font-bold text-[#6EE7B7]">
-                  {eb.kebirTotal} · {eb.dominantElement}
-                </span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">{eb.elementVerdict}</p>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSubTab('iching')}
-              className="glass-card text-left p-3.5 rounded-xl border-[#D4AF37]/38 bg-gradient-to-br from-[#D4AF37]/10 to-transparent hover:border-[#F2D680] space-y-1 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F2D680]">I Ching (Anlık)</span>
-                <span className="text-[#6EE7B7] font-semibold">3 Para Dök →</span>
-              </div>
-              <p className="text-xs text-[#E5DFD0] leading-snug">
-                {iChingReading
-                  ? `#${iChingReading.primary.number} ${iChingReading.primary.nameTr}: ${iChingReading.primary.bluntVerdict}`
-                  : 'Aklındaki tek soruya odaklan; 6 çizgilik anlık net yanıt al.'}
-              </p>
-            </button>
-          </div>
+          </Section>
         )}
-
-        {subTab === 'hd' && (
-          <div className="space-y-3.5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2.5 border-y border-[#D4AF37]/16 text-xs">
-              <div>
-                <span className="text-[10px] text-[#8F9699] block">Enerji Tipi</span>
-                <strong className="text-[#F4EFE0]">{hd.energyType}</strong>
+      </>
+    ),
+    numerology: () => (
+      <>
+        <Section title="Sayıların">
+          <Facts
+            items={[
+              { term: 'Yaşam yolu, izlediğin yön', value: num.numbers.lifePath, text: num.lifePathStory },
+              { term: 'İsim, dışarıya verdiğin güç', value: num.numbers.expression, text: num.nameExpressionStory },
+              { term: 'İç istek, kimseye söylemediğin', value: num.numbers.soulUrge, text: num.soulUrgeStory },
+              { term: 'Görünüş, ilk izlenimin', value: num.numbers.personality, text: num.personalityStory },
+            ]}
+          />
+        </Section>
+        <Section title="Şu an hangi dönemdesin?">
+          <Facts
+            items={[
+              { term: 'Bu yıl', value: num.numbers.personalYear, text: `${num.currentPersonalYearStory} ${num.numerologyShadowWarning}` },
+              { term: 'Bu ay', value: num.numbers.personalMonth, text: num.personalMonthStory },
+              { term: 'Yaş dönemin', text: `${num.activePinnacleStory} ${num.activeChallengeStory}` },
+            ]}
+          />
+        </Section>
+        <Section title="İsmindeki sayılar">
+          <div className="grid grid-cols-3 gap-px max-w-xs mx-auto rounded-2xl overflow-hidden bg-[#D4AF37]/20" role="list">
+            {Object.entries(num.matrixCounts).map(([n, count]) => (
+              <div
+                key={n}
+                role="listitem"
+                aria-label={`${n} sayısı ${count} kez`}
+                className={`h-20 bg-[#081016] flex flex-col items-center justify-center gap-1 ${count ? '' : 'text-[#7F878B]'}`}
+              >
+                <span className={`font-retro text-[28px] leading-none font-semibold ${count ? 'text-[var(--accent)]' : ''}`}>{n}</span>
+                <span className="text-[13px]">{count ? `${count} harf` : 'yok'}</span>
               </div>
-              <div>
-                <span className="text-[10px] text-[#8F9699] block">Profil</span>
-                <strong className="text-[#F4EFE0]">{hd.profile} · {hd.profileTitle}</strong>
-              </div>
-              <div>
-                <span className="text-[10px] text-[#8F9699] block">Karar Otoritesi</span>
-                <strong className="text-[#F2D680]">{hd.innerAuthorityTr}</strong>
-              </div>
-              <div>
-                <span className="text-[10px] text-[#8F9699] block">Yanlış Yol Alarmı</span>
-                <strong className="text-[#FDA4AF]">{hd.notSelfThemeTr}</strong>
-              </div>
+            ))}
+          </div>
+          {num.missingTraits.length > 0 && (
+            <div className="space-y-2 text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+              <p className="font-semibold text-[#F2D680]">Eksik sayıların neyi zorlaştırır?</p>
+              <ul className="space-y-2 list-disc pl-5 marker:text-[#D4AF37]">
+                {num.missingTraits.map((t) => <li key={t}>{t}</li>)}
+              </ul>
             </div>
-
-            <div className="space-y-1.5 text-xs leading-relaxed text-[#E5DFD0]">
-              {dossier.isTimeApproximate && (
-                <p className="text-[#FDA4AF]">
-                  Doğum saatin bilinmediği için bu profil öğlen 12:00’ye göre tahminidir; yorumlarda kullanılmaz.
+          )}
+        </Section>
+        {num.karmicDebts.length > 0 && (
+          <Section title="Tekrar eden sınavın">
+            {num.karmicDebts.map((d) => (
+              <p key={d} className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{d}</p>
+            ))}
+          </Section>
+        )}
+      </>
+    ),
+    hd: () => (
+      <>
+        {isTimeApproximate && (
+          <p className="text-[15px] leading-relaxed text-[#FDA4AF]">
+            Doğum saatin bilinmiyor. Bu profil öğlen 12:00’ye göre tahmindir ve yorumlarda kullanılmaz.
+          </p>
+        )}
+        <figure className="space-y-3">
+          <BodyGraph hd={hd} className="w-[min(64vw,250px)] mx-auto" />
+          <figcaption className="text-center text-sm text-[#B9B2A0]">Dolu şekiller sende sabit, boş olanlar dışarıdan etkilenir.</figcaption>
+        </figure>
+        <Section title="Nasıl karar vermelisin?">
+          <Facts
+            items={[
+              { term: 'Karar yolun', value: hd.innerAuthorityTr, text: hd.authorityRuleTr },
+              { term: 'Nasıl başlamalısın?', text: `${hd.strategyTr}. ${hd.futureAdvice}` },
+              { term: 'Profilin', value: `${hd.profile} ${hd.profileTitle}`, text: hd.profileSummary },
+              { term: 'Yanlış yolda olduğunun işareti', value: hd.notSelfThemeTr, text: hd.pastPattern, color: '#FDA4AF' },
+              { term: 'Doğru yolda olduğunun işareti', value: hd.signatureTr, text: 'Bu duygu geldiğinde aynı yolda devam et.', color: '#6EE7B7' },
+            ]}
+          />
+        </Section>
+        {hd.definedCenters.length > 0 && (
+          <Section title="Sende sabit olan güçler">
+            <Facts items={hd.definedCenters.map((c) => ({ term: HD_CENTER_NAMES_TR[c], text: HD_CENTER_GUIDE[c].defined }))} />
+          </Section>
+        )}
+        {hd.undefinedCenters.length > 0 && (
+          <Section title="Başkalarından etkilendiğin yerler">
+            <Facts items={hd.undefinedCenters.map((c) => ({ term: HD_CENTER_NAMES_TR[c], text: HD_CENTER_GUIDE[c].open }))} />
+          </Section>
+        )}
+      </>
+    ),
+    enneagram: () => (
+      <>
+        {quizSaved && (
+          <p role="status" className="flex items-center gap-2 text-[15px] font-semibold text-[#6EE7B7]">
+            <Check className="w-5 h-5" /> Tipin kaydedildi. Yorumların artık buna göre.
+          </p>
+        )}
+        {quizOpen ? (
+          <div className="space-y-8">
+            {ENNEAGRAM_QUIZ_STEPS.map((step, i) => (
+              <fieldset key={step.id} className="space-y-3">
+                <legend className="font-retro text-lg font-semibold text-[#F4EFE0]">{i + 1}. {step.question}</legend>
+                <div className="grid sm:grid-cols-2 gap-2">
+                  {step.options.map((opt, o) => {
+                    const selected = quizAnswers[step.id] === o;
+                    return (
+                      <button
+                        key={opt.label}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => {
+                          hapticTick();
+                          setQuizAnswers((prev) => ({ ...prev, [step.id]: o }));
+                        }}
+                        className={`min-h-12 px-4 py-3 rounded-xl border text-left text-[15px] leading-snug cursor-pointer ${
+                          selected
+                            ? 'bg-[#D4AF37] border-[#D4AF37] text-[#060A0E] font-semibold'
+                            : 'border-[#D4AF37]/30 text-[#E5DFD0] hover:border-[#D4AF37]/60'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                disabled={!ENNEAGRAM_QUIZ_STEPS.every((s) => quizAnswers[s.id] !== undefined)}
+                onClick={finishQuiz}
+                className={PRIMARY}
+              >
+                Tipimi göster
+              </button>
+              <button type="button" onClick={() => setQuizOpen(false)} className="min-h-12 px-3 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="space-y-3">
+              {en.source !== 'test' && (
+                <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+                  Bu tip burçlarından tahmin edildi. Altı soruyu cevaplarsan sonuç sana daha yakın olur.
                 </p>
               )}
-              <p><strong className="text-[#F2D680]">Strateji:</strong> {hd.strategyTr}</p>
-              <p><strong className="text-[#F2D680]">Karar Kuralı:</strong> {hd.authorityRuleTr}</p>
-              <p><strong className="text-[#F2D680]">Net Gerçek:</strong> {hd.bluntRule}</p>
-              <p><strong className="text-[#FDA4AF]">Geçmiş Hata:</strong> {hd.pastPattern}</p>
-              <p><strong className="text-[#6EE7B7]">Bundan Sonra:</strong> {hd.futureAdvice}</p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-[11px]">
-              <div className="glass-card p-3 rounded-xl">
-                <span className="font-bold text-[#6EE7B7] block mb-0.5">Tanımlı Merkezler</span>
-                <span className="text-[#E5DFD0]">
-                  {hd.definedCenters.map((c) => HD_CENTER_NAMES_TR[c]).join(' · ') || 'Hiçbiri (Tam Reflektör)'}
-                </span>
-              </div>
-              <div className="glass-card p-3 rounded-xl">
-                <span className="font-bold text-[#F2D680] block mb-0.5">Aktif Kanallar</span>
-                <span className="text-[#E5DFD0]">
-                  {hd.activeChannels.map((c) => `${c.gates[0]}-${c.gates[1]} ${c.nameTr}`).join(' · ') || 'Yok'}
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-[#9AA2A5]">
-              <span className="font-mono">88° Tasarım: {hd.designDateIso}</span>
-              <button
-                type="button"
-                disabled={isThinking}
-                onClick={() =>
-                  onAskOracle(
-                    `Human Design profilim ${hd.energyType} (${hd.profile}) ve otoritem ${hd.innerAuthorityTr}. İş, para ve ilişkilerde hangi kararı hemen değiştirmeliyim? Kısa söyle.`
-                  )
-                }
-                className="font-semibold text-[#F2D680] hover:text-[#6EE7B7] underline underline-offset-4 cursor-pointer shrink-0"
-              >
-                Detaylı Yorumla
-              </button>
-            </div>
-          </div>
-        )}
-
-        {subTab === 'enneagram' && (
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#D4AF37]/16">
-              <div>
-                <h3 className="font-retro italic text-base font-bold text-[#F4EFE0]">
-                  Tip {en.type}w{en.wing} · {en.info.titleTr}
-                </h3>
-                <span className="text-[11px] text-[#9AA2A5]">
-                  {en.source === 'test' ? 'Öz-gözlem testiyle doğrulandı' : 'Haritadan ön tahmin — 6 soruda kesinleştir'}
-                </span>
-              </div>
               <button
                 type="button"
                 onClick={() => {
                   setQuizAnswers({});
-                  setQuizOpen((prev) => !prev);
+                  setQuizSaved(false);
+                  setQuizOpen(true);
                 }}
-                className="h-8 px-3 rounded-lg bg-[#D4AF37] text-[#060A0E] text-[11px] font-bold cursor-pointer"
+                className={en.source === 'test' ? 'min-h-11 text-[15px] font-semibold text-[#F2D680] cursor-pointer' : PRIMARY}
               >
-                {quizOpen ? 'Kapat' : en.source === 'test' ? 'Testi Yenile' : 'Hızlı Testi Çöz'}
+                {en.source === 'test' ? 'Testi yeniden çöz' : 'Altı soruyu cevapla'}
               </button>
             </div>
-
-            {quizSaved && (
-              <div className="p-2.5 rounded-xl bg-[#10B981]/18 border border-[#34D399]/35 text-[#6EE7B7] text-xs font-semibold flex items-center gap-1.5">
-                <Check className="w-4 h-4" />
-                <span>Enneagram tipin kaydedildi ve hafızaya bağlandı.</span>
-              </div>
-            )}
-
-            {quizOpen ? (
-              <div className="space-y-3">
-                {ENNEAGRAM_QUIZ_STEPS.map((step, sIdx) => (
-                  <div key={step.id} className="space-y-1.5">
-                    <span className="text-xs font-bold text-[#F4EFE0] block">
-                      {sIdx + 1}. {step.question}
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {step.options.map((opt, oIdx) => {
-                        const selected = quizAnswers[step.id] === oIdx;
-                        return (
-                          <button
-                            key={oIdx}
-                            type="button"
-                            onClick={() => {
-                              hapticTick();
-                              setQuizAnswers((prev) => ({ ...prev, [step.id]: oIdx }));
-                            }}
-                            className={`text-left px-3 py-2 rounded-lg text-xs border transition-colors cursor-pointer ${
-                              selected
-                                ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680] font-bold'
-                                : 'bg-[#0C161D] text-[#E5DFD0] border-[#D4AF37]/16 hover:border-[#D4AF37]/45'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-
-                <button
-                  type="button"
-                  disabled={!allQuizAnswered}
-                  onClick={handleFinishQuiz}
-                  className="h-9 px-4 rounded-lg bg-[#10B981] text-[#060A0E] text-xs font-bold disabled:opacity-35 cursor-pointer"
-                >
-                  Hesapla ve Kaydet
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-1.5 text-xs leading-relaxed text-[#E5DFD0]">
-                <p><strong className="text-[#F2D680]">Temel Korku:</strong> {en.info.coreFear}</p>
-                <p><strong className="text-[#F2D680]">Temel Arzu:</strong> {en.info.coreDesire}</p>
-                <p><strong className="text-[#FDA4AF]">Kör Nokta:</strong> {en.info.blindSpot}</p>
-                <p><strong className="text-[#FDA4AF]">Stres Altında (→ Tip {en.info.stressArrow}):</strong> {en.info.stressBehavior}</p>
-                <p><strong className="text-[#6EE7B7]">Gelişimde (→ Tip {en.info.growthArrow}):</strong> {en.info.growthBehavior}</p>
-                <p><strong className="text-[#F2D680]">Net Kural:</strong> {en.info.futureRule}</p>
-              </div>
-            )}
-          </div>
-        )}
-
-        {subTab === 'ebced' && (
-          <div className="space-y-3.5">
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={ebcedCustomQuery}
-                onChange={(e) => setEbcedCustomQuery(e.target.value)}
-                placeholder="Başka isim veya kelime dene (ör. Evlilik, Bereket)"
-                className="flex-1 h-10 px-3 rounded-xl bg-[#060C12] border border-[#D4AF37]/24 text-xs text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+            <EnneagramFigure enneagram={en} className="w-[min(74vw,290px)] mx-auto" />
+            <Section title="Seni ne yönetiyor?">
+              <Facts
+                items={[
+                  { term: 'En derin korkun', text: `${en.info.coreFear}.` },
+                  { term: 'Asıl istediğin', text: `${en.info.coreDesire}.` },
+                  { term: `Kanadın, Tip ${en.wing}`, text: `Yan tipinden de pay alırsın. Onun istediği şey sende de var: ${ENNEAGRAM_TYPES[en.wing].coreDesire.toLocaleLowerCase('tr-TR')}.` },
+                  { term: 'Geçmişte düştüğün tuzak', text: en.info.pastTrap },
+                  { term: `Sıkışınca Tip ${en.info.stressArrow} gibi olursun`, text: en.info.stressBehavior, color: '#FDA4AF' },
+                  { term: `Rahatlayınca Tip ${en.info.growthArrow} gibi olursun`, text: en.info.growthBehavior, color: '#6EE7B7' },
+                ]}
               />
-              {ebcedCustomQuery && (
-                <button
-                  type="button"
-                  onClick={() => setEbcedCustomQuery('')}
-                  className="h-10 px-3 rounded-xl bg-[#0C161D] border border-[#D4AF37]/20 text-xs font-semibold text-[#B9B2A0] cursor-pointer"
-                >
-                  Sıfırla
-                </button>
-              )}
-            </div>
-
-            {(() => {
-              const activeEb = customEbced || eb;
-              return (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-2.5 border-y border-[#D4AF37]/16 text-xs">
-                    <div>
-                      <span className="text-[10px] text-[#8F9699] block">Kebir Toplam</span>
-                      <strong className="font-mono text-base text-[#F2D680]">{activeEb.kebirTotal}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#8F9699] block">Sağir (Mod 12)</span>
-                      <strong className="text-[#F4EFE0]">{activeEb.sagirMod12} · {activeEb.signTr}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#8F9699] block">Kök (Mod 9)</span>
-                      <strong className="font-mono text-[#F4EFE0]">{activeEb.rootMod9}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-[#8F9699] block">Baskın Unsur</span>
-                      <strong className="text-[#6EE7B7]">{activeEb.dominantElement}</strong>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1 text-xs leading-relaxed text-[#E5DFD0]">
-                    <p><strong className="text-[#F2D680]">Gezegen:</strong> {activeEb.rulerTr} — {activeEb.signEnergy}</p>
-                    <p><strong className="text-[#F2D680]">Unsur Hükmü:</strong> {activeEb.elementVerdict}</p>
-                    <p><strong className="text-[#F2D680]">Kök Anlam:</strong> {activeEb.rootMeaning}</p>
-                    <p><strong className="text-[#6EE7B7]">Zaman İzi:</strong> {activeEb.pastHint} {activeEb.futureHint}</p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {activeEb.letters.slice(0, 18).map((l, idx) => (
-                      <div
-                        key={idx}
-                        className="px-2 py-1 rounded-lg bg-[#0C161D] border border-[#D4AF37]/18 text-[10px] font-mono flex items-center gap-1"
-                      >
-                        <strong className="text-[#F4EFE0]">{l.latin}</strong>
-                        <span className="text-[#F2D680]">{l.arabic}</span>
-                        <span className="text-[#9AA2A5]">{l.value}</span>
-                      </div>
-                    ))}
-                  </div>
+            </Section>
+          </>
+        )}
+      </>
+    ),
+    ebced: () => (
+      <>
+        <input
+          type="text"
+          value={word}
+          onChange={(e) => setWord(e.target.value)}
+          maxLength={40}
+          aria-label="Başka bir isim ya da kelime"
+          placeholder="Başka bir isim ya da kelime dene"
+          className={FIELD}
+        />
+        <Section title={wordResult ? `“${eb.text}” kelimesinin harfleri` : 'İsminin harfleri'}>
+          <ul className="flex flex-wrap gap-x-5 gap-y-4">
+            {eb.letters.map((l, i) => (
+              <li key={i} className="flex flex-col items-center min-w-9" aria-label={`${l.latin}, ${l.arabicName}, ${l.value}`}>
+                <span className="text-[30px] leading-[1.5] text-[var(--accent)]" lang="ar">{l.arabic}</span>
+                <span className="text-sm font-semibold text-[#F4EFE0]">{l.latin}</span>
+                <span className="text-[13px] text-[#B9B2A0]">{l.value}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+        <Section title="Ne anlama geliyor?">
+          <Facts
+            items={[
+              { term: 'Toplam', value: eb.kebirTotal, text: eb.elementVerdict },
+              { term: 'Burcu ve gezegeni', value: `${eb.signTr}, ${eb.rulerTr}`, text: eb.signEnergy },
+              { term: 'Kök sayı', value: eb.rootMod9, text: eb.rootMeaning },
+              // The hints speak to the bearer of the name, so a tried word goes without them.
+              ...(wordResult ? [] : [{ term: 'Geçmişten geleceğe', text: `${eb.pastHint} ${eb.futureHint}` }]),
+            ]}
+          />
+        </Section>
+      </>
+    ),
+    iching: () => {
+      const halves = cast && readTrigrams(cast.tosses);
+      return (
+        <>
+          <form onSubmit={throwCoins} className="space-y-3">
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={200}
+              aria-label="Aklındaki soru"
+              placeholder="Bu teklifi kabul edeyim mi?"
+              className={FIELD}
+            />
+            <button type="submit" disabled={!question.trim()} className={PRIMARY}>
+              {cast ? 'Yeniden at' : 'Üç parayı at'}
+            </button>
+          </form>
+          {redirect && <p aria-live="polite" className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{redirect}</p>}
+          {cast && halves && (
+            <div aria-live="polite" className="space-y-10">
+              <div className="flex items-center gap-6">
+                <HexagramFigure tosses={cast.tosses} className="w-28 shrink-0" />
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-sm text-[#B9B2A0]">{cast.question}</p>
+                  <p className="font-retro text-[26px] leading-tight font-semibold text-[#FFF8E3]">
+                    {cast.primary.number}. {cast.primary.nameTr}
+                  </p>
                 </div>
-              );
-            })()}
-          </div>
-        )}
-
-        {subTab === 'iching' && (
-          <div className="space-y-3.5">
-            <form onSubmit={handleCastIChing} className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                value={iChingQuestion}
-                onChange={(e) => setIChingQuestion(e.target.value)}
-                placeholder="Net bir soruya odaklan (ör. Bu teklifi kabul edeyim mi?)"
-                className="flex-1 h-10 px-3 rounded-xl bg-[#060C12] border border-[#D4AF37]/24 text-xs text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
-              />
+              </div>
+              <Section title="Cevabın">
+                <Facts
+                  items={[
+                    { term: 'Durum', text: cast.primary.bluntVerdict },
+                    { term: 'Yap', text: cast.primary.actionRule, color: '#6EE7B7' },
+                    { term: 'Dikkat et', text: cast.primary.watchOut, color: '#FDA4AF' },
+                    {
+                      term: 'Neden bu heksagram?',
+                      text: `Altta ${halves.lower.name} var: ${halves.lower.meaning}. Bu senin içinde olan. Üstte ${halves.upper.name} var: ${halves.upper.meaning}. Bu da dışarıda karşılaştığın.`,
+                    },
+                    cast.future
+                      ? {
+                          term: 'Neye dönüşüyor?',
+                          value: `${cast.future.number}. ${cast.future.nameTr}`,
+                          text: `Değişen çizgi: ${cast.changingLineNumbers.join(', ')}. ${cast.future.bluntVerdict} ${cast.future.actionRule}`,
+                        }
+                      : { term: 'Neye dönüşüyor?', text: 'Değişen çizgi yok. Durum şimdilik böyle kalıyor.' },
+                  ]}
+                />
+              </Section>
               <button
-                type="submit"
-                className="h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                type="button"
+                disabled={isThinking}
+                onClick={() => onAskOracle(
+                    `I Ching’e “${cast.question}” diye sordum, ${cast.primary.number}. ${cast.primary.nameTr} çıktı. Haritamla birlikte ne diyor?`,
+                    describeCastForAi(cast.promptSummary)
+                  )}
+                className={PRIMARY}
               >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>3 Para Dök</span>
+                Haritamla birlikte yorumla
               </button>
-            </form>
+            </div>
+          )}
+        </>
+      );
+    },
+  };
 
-            {iChingReading ? (
-              <div className="glass-card p-4 rounded-xl border-[#D4AF37]/42 space-y-2.5 bg-gradient-to-br from-[#D4AF37]/10 to-transparent">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-[11px] font-semibold text-[#F2D680] block">
-                      Heksagram #{iChingReading.primary.number}
-                    </span>
-                    <h3 className="font-retro italic text-lg font-bold text-[#F4EFE0] flex items-center gap-2">
-                      <span className="text-2xl text-[#F2D680] leading-none">{iChingReading.primary.symbol}</span>
-                      <span>{iChingReading.primary.nameTr}</span>
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={isThinking}
-                    onClick={() =>
-                      onAskOracle(
-                        `${iChingReading.promptSummary}\nBu I Ching sonucunu doğum haritam ve numerolojimle birleştir; felsefe yapmadan 3 kısa cümlede net hükmü ver.`
-                      )
-                    }
-                    className="h-8 px-3 rounded-lg bg-[#D4AF37] text-[#060A0E] text-[11px] font-bold whitespace-nowrap cursor-pointer"
-                  >
-                    Yorumlat
-                  </button>
-                </div>
+  const steps: Record<SystemId, () => string[]> = {
+    western: () => [
+      ...dossier.westernChart.planets
+        .filter((p) => ['sun', 'moon', 'mercury', 'venus', 'mars'].includes(p.id) && !(isTimeApproximate && p.id === 'moon'))
+        .map((p) => `${p.nameTr}: ${p.tropicalSign.nameTr} ${p.tropicalDegreeInSign}°${isTimeApproximate ? '' : `, ${p.house}. ev`}${p.isRetrograde ? ', geri harekette' : ''}`),
+      ...dossier.signals.natal.slice(0, 3).map((s) => s.basis),
+    ],
+    numerology: () => explainNumerology(birthInput.name, birthInput.birthDate),
+    hd: () => explainHumanDesign(dossier),
+    enneagram: () => explainEnneagram(dossier),
+    ebced: () => explainEbced(eb),
+    iching: () =>
+      cast
+        ? [
+            `Alttan yukarı atışların: ${cast.tosses.join(', ')}.`,
+            'Tek sayılar düz, çift sayılar kesik çizgi olur. 6 ve 9 değişen çizgidir.',
+          ]
+        : ['Her parada yazı 2, tura 3 sayılır. Üç paranın toplamı 6, 7, 8 ya da 9 olur ve bir çizgi verir.'],
+  };
 
-                <div className="space-y-1 text-xs text-[#E5DFD0]">
-                  <p><strong className="text-[#F2D680]">Net Cevap:</strong> {iChingReading.primary.bluntVerdict}</p>
-                  <p><strong className="text-[#6EE7B7]">Yapılacak:</strong> {iChingReading.primary.actionRule}</p>
-                  <p><strong className="text-[#FDA4AF]">Risk:</strong> {iChingReading.primary.watchOut}</p>
-                </div>
-
-                {iChingReading.future && (
-                  <div className="pt-2 border-t border-[#D4AF37]/16 text-xs text-[#B9B2A0]">
-                    <strong className="text-[#6EE7B7]">
-                      Dönüşen Gelecek (Çizgi {iChingReading.changingLineNumbers.join(', ')}):{' '}
-                      {iChingReading.future.symbol} #{iChingReading.future.number} {iChingReading.future.nameTr}
-                    </strong>{' '}
-                    — {iChingReading.future.bluntVerdict} {iChingReading.future.actionRule}
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="text-xs text-[#9AA2A5]">
-                Tek bir net niyet yaz ve “3 Para Dök” butonuna bas. 6 çizgilik gerçek heksagram ve değişen çizgiler anında hesaplanır.
-              </p>
-            )}
-          </div>
+  const renderSystem = (id: SystemId) => {
+    const guide = guideOf(id);
+    const next = SYSTEM_GUIDES[(SYSTEM_GUIDES.indexOf(guide) + 1) % SYSTEM_GUIDES.length];
+    return (
+      <article key={id} className="space-y-11">
+        <header className="space-y-3">
+          <p className="text-[15px] text-[#B9B2A0]">{guide.answers}</p>
+          <h2 className="font-retro text-[32px] leading-[1.14] font-semibold text-[#FFF8E3]">
+            {id === 'iching' ? 'Üç para, tek soru' : summary[id].result}
+          </h2>
+          {/* On the other pages the same sentence opens the list below. */}
+          {(id === 'hd' || id === 'enneagram') && (
+            <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{summary[id].line}</p>
+          )}
+        </header>
+        {today && (
+          <section className="border-l-2 border-[var(--accent)] pl-5 space-y-2">
+            <h3 className="text-sm font-semibold text-[var(--accent)]">Bugün sana ne diyor?</h3>
+            <p className="font-retro text-[19px] leading-snug text-[#F4EFE0] max-w-prose">{today.text}</p>
+            <p className="text-[13px] leading-relaxed text-[#9AA2A5] max-w-prose">{today.basis}</p>
+          </section>
         )}
+        {body[id]()}
+        {id !== 'iching' && !(id === 'enneagram' && quizOpen) && !(id === 'hd' && isTimeApproximate) && (
+          <button
+            type="button"
+            disabled={isThinking}
+            onClick={() => onAskOracle(askFor[id])}
+            className="group w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left border-y border-[#D4AF37]/25 cursor-pointer disabled:opacity-45"
+          >
+            <span className="font-retro italic text-lg leading-snug text-[#F2D680]">{askFor[id]}</span>
+            <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
+          </button>
+        )}
+        <div>
+          <More label="Nasıl hesaplandı?">
+            <ul className="space-y-2 break-words">
+              {steps[id]().map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          </More>
+          <More label={`${guide.name} nedir?`}>
+            <p>{guide.origin}</p>
+            <p>{guide.method}</p>
+            <p>{guide.limit}</p>
+          </More>
+        </div>
+        <button type="button" onClick={() => open(next.id)} className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
+          Sıradaki: {next.name} <ArrowRight className="w-4 h-4" />
+        </button>
+      </article>
+    );
+  };
+
+  const overview = (
+    <div className="space-y-11">
+      <header className="space-y-3">
+        <p className="text-[15px] text-[#B9B2A0]">
+          {cross.shared
+            ? `Sayılan ${cross.votes.length} sistemden ${cross.agreeing} tanesi aynı şeyi söylüyor`
+            : `Sayılan ${cross.votes.length} sistem tek bir cevapta birleşmiyor`}
+        </p>
+        <h2 className="font-retro text-[32px] leading-[1.14] font-semibold text-[#FFF8E3]">{cross.headline}</h2>
+        <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{cross.text}</p>
+      </header>
+
+      <Section title="Hangi sistem ne diyor?">
+        <ul className="divide-y divide-[#D4AF37]/16">
+          {cross.votes.map((v) => (
+            <li key={v.id} className="py-3 flex items-baseline justify-between gap-4 text-[15px]">
+              <span className="text-[#E5DFD0]">
+                <span className="font-semibold text-[#FFF8E3]">{guideOf(v.id).name}</span>
+                <span className="block text-[13px] text-[#9AA2A5]">{v.reason}</span>
+              </span>
+              <span className={`shrink-0 font-semibold ${v.pace === cross.shared ? 'text-[var(--accent)]' : 'text-[#B9B2A0]'}`}>
+                {PACE_LABEL[v.pace]}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="text-[13px] leading-relaxed text-[#9AA2A5] max-w-prose">{cross.left.join(' ')}</p>
+      </Section>
+
+      <Section title="Altı sistemde sen">
+        <ul className="divide-y divide-[#D4AF37]/16 border-y border-[#D4AF37]/16">
+          {SYSTEM_GUIDES.map((g) => (
+            <li key={g.id}>
+              <button type="button" onClick={() => open(g.id)} className="group w-full py-4 flex items-center gap-4 text-left cursor-pointer">
+                {pictureOf(g.id) && (
+                  <img src={pictureOf(g.id)} alt="" loading="lazy" className="w-18 h-18 rounded-xl object-cover shrink-0" />
+                )}
+                <span className="flex-1 min-w-0 space-y-1">
+                  <span className="block text-sm font-semibold text-[var(--accent)]">{g.name}</span>
+                  <span className="block font-retro text-[19px] leading-snug font-semibold text-[#FFF8E3]">{summary[g.id].result}</span>
+                  <span className="block text-[15px] leading-relaxed text-[#D8D2C2]">{summary[g.id].line}</span>
+                </span>
+                <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <button
+        type="button"
+        disabled={isThinking}
+        onClick={() => {
+          playOrbChime();
+          onAskOracle('Altı sistemin sonuçlarımı birlikte yorumla: en çok nerede birleşiyorlar, nerede çelişiyorlar ve bu ay neyi değiştirmeliyim? 3 kısa cümlede söyle.');
+        }}
+        className={PRIMARY}
+      >
+        Hepsini birlikte yorumla
+      </button>
+    </div>
+  );
+
+  return (
+    <div ref={topRef} className="max-w-3xl mx-auto pb-12">
+      <div className="px-5 sm:px-2 pt-5 pb-3">
+        <h1 className="text-sm font-semibold text-[#B9B2A0]">6 Sistem</h1>
       </div>
+      <div ref={tabsRef} className="relative flex overflow-x-auto no-scrollbar gap-2 px-5 sm:px-2 pb-5" role="navigation" aria-label="Sistemler">
+        {[{ id: 'overview' as const, name: 'Özet' }, ...SYSTEM_GUIDES].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            aria-current={subTab === t.id ? 'page' : undefined}
+            onClick={() => open(t.id)}
+            className={`h-11 px-4 rounded-full text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              subTab === t.id ? 'bg-[#D4AF37] text-[#060A0E]' : 'border border-[#D4AF37]/30 text-[#D8D2C2] hover:border-[#D4AF37]/60'
+            }`}
+          >
+            {t.name}
+          </button>
+        ))}
+      </div>
+      <Picture id={subTab} />
+      <div className="px-5 sm:px-2 pt-3">{subTab === 'overview' ? overview : renderSystem(subTab)}</div>
     </div>
   );
 };

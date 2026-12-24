@@ -43,7 +43,7 @@ export const HD_CENTER_NAMES_TR: Record<HdCenterId, string> = {
 };
 
 // All 36 authentic Human Design channels connecting centers
-const HD_CHANNELS: { gates: [number, number]; centers: [HdCenterId, HdCenterId]; nameTr: string }[] = [
+export const HD_CHANNELS: { gates: [number, number]; centers: [HdCenterId, HdCenterId]; nameTr: string }[] = [
   { gates: [64, 47], centers: ['head', 'ajna'], nameTr: 'Soyutlama' },
   { gates: [61, 24], centers: ['head', 'ajna'], nameTr: 'Farkındalık' },
   { gates: [63, 4], centers: ['head', 'ajna'], nameTr: 'Mantık' },
@@ -178,7 +178,7 @@ export interface HumanDesignDossier {
   futureAdvice: string;
 }
 
-function longitudeToGateLine(lon: number): { gate: number; line: number } {
+export function longitudeToGateLine(lon: number): { gate: number; line: number } {
   const offset = normalizeDegrees(lon - 302.0); // Gate 41 starts at 2° Aquarius (302°)
   const gateSpan = 360 / 64; // 5.625°
   const gateIdx = Math.floor(offset / gateSpan) % 64;
