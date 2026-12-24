@@ -760,6 +760,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           <SystemsHubView
             birthInput={birthInput}
             dossier={dossier}
+            pulse={todayProps.pulse}
             isThinking={isThinking}
             onEnneagramUpdated={() => onEnneagramUpdated?.()}
             onAskOracle={(prompt) => {

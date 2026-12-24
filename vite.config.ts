@@ -127,7 +127,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'tarot/**'],
+          globIgnores: ['assets/aistudio/**', 'tarot/**', 'assets/system-*'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
@@ -138,6 +138,14 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'tarot-cards',
                 expiration: { maxEntries: 80 },
+              },
+            },
+            {
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/system-'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'system-pictures',
+                expiration: { maxEntries: 14 },
               },
             },
           ],

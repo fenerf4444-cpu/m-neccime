@@ -419,26 +419,26 @@ export function buildNumerologyDossier(
   let activePin = pin1;
   let prevPin = pin1;
   let activeCh = ch1;
-  let stageLabel = `${p1EndAge} yaşına kadar süren ilk kuruluş evren`;
+  let stageLabel = `${p1EndAge} yaşına kadar süren ilk kuruluş evresindesin`;
 
   if (currentAge > p3EndAge) {
     activePin = pin4;
     prevPin = pin3;
     activeCh = ch4;
-    stageLabel = `${p3EndAge} yaş sonrası olgun hasat evren`;
+    stageLabel = `${p3EndAge} yaş sonrası olgun hasat evresindesin`;
   } else if (currentAge > p2EndAge) {
     activePin = pin3;
     prevPin = pin2;
     activeCh = ch3;
-    stageLabel = `${p2EndAge + 1}–${p3EndAge} yaş arası ustalık evren`;
+    stageLabel = `${p2EndAge + 1}–${p3EndAge} yaş arası ustalık evresindesin`;
   } else if (currentAge > p1EndAge) {
     activePin = pin2;
     prevPin = pin1;
     activeCh = ch2;
-    stageLabel = `${p1EndAge + 1}–${p2EndAge} yaş arası ikinci yükseliş evren`;
+    stageLabel = `${p1EndAge + 1}–${p2EndAge} yaş arası ikinci yükseliş evresindesin`;
   }
 
-  const activePinnacleStory = `Şu an (${stageLabel}) içindesin: ${PINNACLE_THEMES[activePin] || PINNACLE_THEMES[1]}.`;
+  const activePinnacleStory = `Şu an ${stageLabel}: ${PINNACLE_THEMES[activePin] || PINNACLE_THEMES[1]}.`;
   const previousPinnacleStory =
     currentAge > p1EndAge
       ? `Bir önceki hayat evrende ise (${PINNACLE_THEMES[prevPin] || PINNACLE_THEMES[1]}) seni şekillendirdi.`
@@ -504,4 +504,26 @@ export function buildNumerologyDossier(
     currentCycleNature: mapCycleNature(curPersonalYear),
     numerologyShadowWarning: shadowWarn,
   };
+}
+
+/** The sums behind the numbers, written out so a person can check them by hand. */
+export function explainNumerology(fullName: string, birthDate: string, now = new Date()): string[] {
+  const { numbers } = buildNumerologyDossier(fullName, birthDate, now);
+  const [year, month, day] = birthDate.split('-').map(Number);
+  const arrow = (from: number, to: number) => (from === to ? `${from}` : `${from} → ${to}`);
+  const parts = [reduceSimple(day, true), reduceSimple(month, true), reduceSimple(sumDigits(year), true)];
+  const letters = Array.from(fullName)
+    .map((ch) => ({ ch: ch.toLocaleUpperCase('tr-TR'), value: PYTHAGOREAN_MAP[normalizeTurkishLetter(ch)] }))
+    .filter((l) => l.value !== undefined);
+  const nameSum = letters.reduce((n, l) => n + l.value, 0);
+  const yearSum = sumDigits(month) + sumDigits(day) + sumDigits(now.getFullYear());
+  const [m, d] = [now.getMonth() + 1, now.getDate()];
+  return [
+    `Yaşam yolu: gün ${arrow(day, parts[0])}, ay ${arrow(month, parts[1])}, yıl ${year} → ${arrow(sumDigits(year), parts[2])}. Toplam ${arrow(parts[0] + parts[1] + parts[2], numbers.lifePath)}.`,
+    ...(letters.length > 0
+      ? [`İsim: ${letters.map((l) => `${l.ch}${l.value}`).join(' ')}. Toplam ${arrow(nameSum, numbers.expression)}.`]
+      : []),
+    `Kişisel yıl: doğum günün ve ayın ile ${now.getFullYear()} yılının rakamları. Toplam ${arrow(yearSum, numbers.personalYear)}.`,
+    `Bugün: kişisel yıl ${numbers.personalYear} + ay ${m} = ${arrow(numbers.personalYear + m, numbers.personalMonth)}; ${numbers.personalMonth} + gün ${d} = ${arrow(numbers.personalMonth + d, numbers.personalDay)}.`,
+  ];
 }
