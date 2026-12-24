@@ -76,6 +76,7 @@ describe('getting to know the person', () => {
     expect(readAiQuestion(ok, profile, NOW)?.options).toHaveLength(2);
     expect(readAiQuestion({ ...ok, options: ['Evet'] }, profile, NOW)).toBeNull();
     expect(readAiQuestion({ question: 'Bir hastalığın var mı?', options: ['Var', 'Yok'] }, profile, NOW)).toBeNull();
+    expect(readAiQuestion({ question: 'Dindar mısın?', options: ['Evet', 'Hayır'] }, profile, NOW)).toBeNull();
     expect(readAiQuestion(undefined, profile, NOW)).toBeNull();
     const known = answerLifeQuestion(input, { id: ok.question, text: ok.question }, '1-5 yıl', NOW);
     expect(readAiQuestion(ok, known, NOW)).toBeNull();

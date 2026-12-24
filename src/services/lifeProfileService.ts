@@ -383,7 +383,7 @@ export const countAnswersToday = (profile: LifeProfile, now = Date.now()): numbe
 
 /** Things an app like this has no business asking, whatever the AI comes up with. */
 const PRIVATE_WORDS =
-  /hastal|sağlık|ilaç|hamile|teşhis|dini|mezhep|namaz|parti|oy ver|cinsel|kimlik|adresin|telefon|şifre|kart no|maaşın|ne kadar kazan|soyad|intihar/i;
+  /hastal|sağlık|ilaç|hamile|teşhis|dindar|dini|dinin|inanç|ibadet|oruç|mezhep|namaz|parti|oy ver|cinsel|kimlik|adresin|telefon|şifre|kart no|maaşın|ne kadar kazan|soyad|intihar/i;
 
 /** A question the AI wants to ask the person, checked before it is shown. */
 export function readAiQuestion(raw: unknown, profile: LifeProfile, now = Date.now()): LifeQuestion | null {
