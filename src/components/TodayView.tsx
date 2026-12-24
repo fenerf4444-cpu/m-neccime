@@ -5,12 +5,16 @@ import { FortuneDossier } from '../types';
 import { ArchiveRecord, OWN_LABELS, listToldFacts } from '../services/archiveMemoryService';
 import { ChartSurprise, describeRarity } from '../services/chartSurpriseEngine';
 import { DailyCard } from '../services/dailyCardService';
-import { DailyPulse, DayTone } from '../services/dailyPulseEngine';
-import { CardReading, DayReading } from '../services/dayReadingService';
+import { DailyPulse, DayTone, linkCardToDay } from '../services/dailyPulseEngine';
+import { DecisionResult } from '../services/decisionEngine';
+import { LoggedPrediction, duePredictions } from '../services/predictionLogService';
+import { CardReading, DayReading, DecisionAnswer } from '../services/dayReadingService';
 import { playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
+import { AskFirst } from './AskFirst';
 import { ChartSigil } from './ChartSigil';
-import { DailyCardRitual, LocalNotice, ReadingSkeleton } from './DailyCardRitual';
+import { DailyCardRitual, LocalNotice } from './DailyCardRitual';
+import { ExpectationList, MarkPrediction, OutcomeButtons } from './ExpectationList';
 
 /** Colour of the element most of the person's planets stand in; the whole screen takes it on. */
 const ELEMENT_ACCENT: Record<string, string> = {
@@ -44,6 +48,9 @@ export interface TodayViewProps {
   isCardLoading: boolean;
   onDrawCard: () => void;
   onRetryCard: () => void;
+  log: LoggedPrediction[];
+  onMark: MarkPrediction;
+  onExplain: (question: string, result: DecisionResult) => Promise<DecisionAnswer | null>;
   records: ArchiveRecord[];
   onForgetFact: (fact: string) => void;
   onAsk: (question: string) => void;
@@ -103,6 +110,9 @@ export const TodayView: React.FC<TodayViewProps> = ({
   isCardLoading,
   onDrawCard,
   onRetryCard,
+  log,
+  onMark,
+  onExplain,
   records,
   onForgetFact,
   onAsk,
@@ -115,6 +125,15 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const told = useMemo(() => listToldFacts(records), [records]);
   const lastTalk = records.find((r) => !OWN_LABELS.includes(r.question));
   const day = pulse.week[dayIndex];
+  const luck = useMemo(() => card && linkCardToDay(card, dossier).luck, [card, dossier]);
+  // Marking one must not make the row vanish under the finger, so the list is kept as it opened.
+  const [earlierIds] = useState(() => {
+    const midnight = new Date().setHours(0, 0, 0, 0);
+    return duePredictions(log.filter((p) => p.end < midnight)).map((p) => p.id);
+  });
+  const earlier = log.filter((p) => earlierIds.includes(p.id));
+  const marked = log.filter((p) => p.result);
+  const hits = marked.filter((p) => p.result === 'yes').length;
   const numbers = dossier.numerology.numbers;
   const today = new Date().toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -162,31 +181,59 @@ export const TodayView: React.FC<TodayViewProps> = ({
       </header>
 
       <div className="lg:col-span-7 mt-10 lg:mt-0 space-y-14">
-        <Rise className="space-y-5">
-          <div className="flex items-baseline justify-between gap-3">
-            <Title>Bugün</Title>
-            <span className="text-sm font-semibold" style={{ color: TONE[pulse.today.tone].color }}>
+        {(earlier.length > 0 || marked.length >= 3) && (
+          <Rise className="space-y-4">
+            {earlier.length > 0 && <Title>Bunlar oldu mu?</Title>}
+            {earlier.map((p) => (
+              <div key={p.id} className="space-y-2">
+                <p className="text-[15px] leading-relaxed text-[#E5DFD0]">
+                  <span className="text-[13px] text-[#9AA2A5]">
+                    {new Date(p.end - 1).toLocaleDateString('tr-TR', { weekday: 'long' })}, {p.area}
+                  </span>
+                  <br />
+                  {p.text}
+                </p>
+                <OutcomeButtons entry={p} onMark={onMark} />
+              </div>
+            ))}
+            {marked.length >= 3 && (
+              <p className="text-sm font-semibold text-[var(--accent)]">
+                İşaretlediğin {marked.length} tahminden {hits} tanesi oldu.
+              </p>
+            )}
+          </Rise>
+        )}
+
+        <Rise className="space-y-6">
+          <div className="space-y-1">
+            <Title>Bugün seni neler bekliyor?</Title>
+            <p className="text-sm font-semibold" style={{ color: TONE[pulse.today.tone].color }}>
               {TONE[pulse.today.tone].label} bir gün
-            </span>
+            </p>
           </div>
+          {/* The device's own opening would only repeat the header. */}
+          {reading && !reading.isLocal && (
+            <p className="text-base leading-[1.72] text-[#EDE7D8] max-w-prose">{reading.opening}</p>
+          )}
+          <ExpectationList
+            events={reading?.today ?? pulse.todayEvents}
+            isLoading={!reading}
+            log={log}
+            onMark={onMark}
+          />
           {reading ? (
             <div className="space-y-5" aria-live="polite">
-              {/* The device's own text would only repeat the lines above and below. */}
-              {!reading.isLocal &&
-                [reading.opening, reading.today].map((text) => (
-                  <p key={text} className="text-base leading-[1.72] text-[#EDE7D8] max-w-prose">
-                    {text}
-                  </p>
-                ))}
-              <dl className="grid sm:grid-cols-2 gap-px rounded-2xl overflow-hidden bg-[#D4AF37]/16">
+              <dl className="grid sm:auto-cols-fr sm:grid-flow-col gap-px rounded-2xl overflow-hidden bg-[#D4AF37]/16">
                 <div className="bg-[#0A1316] p-4 space-y-1">
-                  <dt className="text-[13px] font-semibold text-[#6EE7B7]">İşine yarar</dt>
+                  <dt className="text-[13px] font-semibold text-[#6EE7B7]">Bugün yap</dt>
                   <dd className="text-[15px] leading-relaxed text-[#E5DFD0]">{reading.open}</dd>
                 </div>
+                {reading.careful && (
                 <div className="bg-[#120E14] p-4 space-y-1">
-                  <dt className="text-[13px] font-semibold text-[#FDA4AF]">Uzak dur</dt>
+                  <dt className="text-[13px] font-semibold text-[#FDA4AF]">Bugün yapma</dt>
                   <dd className="text-[15px] leading-relaxed text-[#E5DFD0]">{reading.careful}</dd>
                 </div>
+                )}
               </dl>
               {reading.isLocal && (
                 <LocalNotice text={reading.notice} onRetry={onRetryReading} isLoading={isReadingLoading} />
@@ -203,25 +250,45 @@ export const TodayView: React.FC<TodayViewProps> = ({
               )}
             </div>
           ) : (
-            <ReadingSkeleton label="Bugünün gökyüzünü haritanla karşılaştırıyorum." />
+            <p role="status" className="text-sm text-[#B9B2A0]">
+              Bugünün gökyüzünü haritanla karşılaştırıyorum.
+            </p>
           )}
-          {pulse.today.basis.length > 0 && <Basis lines={pulse.today.basis} label="Bugün neye dayanıyor?" />}
+          <Basis lines={(reading?.today ?? pulse.todayEvents).map((e) => e.basis)} label="Bugün neye dayanıyor?" />
+        </Rise>
+
+        <Rise className="space-y-5">
+          <div className="space-y-1">
+            <Title>Önce bana sor</Title>
+            <p className="text-[15px] leading-relaxed text-[#B9B2A0]">
+              Bir şey yapmadan önce yaz, bugün uygun mu söyleyeyim.
+            </p>
+          </div>
+          <AskFirst key={dossier.personName} dossier={dossier} onExplain={onExplain} onAsk={onAsk} />
         </Rise>
 
         <Rise className="space-y-6">
-          <Title>Günün kartı</Title>
+          <Title>Günün şanslı kartı</Title>
           <DailyCardRitual
             key={dossier.personName}
             drawn={card}
             reading={cardReading}
             isLoading={isCardLoading}
+            luck={luck}
             onDraw={onDrawCard}
             onRetry={onRetryCard}
           />
         </Rise>
 
         <Rise className="space-y-5">
-          <Title>Önündeki yedi gün</Title>
+          <Title>Bu hafta seni neler bekliyor?</Title>
+          <ExpectationList
+            events={reading?.week ?? pulse.weekEvents}
+            isLoading={!reading}
+            log={log}
+            onMark={onMark}
+          />
+          <h3 className="pt-2 text-sm font-semibold text-[#B9B2A0]">Gün gün bak</h3>
           <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Günler">
             {pulse.week.map((d, i) => {
               const tone = TONE[d.tone];
@@ -286,9 +353,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
             )}
             {!day.open && !day.careful && <p>{day.headline}.</p>}
           </motion.div>
-          {reading?.week && !reading.isLocal && (
-            <p className="text-base leading-[1.72] text-[#EDE7D8] max-w-prose">{reading.week}</p>
-          )}
         </Rise>
 
         <Rise className="space-y-5">

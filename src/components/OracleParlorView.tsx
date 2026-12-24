@@ -701,6 +701,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       <ErrorBoundary resetKey={activeTab}>
       {activeTab === 'today' && (
         <TodayView
+          key={`${birthInput.name}|${birthInput.birthDate}`}
           {...todayProps}
           dossier={dossier}
           records={archiveRecords}

@@ -6,23 +6,32 @@ import type { DailyCard } from './dailyCardService';
 import {
   describeCardLocally,
   describePulseForAi,
+  type Expectation,
   linkCardToDay,
   type DailyPulse,
 } from './dailyPulseEngine';
+import { describeDecisionForAi, describeDecisionsForAi, type DecisionResult } from './decisionEngine';
+import { describeLogForAi, type LoggedPrediction } from './predictionLogService';
 import { postJson } from './streamingClient';
 
 export interface DayReading {
   opening: string;
-  today: string;
+  /** What to expect today and on the days after, each with its calculated time and basis. */
+  today: Expectation[];
+  week: Expectation[];
   open: string;
+  /** Empty when nothing in the chart speaks against anything today. */
   careful: string;
-  week: string;
   nameLine: string;
   question: string;
   /** Put together on the device because the AI could not answer. */
   isLocal?: boolean;
   notice?: string;
 }
+
+/** The AI writes one sentence for each calculated expectation, under its id. */
+type DayAnswer = Record<'opening' | 'open' | 'careful' | 'nameLine' | 'question', string> &
+  Partial<Record<string, string>>;
 
 export interface CardReading {
   reading: string;
@@ -33,7 +42,7 @@ export interface CardReading {
   notice?: string;
 }
 
-const CACHE_KEY = 'muneccime_day_readings_v1';
+const CACHE_KEY = 'muneccime_day_readings_v2';
 type Cache = { day: string; entries: Record<string, DayReading | CardReading> };
 
 const dayOf = (now: Date) => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
@@ -48,9 +57,14 @@ function readCache(now: Date): Cache {
   }
 }
 
-/** The chart belongs in the key: correcting the birth time must not bring back the old reading. */
-const entryKey = (kind: 'day' | 'card', input: BirthInput) =>
-  [kind, buildProfileKey(input), input.timeUnknown ? '-' : input.birthTime, input.location.latitude].join('|');
+/** Everything the chart is made from belongs in the key: a corrected chart needs its own reading. */
+const entryKey = (kind: 'day' | 'card', input: BirthInput) => {
+  const { latitude, longitude, timezone, timeZoneId } = input.location;
+  return [
+    kind, buildProfileKey(input), input.timeUnknown ? '-' : input.birthTime,
+    latitude, longitude, timezone, timeZoneId, input.houseSystem, input.ayanamsa,
+  ].join('|');
+};
 
 export function getSavedReading<T extends DayReading | CardReading>(
   kind: 'day' | 'card',
@@ -70,16 +84,22 @@ function saveReading(kind: 'day' | 'card', input: BirthInput, reading: DayReadin
   }
 }
 
-interface ReadingContext {
+export interface ReadingContext {
   dossier: FortuneDossier;
   input: BirthInput;
   pulse: DailyPulse;
   records: ArchiveRecord[];
   accuracyCalibration: string;
+  log: LoggedPrediction[];
 }
 
 /** The text of the day as one chat message. */
-export const joinDayReading = (r: DayReading) => [r.opening, r.today, r.week].filter(Boolean).join('\n\n');
+export const joinDayReading = (r: DayReading) =>
+  [
+    r.opening,
+    `Bugün: ${r.today.map((e) => `${e.when}, ${e.text}`).join(' ')}`,
+    `Bu hafta: ${r.week.map((e) => `${e.when}, ${e.text}`).join(' ')}`,
+  ].join('\n\n');
 
 /** The rarest trait opens the first visit; later days take turns, so the app never opens the same way twice in a row. */
 export function pickSurpriseIndex(count: number, records: ArchiveRecord[], now = new Date()): number {
@@ -89,40 +109,41 @@ export function pickSurpriseIndex(count: number, records: ArchiveRecord[], now =
   return Math.max(0, days) % count;
 }
 
-const sharedBody = ({ dossier, input, pulse, records, accuracyCalibration }: ReadingContext) => ({
+const sharedBody = ({ dossier, input, pulse, records, accuracyCalibration, log }: ReadingContext) => ({
   dossierText: dossier.promptDossierText,
-  pulseText: describePulseForAi(pulse),
+  pulseText: `${describePulseForAi(pulse)}\n${describeDecisionsForAi(dossier)}`,
   archiveMemory: buildArchiveAiMemory(dossier, records, input),
-  accuracyCalibration,
+  accuracyCalibration: [describeLogForAi(log), accuracyCalibration].filter(Boolean).join('\n\n'),
 });
 
 const messageOf = (err: unknown) =>
   err instanceof Error ? err.message : 'Yapay zekâ yorumu alınamadı.';
 
-export function describeWeekLocally(pulse: DailyPulse): string {
-  const dayName = (d: Date) => d.toLocaleDateString('tr-TR', { weekday: 'long' });
-  return (
-    [
-      pulse.best && `En rahat günün ${dayName(pulse.best.date)}: ${pulse.best.open?.text}`,
-      pulse.hardest && `En çok yoran gün ${dayName(pulse.hardest.date)}: ${pulse.hardest.careful?.text}`,
-    ]
-      .filter(Boolean)
-      .join(' ') || 'Bu hafta haritanda günler birbirine yakın; tek bir gün öne çıkmıyor.'
-  );
-}
+/** The day already stands beside the sentence on screen. */
+const withoutDay = (text?: string) => {
+  const rest = text?.replace(/^(Pazartesi|Salı|Çarşamba|Perşembe|Cuma|Cumartesi|Pazar)( günü)?,? /, '');
+  return rest && rest.charAt(0).toLocaleUpperCase('tr-TR') + rest.slice(1);
+};
 
-/** An hour the calculation did not give was made up; that line is replaced by the calculated one. */
-export function withKnownHours(reading: DayReading, local: DayReading, facts: string): DayReading {
+/**
+ * Fits the AI's sentences onto the calculated expectations. An hour that was not calculated was
+ * made up, and a missing line leaves a hole, so both are replaced by the calculated text.
+ */
+export function fitAnswer(answer: DayAnswer, local: DayReading, facts: string): DayReading {
   const hours = (text: string): string[] => text.match(/\b\d{1,2}[:.]\d{2}\b/g) ?? [];
   const known = new Set(hours(facts).map((h) => h.replace('.', ':')));
-  const checked = { ...reading };
-  for (const field of ['opening', 'today', 'open', 'careful', 'week'] as const) {
-    const text = checked[field];
-    if (!text || hours(text).some((h) => !known.has(h.replace('.', ':').padStart(5, '0')))) {
-      checked[field] = local[field];
-    }
-  }
-  return checked;
+  const checked = (text: string | undefined, fallback: string) =>
+    text && !hours(text).some((h) => !known.has(h.replace('.', ':').padStart(5, '0'))) ? text : fallback;
+  const fill = (events: Expectation[]) => events.map((e) => ({ ...e, text: checked(withoutDay(answer[e.id]), e.text) }));
+  return {
+    opening: checked(answer.opening, local.opening),
+    today: fill(local.today),
+    week: fill(local.week),
+    open: checked(answer.open, local.open),
+    careful: checked(answer.careful, local.careful),
+    nameLine: answer.nameLine || local.nameLine,
+    question: answer.question || local.question,
+  };
 }
 
 export async function loadDayReading(
@@ -132,15 +153,15 @@ export async function loadDayReading(
   const { dossier, input, pulse, records } = context;
   const local: DayReading = {
     opening: surprise.story,
-    today: `${pulse.today.headline}.`,
+    today: pulse.todayEvents,
+    week: pulse.weekEvents,
     open: pulse.today.open?.text ?? 'Bugün haritana belirgin bir destek düşmüyor; elindekini tamamla.',
-    careful: pulse.today.careful?.text ?? 'Bugün haritana belirgin bir zorlanma düşmüyor.',
-    week: describeWeekLocally(pulse),
+    careful: pulse.today.careful?.text ?? '',
     nameLine: dossier.numerology.nameExpressionStory,
     question: 'Bu hafta neye dikkat etmeliyim?',
   };
   try {
-    const reading = await postJson<DayReading>('/api/daily', {
+    const answer = await postJson<DayAnswer>('/api/daily', {
       mode: 'day',
       isFirstVisit: records.length === 0,
       subject: `HARİTASINDAKİ NADİR DURUM:\n- Ekranda yazan cümle: "${surprise.headline}"\n- Veri: ${surprise.basis}${
@@ -148,15 +169,33 @@ export async function loadDayReading(
       }`,
       ...sharedBody(context),
     });
-    const checked = withKnownHours(reading, local, describePulseForAi(pulse));
-    saveReading('day', input, checked);
-    return checked;
+    const reading = fitAnswer(answer, local, describePulseForAi(pulse));
+    saveReading('day', input, reading);
+    return reading;
   } catch (err) {
-    return {
-      ...local,
-      isLocal: true,
-      notice: messageOf(err),
-    };
+    return { ...local, isLocal: true, notice: messageOf(err) };
+  }
+}
+
+export interface DecisionAnswer {
+  answer: string;
+  how: string;
+}
+
+/** Puts the calculated answer into words. Null when the AI cannot; the calculation stands alone then. */
+export async function explainDecision(
+  context: ReadingContext,
+  question: string,
+  result: DecisionResult
+): Promise<DecisionAnswer | null> {
+  try {
+    return await postJson<DecisionAnswer>('/api/daily', {
+      mode: 'decide',
+      subject: describeDecisionForAi(question, result),
+      ...sharedBody(context),
+    });
+  } catch {
+    return null;
   }
 }
 
@@ -164,6 +203,7 @@ export async function loadCardReading(context: ReadingContext, drawn: DailyCard)
   const { dossier, input, pulse } = context;
   const { card, isReversed } = drawn;
   const link = linkCardToDay(drawn, dossier);
+  const today = getSavedReading<DayReading>('day', input);
   try {
     const reading = await postJson<CardReading>('/api/daily', {
       mode: 'card',
@@ -174,6 +214,8 @@ export async function loadCardReading(context: ReadingContext, drawn: DailyCard)
         `- Haritadaki karşılığı: ${link.natal}`,
         link.today && `- Bugün aynı noktaya gelen etki: ${link.today}`,
         link.number && `- ${link.number}`,
+        today && `- Ekranda yazan bugünkü öneriler (bunlara ters düşme, tekrar da etme): Yap: ${today.open} Yapma: ${today.careful}`,
+        `- Bugünün şans sayısı ${link.luck.number}, rengi ${link.luck.color}${link.luck.hours ? `, en rahat saatleri ${link.luck.hours}` : ''} (ekranda ayrıca yazıyor)`,
       ]
         .filter(Boolean)
         .join('\n'),
