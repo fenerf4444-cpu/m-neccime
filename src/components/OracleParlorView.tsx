@@ -16,6 +16,8 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
+import { ASK_AGAIN, LifeQuestion } from '../services/lifeProfileService';
+import { AskAboutYou } from './AskAboutYou';
 import { TodayView, TodayViewProps } from './TodayView';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
 
@@ -101,7 +103,14 @@ import {
 
 
 interface OracleParlorViewProps {
-  todayProps: Omit<TodayViewProps, 'dossier' | 'records' | 'onAsk' | 'onOpenChat'>;
+  todayProps: Omit<
+    TodayViewProps,
+    'dossier' | 'records' | 'onAsk' | 'onOpenChat' | 'nextQuestion' | 'onAnswerLife' | 'onSkipLife'
+  >;
+  /** What to ask the person next, given what they just asked about. */
+  nextQuestion: (about?: string) => LifeQuestion | null;
+  onAnswerLife: (question: LifeQuestion, answer: string) => void;
+  onSkipLife: (question: LifeQuestion) => void;
   activeTab: WorkspaceTabId;
   onChangeTab: (tab: WorkspaceTabId) => void;
   birthInput: BirthInput;
@@ -168,6 +177,9 @@ const YEAR_DOOR_PLAIN: Record<number, string> = {
 
 export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   todayProps,
+  nextQuestion,
+  onAnswerLife,
+  onSkipLife,
   activeTab,
   onChangeTab,
   birthInput,
@@ -420,6 +432,48 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
     playOrbChime();
     setInputValue('');
     onSendPrompt(trimmed);
+  };
+
+  /** The last answer given under a message, or null when its question was passed over. */
+  const [lifeReply, setLifeReply] = useState<{ msgId: string; answer: string | null } | null>(null);
+
+  const renderLifeQuestion = (msg: OracleMessage) => {
+    const asked = messages.filter((m) => m.sender === 'user').at(-1)?.text;
+    if (lifeReply?.msgId === msg.id) {
+      if (lifeReply.answer === null) return null;
+      return (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#F4EFE0]/6 p-4" aria-live="polite">
+          <p className="text-sm leading-relaxed text-[#EDE7D8]">“{lifeReply.answer}” Not aldım, bundan sonra buna göre okurum.</p>
+          {asked && (
+            <button
+              type="button"
+              onClick={() => onSendPrompt(`${lifeReply.answer}. ${ASK_AGAIN} ${asked.split(ASK_AGAIN).at(-1)!.trim()}`)}
+              className="min-h-11 px-4 rounded-full bg-[#D4AF37] text-sm font-bold text-[#060A0E] cursor-pointer"
+            >
+              Buna göre yeniden bak
+            </button>
+          )}
+        </div>
+      );
+    }
+    const question = msg.askPerson ?? nextQuestion(asked);
+    if (!question) return null;
+    return (
+      <div className="rounded-2xl bg-[#F4EFE0]/6 p-4">
+        <AskAboutYou
+          key={question.id}
+          question={question}
+          onAnswer={(q, answer) => {
+            onAnswerLife(q, answer);
+            setLifeReply({ msgId: msg.id, answer });
+          }}
+          onSkip={(q) => {
+            onSkipLife(q);
+            setLifeReply({ msgId: msg.id, answer: null });
+          }}
+        />
+      </div>
+    );
   };
 
   const handleQuickReply = (replyText: string) => {
@@ -704,6 +758,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         <TodayView
           key={`${birthInput.name}|${birthInput.birthDate}`}
           {...todayProps}
+          nextQuestion={nextQuestion}
+          onAnswerLife={onAnswerLife}
+          onSkipLife={onSkipLife}
           dossier={dossier}
           records={archiveRecords}
           onAsk={(question) => {
@@ -1279,6 +1336,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                           </div>
                         )}
                       </div>
+
+                      {isLastOracle && !msg.isStreaming && !msg.isError && !isThinking && renderLifeQuestion(msg)}
 
                       {isLastOracle &&
                         msg.suggestedReplies &&

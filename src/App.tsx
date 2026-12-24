@@ -57,7 +57,6 @@ import {
   appendArchiveRecord,
   forgetToldFact,
   keepToldFacts,
-  buildArchiveAiMemory,
   buildProfileKey,
   clearArchiveForProfile,
   deleteArchiveRecord,
@@ -110,6 +109,18 @@ import { StarfieldCanvas } from './components/StarfieldCanvas';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
 import { ChartReveal } from './components/ChartReveal';
+import {
+  answerLifeQuestion,
+  buildPersonAiMemory,
+  clearLifeProfile,
+  forgetLifeFact,
+  listKnownFacts,
+  loadLifeProfile,
+  nextLifeQuestion,
+  readAiQuestion,
+  skipLifeQuestion,
+  type LifeProfile,
+} from './services/lifeProfileService';
 import type { DecisionResult } from './services/decisionEngine';
 import {
   loadPredictionLog,
@@ -145,6 +156,7 @@ interface OracleApiResponse {
   activeFocus?: OracleActiveFocus;
   basisIds?: string[];
   learnedFacts?: string[];
+  askPerson?: unknown;
   tarotConfirmationNeeded?: boolean;
   tarotConfirmationReason?: string;
   predictionCue?: string;
@@ -203,6 +215,7 @@ export const App: React.FC = () => {
   const [dayReading, setDayReading] = useState<DayReading | null>(null);
   const [isDayLoading, setIsDayLoading] = useState<boolean>(false);
   const [predictionLog, setPredictionLog] = useState<LoggedPrediction[]>(() => loadPredictionLog(birthInput));
+  const [life, setLife] = useState<LifeProfile>(() => loadLifeProfile(birthInput));
   const [dailyCard, setDailyCard] = useState<DailyCard | null>(null);
   const [cardReading, setCardReading] = useState<CardReading | null>(null);
   const [isCardLoading, setIsCardLoading] = useState<boolean>(false);
@@ -689,7 +702,7 @@ export const App: React.FC = () => {
       const activeBirth = payload.birthInputOverride || latestContextRef.current.birthInput;
       const activeDossier = payload.dossierOverride || latestContextRef.current.dossier;
       const activeArchive = payload.archiveOverride ?? latestContextRef.current.archiveRecords;
-      const archiveMemory = buildArchiveAiMemory(activeDossier, activeArchive, activeBirth);
+      const archiveMemory = buildPersonAiMemory(activeDossier, activeArchive, activeBirth);
       const accuracyCalibration = buildAccuracyAiCalibration(latestContextRef.current.reminders);
       const expertBlock = [
         payload.extraFacts,
@@ -767,6 +780,8 @@ export const App: React.FC = () => {
                 suggestedReplies: Array.isArray(data.suggestedReplies)
                   ? data.suggestedReplies.slice(0, 4)
                   : undefined,
+                askPerson:
+                  readAiQuestion(data.askPerson, loadLifeProfile(activeBirth)) ?? undefined,
                 horizon: nextHorizon,
                 mood: nextMood,
                 activeFocus: data.activeFocus,
@@ -891,9 +906,9 @@ export const App: React.FC = () => {
 
   /** Asks for the reading of the day, once per person and day; later visits use the saved one. */
   const requestDayReading = useCallback(
-    async (readingDossier: FortuneDossier, input: BirthInput, records: ArchiveRecord[]) => {
+    async (readingDossier: FortuneDossier, input: BirthInput, records: ArchiveRecord[], renew = false) => {
       const saved = getSavedReading<DayReading>('day', input);
-      if (saved) {
+      if (saved && !renew) {
         setDayReading(saved);
         return;
       }
@@ -904,7 +919,7 @@ export const App: React.FC = () => {
         {
           dossier: readingDossier,
           input,
-          pulse: buildDailyPulse(readingDossier),
+          pulse: buildDailyPulse(readingDossier, new Date(), loadLifeProfile(input)),
           records,
           accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
           log: loadPredictionLog(input),
@@ -913,6 +928,11 @@ export const App: React.FC = () => {
       );
       if (dayRequestRef.current !== request) return;
       setIsDayLoading(false);
+      // A failed renewal must not cost the person the reading they already have.
+      if (renew && saved && reading.isLocal) {
+        setDayReading({ ...saved, notice: reading.notice });
+        return;
+      }
       setDayReading(reading);
       setPredictionLog(logPredictions(input, [...reading.today, ...reading.week]));
       const message: OracleMessage = {
@@ -962,7 +982,7 @@ export const App: React.FC = () => {
         {
           dossier: readingDossier,
           input,
-          pulse: buildDailyPulse(readingDossier),
+          pulse: buildDailyPulse(readingDossier, new Date(), loadLifeProfile(input)),
           records: latestContextRef.current.archiveRecords,
           accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
           log: loadPredictionLog(input),
@@ -996,7 +1016,7 @@ export const App: React.FC = () => {
       {
         dossier,
         input: birthInput,
-        pulse: buildDailyPulse(dossier),
+        pulse,
         records: archiveRecords,
         accuracyCalibration: buildAccuracyAiCalibration(reminders),
         log: predictionLog,
@@ -1034,6 +1054,7 @@ export const App: React.FC = () => {
       dayRequestRef.current += 1;
       setDayReading(null);
       setPredictionLog(loadPredictionLog(targetInput));
+      setLife(loadLifeProfile(targetInput));
       setIsDayLoading(false);
       setCardReading(null);
       setIsCardLoading(false);
@@ -1218,7 +1239,7 @@ export const App: React.FC = () => {
     });
   };
 
-  const pulse = useMemo(() => buildDailyPulse(dossier), [dossier]);
+  const pulse = useMemo(() => buildDailyPulse(dossier, new Date(), life), [dossier, life]);
   const surprises = useMemo(() => findChartSurprises(dossier), [dossier]);
   const accent = useMemo(() => accentForChart(dossier), [dossier]);
   const endReveal = useCallback(() => setIsRevealing(false), []);
@@ -1355,6 +1376,14 @@ export const App: React.FC = () => {
             >
               <OracleParlorView
                 key={isRevealing ? 'behind-reveal' : 'shown'}
+                nextQuestion={(about) =>
+                  nextLifeQuestion(birthInput, life, archiveRecords, {
+                    about,
+                    todayAreas: pulse.todayEvents.map((e) => e.area),
+                  })
+                }
+                onAnswerLife={(question, answer) => setLife(answerLifeQuestion(birthInput, question, answer))}
+                onSkipLife={(question) => setLife(skipLifeQuestion(birthInput, question.id))}
                 todayProps={{
                   pulse,
                   surprises,
@@ -1372,7 +1401,17 @@ export const App: React.FC = () => {
                   log: predictionLog,
                   onMark: (id, result) => setPredictionLog(markPrediction(birthInput, id, result)),
                   onExplain: explainAndRemember,
-                  onForgetFact: (fact) => setArchiveRecords(forgetToldFact(fact, birthInput)),
+                  onForgetFact: (fact) => {
+                    setLife(forgetLifeFact(birthInput, fact));
+                    setArchiveRecords(forgetToldFact(fact, birthInput));
+                  },
+                  life,
+                  isReadingOutdated: Boolean(
+                    dayReading &&
+                      !dayReading.isLocal &&
+                      (dayReading.knownFacts ?? '') !== listKnownFacts(life, archiveRecords).join('|')
+                  ),
+                  onRenewReading: () => void requestDayReading(dossier, birthInput, archiveRecords, true),
                 }}
                 activeTab={activeTab}
                 onChangeTab={handleSelectTab}
@@ -1400,6 +1439,7 @@ export const App: React.FC = () => {
                 onClearArchive={() => {
                   const toDelete = archiveRecords.map((r) => r.id);
                   setArchiveRecords(clearArchiveForProfile(birthInput));
+                  setLife(clearLifeProfile(birthInput));
                   const user = latestContextRef.current.cloudUser;
                   if (user?.emailVerified) {
                     for (const id of toDelete) {

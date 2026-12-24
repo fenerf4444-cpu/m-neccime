@@ -1,4 +1,5 @@
 import type { BirthInput, DrawnCardState, FortuneDossier, PlanetId } from '../types';
+import { personalLine, type LifeProfile } from './lifeProfileService';
 import { analyzeTarotResonance } from './deepSynthesisEngine';
 import type { DailyCard } from './dailyCardService';
 import {
@@ -134,19 +135,26 @@ const AREA: Record<TransitWindow['natalId'], string> = {
 const helps = (w: TransitWindow) =>
   w.kind === 'soft' || (w.kind === 'conj' && !HEAVY.includes(w.transitId));
 
-function toExpectation(id: string, w: TransitWindow, date: Date, label?: string): Expectation {
+function toExpectation(
+  id: string,
+  w: TransitWindow,
+  date: Date,
+  life?: LifeProfile,
+  label?: string
+): Expectation {
+  const personal = personalLine(life, w.natalId, helps(w) ? 'soft' : 'hard');
   const dayStart = startOfDay(date);
   const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
   const isMoon = w.transitId === 'moon';
   const hours = isMoon ? describeWhen(w, dayStart, dayEnd) : '';
   return {
     id,
-    area: AREA[w.natalId],
+    area: personal?.area ?? AREA[w.natalId],
     when: label ? [label, hours].filter(Boolean).join(' ') : hours || 'Gün boyu',
     start: isMoon ? Math.max(w.start.getTime(), dayStart.getTime()) : dayStart.getTime(),
     end: isMoon ? Math.min(w.end.getTime(), dayEnd.getTime()) : dayEnd.getTime(),
     helps: helps(w),
-    text: `${capitalize(describeWindowPrediction(w))}.`,
+    text: `${capitalize(personal?.text ?? describeWindowPrediction(w))}.`,
     basis: describeWindowBasis(w),
   };
 }
@@ -163,7 +171,7 @@ function rankDay(windows: TransitWindow[], date: Date): { w: TransitWindow; stre
     .filter((x) => !seen.has(x.w.natalId) && seen.add(x.w.natalId));
 }
 
-function pickTodayEvents(windows: TransitWindow[], now: Date): Expectation[] {
+function pickTodayEvents(windows: TransitWindow[], now: Date, life?: LifeProfile): Expectation[] {
   const ranked = rankDay(windows, now).map((x) => x.w);
   const timed = ranked.filter((w) => w.transitId === 'moon' && w.end.getHours() !== 0);
   const allDay = ranked.filter((w) => w.transitId !== 'moon');
@@ -171,12 +179,17 @@ function pickTodayEvents(windows: TransitWindow[], now: Date): Expectation[] {
   const chosen = [...timed.slice(0, 2), ...allDay].slice(0, 3);
   for (const w of ranked) if (chosen.length < 3 && !chosen.includes(w)) chosen.push(w);
   return chosen
-    .map((w) => toExpectation('', w, now))
+    .map((w) => toExpectation('', w, now, life))
     .sort((a, b) => a.start - b.start || a.end - b.end)
     .map((e, i) => ({ ...e, id: `b${i + 1}` }));
 }
 
-function pickWeekEvents(windows: TransitWindow[], now: Date, taken: string[]): Expectation[] {
+function pickWeekEvents(
+  windows: TransitWindow[],
+  now: Date,
+  taken: string[],
+  life?: LifeProfile
+): Expectation[] {
   const days = Array.from({ length: 6 }, (_, i) => addDays(now, i + 1));
   const seenDays = new Set<string>();
   const seenAreas = new Set<string>();
@@ -206,7 +219,7 @@ function pickWeekEvents(windows: TransitWindow[], now: Date, taken: string[]): E
   return chosen
     .sort((a, b) => a.date.getTime() - b.date.getTime())
     .map((x, i) =>
-      toExpectation(`h${i + 1}`, x.w, x.date, x.date.toLocaleDateString('tr-TR', { weekday: 'long' }))
+      toExpectation(`h${i + 1}`, x.w, x.date, life, x.date.toLocaleDateString('tr-TR', { weekday: 'long' }))
     );
 }
 
@@ -245,7 +258,7 @@ function windowsAround(dossier: FortuneDossier, from: Date): TransitWindow[] {
   ];
 }
 
-export function buildDailyPulse(dossier: FortuneDossier, now = new Date()): DailyPulse {
+export function buildDailyPulse(dossier: FortuneDossier, now = new Date(), life?: LifeProfile): DailyPulse {
   // Hours that are already over are no use to someone reading in the evening.
   const windows = windowsAround(dossier, startOfDay(now)).filter((w) => w.end > now);
   const week = Array.from({ length: 7 }, (_, i) => buildDay(windows, addDays(now, i)));
@@ -261,10 +274,10 @@ export function buildDailyPulse(dossier: FortuneDossier, now = new Date()): Dail
     n.soulUrge === n.personalDay && 'isminin ünlülerinden çıkan sayıyla',
     n.lifePath === n.personalDay && 'yaşam yolunla',
   ].filter(Boolean);
-  const todayEvents = pickTodayEvents(windows, now);
+  const todayEvents = pickTodayEvents(windows, now, life);
   return {
     todayEvents,
-    weekEvents: pickWeekEvents(windows, now, todayEvents.map((e) => e.basis)),
+    weekEvents: pickWeekEvents(windows, now, todayEvents.map((e) => e.basis), life),
     today: week[0],
     week,
     best: strongest(1),

@@ -367,13 +367,7 @@ export function buildArchiveAiMemory(
     .map((q) => `- "${q}"`)
     .join('\n');
 
-  const told = listToldFacts(records);
-  const toldBlock =
-    told.length > 0
-      ? `KİŞİNİN KENDİ ANLATTIKLARI (yalnız bunlar biliniyor, gerisini varsayma):\n${told.map((f) => `- ${f}`).join('\n')}\n\n`
-      : '';
-
-  return `${toldBlock}DANIŞANIN KAYITLI ARŞİV HAFIZASI (TOPLAM ${records.length} GEÇMİŞ TESPİT — ASLA UNUTMA VE TEKRARLAMA!):
+  return `DANIŞANIN KAYITLI ARŞİV HAFIZASI (TOPLAM ${records.length} GEÇMİŞ TESPİT — ASLA UNUTMA VE TEKRARLAMA!):
 GÜNCEL VERİ × ARŞİV KARŞILAŞTIRMASI:
 ${comparison.continuitySummary}
 ${comparison.changesDetected.length > 0 ? comparison.changesDetected.map((c) => `- ${c}`).join('\n') : '- Aynı gün içindeki güncel devam.'}

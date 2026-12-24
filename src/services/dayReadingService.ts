@@ -1,6 +1,7 @@
 import type { BirthInput, FortuneDossier } from '../types';
 import { accountKey } from './accountStorage';
-import { buildArchiveAiMemory, buildProfileKey, type ArchiveRecord } from './archiveMemoryService';
+import { buildProfileKey, type ArchiveRecord } from './archiveMemoryService';
+import { buildPersonAiMemory, listKnownFacts, loadLifeProfile } from './lifeProfileService';
 import { describeRarity, type ChartSurprise } from './chartSurpriseEngine';
 import type { DailyCard } from './dailyCardService';
 import {
@@ -24,6 +25,8 @@ export interface DayReading {
   careful: string;
   nameLine: string;
   question: string;
+  /** What was known about the person when it was written. */
+  knownFacts?: string;
   /** Put together on the device because the AI could not answer. */
   isLocal?: boolean;
   notice?: string;
@@ -112,7 +115,7 @@ export function pickSurpriseIndex(count: number, records: ArchiveRecord[], now =
 const sharedBody = ({ dossier, input, pulse, records, accuracyCalibration, log }: ReadingContext) => ({
   dossierText: dossier.promptDossierText,
   pulseText: `${describePulseForAi(pulse)}\n${describeDecisionsForAi(dossier)}`,
-  archiveMemory: buildArchiveAiMemory(dossier, records, input),
+  archiveMemory: buildPersonAiMemory(dossier, records, input),
   accuracyCalibration: [describeLogForAi(log), accuracyCalibration].filter(Boolean).join('\n\n'),
 });
 
@@ -169,7 +172,10 @@ export async function loadDayReading(
       }`,
       ...sharedBody(context),
     });
-    const reading = fitAnswer(answer, local, describePulseForAi(pulse));
+    const reading = {
+      ...fitAnswer(answer, local, describePulseForAi(pulse)),
+      knownFacts: listKnownFacts(loadLifeProfile(input), records).join('|'),
+    };
     saveReading('day', input, reading);
     return reading;
   } catch (err) {

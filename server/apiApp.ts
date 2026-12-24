@@ -66,6 +66,8 @@ const READER_RULES = `Sen "Müneccime"sin: doğum haritası, gezegen geçişleri
 KANIT KURALLARI:
 - Söylediğin her şey dosyadaki bir veriye dayansın. Dosyada olmayan tarih, sayı, yerleşim, kart ya da olay yazma.
 - İlişkisini, işini, çocuğunu yalnız "KİŞİNİN KENDİ ANLATTIKLARI" bölümünde yazıyorsa biliyorsun. Orada yoksa varsayma; gerekirse iki durum için de geçerli yaz.
+- O bölümde yazanı gerçekten kullan: sahneleri onun hayatından seç (öğrenciyse ders ve sınav, evliyse eşi, çocuğu varsa çocuğu, yalnız yaşıyorsa kendi evi). Hayatına uymayan sahne yazma. Bildiklerini liste gibi sayma, "bana söylemiştin" deyip durma; tanıyan biri gibi doğrudan konuş.
+- "SORULARINDAN ANLAŞILAN" bölümü neyi dert ettiğini gösterir. Aynı konuya dönüp duruyorsa bunun altındaki asıl soruyu söyle; ama sorusundan bir olay ya da kişi uydurma.
 - Harita eğilim ve zamanlama gösterir. Yaşanmış bir olayı biliyormuş gibi anlatma; "bu dönemde ... gündeme gelmiş olabilir" gibi yaz.
 - Bir etkinin süresi "etkin olduğu dönem"dir; açının yanındaki tarih en güçlü olduğu gündür. Geçmiş ve geleceği "BUGÜNÜN TARİHİ"ne göre ayır; tarih verirken yılını da yaz.
 - Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme.
@@ -95,7 +97,8 @@ DİĞER ALANLAR:
 - "activeFocus": haritada gösterilecek ev numaraları, gezegen kimlikleri ve 2–4 kelimelik Türkçe başlık (terim içermesin).
 - "basisIds": cevabını dayandırdığın sinyallerin köşeli parantez içindeki kimlikleri (ör. "S1"); en fazla 3 tane.
 - Arşiv varsa önceki cevabı tekrarlama; değişeni söyle. Soru eski bir konuşmayla ilgiliyse bunu bir cümleyle hatırlat ("Geçen konuşmamızda işini sormuştun" gibi).
-- "learnedFacts": kişinin SON mesajında kendisi hakkında açıkça söylediği kalıcı bilgi varsa, onun kelimeleriyle en fazla 2 kısa cümle ("İki yıldır evli", "Yeni bir iş arıyor"). Soru sormak bilgi vermek değildir; söylemediyse boş liste.`;
+- "learnedFacts": kişinin SON mesajında kendisi hakkında açıkça söylediği kalıcı bilgi varsa, onun kelimeleriyle en fazla 2 kısa cümle ("İki yıldır evli", "Yeni bir iş arıyor"). Soru sormak bilgi vermek değildir; söylemediyse boş liste.
+- "askPerson": onu daha iyi tanıyıp bu konuyu daha doğru okumanı sağlayacak TEK soru. Sana sorduğu şeyle ilgili, hayatındaki somut bir durum olsun ("Bu iş yerinde kaç yıldır çalışıyorsun?" gibi); "options" onun ağzından 2–4 kısa cevap. Bildiğin, daha önce sorulmuş ya da cevaplamak istemediği şeyi sorma; bilmediğin bir şeyi varmış gibi sorma. Sağlık, din, siyaset, cinsellik, gelir ve kimlik bilgisi sorma. Gerekmiyorsa boş bırak.`;
 
 const PUNCHY_RULES = `KISA VE VURUCU YAZ:
 - Her cümlede gözle görülebilen bir sahne, davranış ya da iş olsun: kim, nerede, ne yapıyor. "Gerilim yaşayabilirsin", "verimli bir gün", "fırsatları değerlendir", "huzursuzluk", "farkında ol" gibi herkese uyan sözleri kullanma.
@@ -112,7 +115,7 @@ const DAY_SYSTEM_INSTRUCTION = `${READER_RULES}
 ${PUNCHY_RULES}
 
 GÖREV: Kişi uygulamayı bugün ilk kez açtı. Onu bugün ve bu hafta neyin beklediğini söyle. Ekranda her alan ayrı yerde duruyor; aynı şeyi iki alanda söyleme, birbirine gönderme yapma.
-- "opening": 2 cümle, en çok 35 kelime. İlk ziyaretse "HARİTASINDAKİ NADİR DURUM"dan yola çık: bunun günlük hayatta onu ele veren, dışarıdan bakan birinin bilemeyeceği bir davranışını söyle. Ekranda yazan cümleyi tekrarlama, onun devamını getir. Geri geldiyse önceki konuşmasına ya da anlattığı bir şeye bağlan ve bugün neyin değiştiğini söyle.
+- "opening": 2 cümle, en çok 35 kelime. İlk ziyaretse "HARİTASINDAKİ NADİR DURUM"dan yola çık: bunun günlük hayatta onu ele veren, dışarıdan bakan birinin bilemeyeceği bir davranışını söyle. Ekranda yazan cümleyi tekrarlama, onun devamını getir. Geri geldiyse ya da hayatını anlattıysa söylediği bir şeye veya en çok sorduğu konuya bağlan ve bugün neyin değiştiğini söyle.
 - "b1", "b2", "b3": "BUGÜNÜN TAHMİNLERİ" listesindeki aynı kimlikli satır için bir tahmin. En çok 18 kelime. Akşam bakıp "oldu" ya da "olmadı" diyebileceği kadar somut olsun ve satırdaki konuda kalsın. "lehine" satırı iyi, "aleyhine" satırı kötü haberdir; kötü haberi yumuşatma, ne yaparsa kolay atlatacağını birkaç kelimeyle ekle. Saati yazma, ekranda zaten yazıyor.
 - "h1", "h2", "h3": "HAFTANIN TAHMİNLERİ" için aynısı. Gün adını yazma, ekranda zaten yazıyor. Listede olmayan kimliği boş bırak.
 - "open": bugün yapmasının işine yarayacağı tek somut iş, tek cümle, en çok 16 kelime. "BUGÜN HANGİ İŞ UYGUN" listesinde "Yap" yazan bir konudan seç; listede ters düşen bir şey önerme.
@@ -556,6 +559,14 @@ const ORACLE_RESPONSE_SCHEMA = {
       items: { type: 'string' },
       description: 'Kişinin son mesajında kendisi hakkında açıkça söylediği kalıcı bilgiler, en fazla 2. Yoksa boş.',
     },
+    askPerson: {
+      type: 'object',
+      properties: {
+        question: { type: 'string', description: 'Kişinin hayatıyla ilgili tek somut soru. Gerekmiyorsa boş.' },
+        options: { type: 'array', items: { type: 'string' }, description: 'Kişinin ağzından 2-4 kısa cevap.' },
+      },
+      required: ['question', 'options'],
+    },
     tarotConfirmationNeeded: {
       type: 'boolean',
       description: 'Çelişkili açı veya netleştirme gerektiren karar aşamasında true, diğer hallerde false.',
@@ -966,6 +977,7 @@ export async function handleOracle(body: OracleRequestBody): Promise<ApiHandlerR
           : [],
         basisIds: Array.isArray(parsed.basisIds) ? parsed.basisIds.slice(0, 3) : [],
         learnedFacts: Array.isArray(parsed.learnedFacts) ? parsed.learnedFacts.slice(0, 2) : [],
+        askPerson: parsed.askPerson || undefined,
         activeFocus: parsed.activeFocus || undefined,
         tarotConfirmationNeeded: Boolean(parsed.tarotConfirmationNeeded),
         tarotConfirmationReason: parsed.tarotConfirmationReason || undefined,
@@ -1708,7 +1720,7 @@ function buildStreamPrompt(kind: 'oracle' | 'mirror' | 'tarot', body: unknown): 
     if (!isNonEmptyString(b.dossierText)) {
       return { system: '', input: '', error: 'Astrolojik dosya bilgisi eksik.' };
     }
-    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kişiye söylenecek üç paragrafı düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"learnedFacts":[],"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
+    const formatNote = `\n\nÇIKTI FORMATI (KESİNLİKLE UY):\nÖnce SADECE kişiye söylenecek üç paragrafı düz metin olarak yaz (JSON, tırnak, başlık veya markdown kullanma!).\nSonra yeni satırda TAM olarak ${STREAM_META_MARKER} yaz.\nSonrasında tek satır geçerli JSON nesnesi yaz: {"mood":"mystic|smiling|gazing|listening|surprised","horizon":"overview|past|today|future|love|career|karma|tarot","teaserQuestion":"tek cümle","suggestedReplies":["şık 1","şık 2","şık 3"],"basisIds":["S1"],"learnedFacts":[],"askPerson":{"question":"tek soru","options":["cevap 1","cevap 2","cevap 3"]},"activeFocus":{"houseNumbers":[10],"planetIds":["saturn"],"aspectLabel":"2-3 kelime"},"tarotConfirmationNeeded":false,"tarotConfirmationReason":"","predictionCue":"","predictionDaysAhead":7}`;
     return {
       system: SYSTEM_INSTRUCTION + formatNote,
       input: `KİŞİNİN DOSYASI (hesaplanmış veri):\n${clampText(b.dossierText, MAX_TEXT_FIELD_LEN)}${
