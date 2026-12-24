@@ -540,6 +540,8 @@ export interface OracleMessage {
   text: string;
   teaserQuestion?: string;
   suggestedReplies?: string[];
+  /** A question about the person's life, with answers to tap. */
+  askPerson?: { id: string; text: string; options: string[]; reason?: string; isOpen?: boolean };
   horizon?: OracleTimeHorizon;
   mood?: OracleMood;
   activeFocus?: OracleActiveFocus;

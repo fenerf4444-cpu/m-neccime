@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TRAIT_FREQUENCY } from '../src/data/traitFrequency';
 import {
   FIRST_READING_LABEL,
-  buildArchiveAiMemory,
   keepToldFacts,
   listToldFacts,
   type ArchiveRecord,
@@ -16,6 +15,7 @@ import {
   pickSurpriseIndex,
   type DayReading,
 } from '../src/services/dayReadingService';
+import { buildPersonAiMemory } from '../src/services/lifeProfileService';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { TAROT_DECK } from '../src/services/tarotEngine';
 import type { BirthInput } from '../src/types';
@@ -211,6 +211,8 @@ describe('remembering the person', () => {
       },
     ] as unknown as ArchiveRecord[];
     expect(listToldFacts(records)).toEqual(['Yeni bir iş arıyor']);
-    expect(buildArchiveAiMemory(dossierOf(input), records, input)).toMatch(/^KİŞİNİN KENDİ ANLATTIKLARI/);
+    expect(buildPersonAiMemory(dossierOf(input), records, input)).toMatch(
+      /^KİŞİNİN KENDİ ANLATTIKLARI[^]*- Yeni bir iş arıyor/
+    );
   });
 });

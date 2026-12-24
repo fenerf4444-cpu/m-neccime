@@ -9,7 +9,8 @@ import {
   cryptoRandomBool,
   cryptoShuffle,
 } from '../services/deepSynthesisEngine';
-import { ArchiveRecord, buildArchiveAiMemory } from '../services/archiveMemoryService';
+import { ArchiveRecord } from '../services/archiveMemoryService';
+import { buildPersonAiMemory } from '../services/lifeProfileService';
 import { PredictionReminder, buildAccuracyAiCalibration } from '../services/predictionReminderService';
 import { fetchSseStream } from '../services/streamingClient';
 import { TarotCardVisual } from './TarotCardVisual';
@@ -162,7 +163,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
       .join('\n');
 
     try {
-      const archiveMemory = buildArchiveAiMemory(dossier, archiveRecords, birthInput);
+      const archiveMemory = buildPersonAiMemory(dossier, archiveRecords, birthInput);
       const accuracyCalibration = buildAccuracyAiCalibration(reminders);
       let streamFailed: string | null = null;
 

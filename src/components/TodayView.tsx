@@ -2,7 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, X } from 'lucide-react';
 import { FortuneDossier } from '../types';
-import { ArchiveRecord, OWN_LABELS, listToldFacts } from '../services/archiveMemoryService';
+import { ArchiveRecord, OWN_LABELS } from '../services/archiveMemoryService';
+import {
+  LifeProfile,
+  LifeQuestion,
+  countAnswersToday,
+  listKnownFacts,
+  readInterests,
+} from '../services/lifeProfileService';
 import { ChartSurprise, describeRarity } from '../services/chartSurpriseEngine';
 import { DailyCard } from '../services/dailyCardService';
 import { strongestElement } from '../services/chartElement';
@@ -12,6 +19,7 @@ import { LoggedPrediction, duePredictions } from '../services/predictionLogServi
 import { CardReading, DayReading, DecisionAnswer } from '../services/dayReadingService';
 import { playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
+import { AskAboutYou } from './AskAboutYou';
 import { AskFirst } from './AskFirst';
 import { ChartSigil } from './ChartSigil';
 import { DailyCardRitual, LocalNotice } from './DailyCardRitual';
@@ -45,6 +53,13 @@ export interface TodayViewProps {
   log: LoggedPrediction[];
   onMark: MarkPrediction;
   onExplain: (question: string, result: DecisionResult) => Promise<DecisionAnswer | null>;
+  life: LifeProfile;
+  nextQuestion: () => LifeQuestion | null;
+  onAnswerLife: (question: LifeQuestion, answer: string) => void;
+  onSkipLife: (question: LifeQuestion) => void;
+  /** The person told something new since the reading was written. */
+  isReadingOutdated: boolean;
+  onRenewReading: () => void;
   records: ArchiveRecord[];
   onForgetFact: (fact: string) => void;
   onAsk: (question: string) => void;
@@ -91,6 +106,9 @@ const Basis: React.FC<{ lines: string[]; label?: string }> = ({ lines, label = '
   </details>
 );
 
+/** Getting to know someone takes days; a long form would only be closed. */
+const QUESTIONS_PER_DAY = 4;
+
 export const TodayView: React.FC<TodayViewProps> = ({
   dossier,
   pulse,
@@ -107,6 +125,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
   log,
   onMark,
   onExplain,
+  life,
+  nextQuestion,
+  onAnswerLife,
+  onSkipLife,
+  isReadingOutdated,
+  onRenewReading,
   records,
   onForgetFact,
   onAsk,
@@ -116,7 +140,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const [dayIndex, setDayIndex] = useState(0);
   const surprise = surprises[surpriseIndex] ?? surprises[0];
   const others = surprises.filter((s) => s !== surprise);
-  const told = useMemo(() => listToldFacts(records), [records]);
+  const told = useMemo(() => listKnownFacts(life, records), [life, records]);
+  const interest = useMemo(() => readInterests(records)[0], [records]);
+  const answeredToday = countAnswersToday(life);
+  const lifeQuestion = answeredToday < QUESTIONS_PER_DAY ? nextQuestion() : null;
   const lastTalk = records.find((r) => !OWN_LABELS.includes(r.question));
   const day = pulse.week[dayIndex];
   const luck = useMemo(() => card && linkCardToDay(card, dossier).luck, [card, dossier]);
@@ -250,6 +277,32 @@ export const TodayView: React.FC<TodayViewProps> = ({
           )}
           <Basis lines={(reading?.today ?? pulse.todayEvents).map((e) => e.basis)} label="Bugün neye dayanıyor?" />
         </Rise>
+
+        {(lifeQuestion || isReadingOutdated) && (
+          <Rise className="space-y-4">
+            <Title>Seni biraz tanıyayım</Title>
+            {isReadingOutdated && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-[15px] leading-relaxed text-[#EDE7D8]">
+                  {reading?.notice
+                    ? `${reading.notice} Eski yorumun duruyor.`
+                    : 'Not aldım. Artık yorumlarında bunu hesaba katıyorum.'}
+                </p>
+                <button
+                  type="button"
+                  disabled={isReadingLoading}
+                  onClick={onRenewReading}
+                  className="min-h-11 px-5 rounded-full bg-[#D4AF37] text-sm font-bold text-[#060A0E] cursor-pointer disabled:opacity-60"
+                >
+                  {isReadingLoading ? 'Yeniden okuyorum' : 'Bugünü buna göre oku'}
+                </button>
+              </div>
+            )}
+            {lifeQuestion && (
+              <AskAboutYou key={lifeQuestion.id} question={lifeQuestion} onAnswer={onAnswerLife} onSkip={onSkipLife} />
+            )}
+          </Rise>
+        )}
 
         <Rise className="space-y-5">
           <div className="space-y-1">
@@ -393,7 +446,17 @@ export const TodayView: React.FC<TodayViewProps> = ({
 
         {(told.length > 0 || lastTalk) && (
           <Rise className="space-y-4">
-            <Title>Konuşmalarımızdan</Title>
+            <Title>Senin hakkında bildiklerim</Title>
+            {interest && interest.count > 1 && (
+              <p className="text-[15px] leading-relaxed text-[#E5DFD0]">
+                Bana en çok bunu sordun: {interest.label} ({interest.count} soru).
+              </p>
+            )}
+            {told.length > 0 && (
+              <p className="text-[13px] text-[#9AA2A5]">
+                Yorumlarımı bunlara göre yazıyorum. Yanlış ya da eskiyse çarpıya dokun, unutayım.
+              </p>
+            )}
             {told.length > 0 && (
               <ul className="flex flex-wrap gap-2">
                 {told.map((fact) => (

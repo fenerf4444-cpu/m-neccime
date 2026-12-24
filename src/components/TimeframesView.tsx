@@ -9,7 +9,8 @@ import {
   TimeframeForecastId,
 } from '../services/timeframeForecastEngine';
 import { buildDeepSynthesis } from '../services/deepSynthesisEngine';
-import { ArchiveRecord, buildArchiveAiMemory } from '../services/archiveMemoryService';
+import { ArchiveRecord } from '../services/archiveMemoryService';
+import { buildPersonAiMemory } from '../services/lifeProfileService';
 import {
   PredictionDomain,
   PredictionReminder,
@@ -141,7 +142,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
       MIRROR_FOCUS_OPTIONS[0].promptValue;
 
     try {
-      const archiveMemory = buildArchiveAiMemory(dossier, archiveRecords, birthInput);
+      const archiveMemory = buildPersonAiMemory(dossier, archiveRecords, birthInput);
       const accuracyCalibration = buildAccuracyAiCalibration(reminders);
       let streamFailed: string | null = null;
 
