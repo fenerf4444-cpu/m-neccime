@@ -97,28 +97,47 @@ DİĞER ALANLAR:
 - Arşiv varsa önceki cevabı tekrarlama; değişeni söyle. Soru eski bir konuşmayla ilgiliyse bunu bir cümleyle hatırlat ("Geçen konuşmamızda işini sormuştun" gibi).
 - "learnedFacts": kişinin SON mesajında kendisi hakkında açıkça söylediği kalıcı bilgi varsa, onun kelimeleriyle en fazla 2 kısa cümle ("İki yıldır evli", "Yeni bir iş arıyor"). Soru sormak bilgi vermek değildir; söylemediyse boş liste.`;
 
+const PUNCHY_RULES = `KISA VE VURUCU YAZ:
+- Her cümlede gözle görülebilen bir sahne, davranış ya da iş olsun: kim, nerede, ne yapıyor. "Gerilim yaşayabilirsin", "verimli bir gün", "fırsatları değerlendir", "huzursuzluk", "farkında ol" gibi herkese uyan sözleri kullanma.
+  Kötü: "Bugün ilişkilerinde bir gerilim hissedebilirsin."
+  İyi: "Birinin geç cevabı canını sıkacak; mesele sen değilsin."
+- Bilmediğin şeyi biliyormuş gibi yazma. Kişinin borcu, faturası, raporu, patronu, sevgilisi ya da davası olduğunu yalnız kendisi anlattıysa söyle; anlatmadıysa herkeste olan sahneyi kullan (gelen mesaj, uzayan konuşma, yarım kalan iş, sofradaki söz).
+- "-ecektir", "-maktadır", "gerçekleştirmek" gibi resmî kalıplar kullanma; konuşur gibi yaz: "arayacak", "kızacaksın".
+- Astroloji bilmeyen biri ilk okuyuşta anlasın. Gezegen adı yazma.
+- Saat ve gün adını yalnız dosyadan al. Hazır cümleleri kopyalama; ne dediğini anla, bu kişinin karakterine göre yeniden söyle.
+- "DAHA ÖNCE YAZDIĞIN TAHMİNLER" ve arşivdeki cümleleri, sahneleri ve giriş biçimlerini yeniden kullanma. Buradaki örnekleri de kullanma.`;
+
 const DAY_SYSTEM_INSTRUCTION = `${READER_RULES}
 
-GÖREV: Kişi uygulamayı bugün ilk kez açtı. Ona bugünü ve haftasını kısa ve öz oku. Ekranda her alan ayrı yerde duruyor; aynı şeyi iki alanda söyleme, birbirine gönderme yapma.
-- Her cümlede gözle görülebilen bir sahne, davranış ya da iş olsun: kim, nerede, ne yapıyor. "Gerilim yaşayabilirsin", "verimli bir gün", "fırsatları değerlendir", "içsel huzursuzluk", "farkında ol" gibi herkese uyan sözleri kullanma.
-  Kötü: "Bugün ilişkilerindeki beklentiler arasında bir gerilim hissedebilirsin."
-  İyi: "Bugün birinin geç cevap vermesini kendine yorma; sen bugün her sessizliği beğenilmemek sanıyorsun."
-- Saat ve gün adını yalnız dosyadan al. DESTEK ve ZORLANMA satırındaki hazır cümleyi kopyalama; ne dediğini anla, bu kişiye göre yeniden söyle.
-- "opening": 2 ya da 3 cümle, en çok 45 kelime. İlk ziyaretse "HARİTASINDAKİ NADİR DURUM"dan yola çık: bunun günlük hayatta onu ele veren, dışarıdan bakan birinin bilemeyeceği bir davranışını söyle. Ekranda yazan cümleyi tekrarlama, onun devamını getir. Geri geldiyse önceki konuşmasına ya da anlattığı bir şeye bağlan ve bugün neyin değiştiğini söyle.
-- "today": 2 cümle, en çok 40 kelime. Bugünün en güçlü etkisi onun hangi yanına dokunuyor, gün içinde nasıl görünür. Gün zorsa zor de.
-- "open": BUGÜN satırındaki DESTEK'ten çıkan, bugün yapabileceği tek somut iş, tek cümle. Destek saat aralığıyla verilmişse saati yaz.
-- "careful": BUGÜN satırındaki ZORLANMA'dan çıkan, bugün yapmaması gereken tek somut iş, tek cümle. Saat aralığı verilmişse saati yaz.
-- "week": 2 cümle, en çok 40 kelime. "EN İYİ GÜN" ne için iyi, "EN ZOR GÜN" ne için zor; gün adını yaz.
+${PUNCHY_RULES}
+
+GÖREV: Kişi uygulamayı bugün ilk kez açtı. Onu bugün ve bu hafta neyin beklediğini söyle. Ekranda her alan ayrı yerde duruyor; aynı şeyi iki alanda söyleme, birbirine gönderme yapma.
+- "opening": 2 cümle, en çok 35 kelime. İlk ziyaretse "HARİTASINDAKİ NADİR DURUM"dan yola çık: bunun günlük hayatta onu ele veren, dışarıdan bakan birinin bilemeyeceği bir davranışını söyle. Ekranda yazan cümleyi tekrarlama, onun devamını getir. Geri geldiyse önceki konuşmasına ya da anlattığı bir şeye bağlan ve bugün neyin değiştiğini söyle.
+- "b1", "b2", "b3": "BUGÜNÜN TAHMİNLERİ" listesindeki aynı kimlikli satır için bir tahmin. En çok 18 kelime. Akşam bakıp "oldu" ya da "olmadı" diyebileceği kadar somut olsun ve satırdaki konuda kalsın. "lehine" satırı iyi, "aleyhine" satırı kötü haberdir; kötü haberi yumuşatma, ne yaparsa kolay atlatacağını birkaç kelimeyle ekle. Saati yazma, ekranda zaten yazıyor.
+- "h1", "h2", "h3": "HAFTANIN TAHMİNLERİ" için aynısı. Gün adını yazma, ekranda zaten yazıyor. Listede olmayan kimliği boş bırak.
+- "open": bugün yapmasının işine yarayacağı tek somut iş, tek cümle, en çok 16 kelime. "BUGÜN HANGİ İŞ UYGUN" listesinde "Yap" yazan bir konudan seç; listede ters düşen bir şey önerme.
+- "careful": bugün yapmaması gereken tek somut iş, tek cümle, en çok 16 kelime. Aynı listede "Bugün yapma", yoksa "Yap ama acele etme" yazan bir konudan seç. İkisi de yoksa kişinin kendi zayıf huyundan seç; "Yap" yazan konuyu yasaklama.
 - "nameLine": tek cümle. İsminden çıkan sayının haritasındaki bir özellikle uyuştuğunu ya da çeliştiğini günlük hayattan söyle; sayıyı yaz.
 - "question": bu okumanın açık bıraktığı, kişinin sana sormak isteyeceği tek kısa soru; kişinin ağzından, bugünkü okumadaki konuya özel.`;
 
 const CARD_SYSTEM_INSTRUCTION = `${READER_RULES}
 
-GÖREV: Kişi günün tek kartını çekti. Kartı bugünle ve onun haritasıyla birlikte oku. Kitaptaki tanımı tekrarlama; kartın resmindeki tek bir ayrıntıyı onun bugünkü durumuna bağla. Ters kart, konunun tıkanan ya da içeride kalan hâlidir.
-- "reading": 3 cümle, en çok 55 kelime. Kart bugün onun hangi konusuna işaret ediyor, neden, ve gün nasıl bir yöne eğiliyor. İyi de olsa kötü de olsa açık söyle.
-- "doToday": bugün yapacağı tek somut şey, tek cümle.
-- "avoid": bugün yapmaması gereken tek somut şey, tek cümle.
+${PUNCHY_RULES}
+
+GÖREV: Kişi günün şanslı kartını çekti. Kartı bugünle ve onun haritasıyla birlikte oku. Kitaptaki tanımı tekrarlama; kartın resmindeki tek bir ayrıntıyı onun bugünkü durumuna bağla. Ters kart, konunun tıkanan ya da içeride kalan hâlidir.
+- "reading": 3 cümle, en çok 45 kelime. Kart bugün onun hangi konusuna işaret ediyor, neden, ve şansı bugün nerede. İyi de olsa kötü de olsa açık söyle.
+- "doToday": şansını kullanmak için bugün yapacağı tek somut şey, tek cümle.
+- "avoid": bugün yapmaması gereken tek somut şey, tek cümle. "doToday" ve "avoid", "BUGÜN HANGİ İŞ UYGUN" listesine ters düşmesin.
 - "sign": gün bitmeden "çıktı" ya da "çıkmadı" diyebileceği, etkilerden gelen küçük bir işaret, tek cümle. "olabilir" diliyle yaz.`;
+
+const DECIDE_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+${PUNCHY_RULES}
+
+GÖREV: Kişi bir işe girişmeden önce sana danışıyor. "HESAPLANAN KARAR" haritasından ve bugünün gökyüzünden hesaplandı ve ekranda yazıyor; değiştirme, ona ters bir şey söyleme.
+- "answer": 2 cümle, en çok 35 kelime. Kararın nedenini SORU'daki işe ve bu kişinin karakterine bağla. Soruda geçen ayrıntıyı kullan. Kendisi anlatmadıysa kim ya da ne olduğunu bilmediğini unutma. Karşısındakinin ne düşündüğünü ya da sonucun kesin iyi olacağını söyleme; "-malısın" yerine "-ebilirsin" de.
+- "how": tek cümle, en çok 20 kelime. Karar "Yap" ise nasıl yapacağını, "Bugün yapma" ise beklerken ne yapacağını söyle.
+Soru sağlık, hukuk, kumar, yatırım, şiddet ya da kendine zarar vermekle ilgiliyse karar verme; "answer" alanında bunu haritanın söyleyemeyeceğini ve kime danışması gerektiğini yaz.`;
 
 const MIRROR_SYSTEM_INSTRUCTION = `${READER_RULES}
 
@@ -141,9 +160,9 @@ function aiUnavailable(): ApiHandlerResult {
 
 export const MAX_BODY_BYTES = 256 * 1024;
 const ATTEMPT_TIMEOUT_MS = 24_000;
-// While another model is left to try, an unresponsive one is given up on sooner.
-const FALLBACK_TIMEOUT_MS = 14_000;
-const FIRST_TEXT_TIMEOUT_MS = 9_000;
+// How long a silent model is waited for before another one is asked as well.
+const HEDGE_AFTER_MS = 6_000;
+const FIRST_TEXT_TIMEOUT_MS = 7_000;
 // Stays under the 60 second limit of serverless hosts, so the user gets our error, not theirs.
 const TOTAL_AI_BUDGET_MS = 50_000;
 
@@ -395,18 +414,11 @@ async function callFastStructuredInteraction(
   schema: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
   const startedAt = Date.now();
-  let lastError: unknown = null;
-
   const attempts = getModelAttempts();
-  for (const attempt of attempts) {
-    // Asking a model again right after it ran out of quota only wastes requests.
-    if (quotaBlock(attempt.model)) continue;
-    const limit = attempt === attempts.at(-1) ? ATTEMPT_TIMEOUT_MS : FALLBACK_TIMEOUT_MS;
-    const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs;
-    if (remaining < 3000) break;
-    if (attempt.delayMs > 0) {
-      await sleep(attempt.delayMs);
-    }
+
+  const ask = async (attempt: ModelAttempt): Promise<Record<string, unknown>> => {
+    if (attempt.delayMs > 0) await sleep(attempt.delayMs);
+    const remaining = TOTAL_AI_BUDGET_MS - (Date.now() - startedAt);
     try {
       const interaction = await ai.interactions.create(
         {
@@ -423,23 +435,68 @@ async function callFastStructuredInteraction(
           },
           store: false,
         },
-        { timeout: Math.min(limit, remaining), maxRetries: 0 }
+        { timeout: Math.max(1, Math.min(ATTEMPT_TIMEOUT_MS, remaining)), maxRetries: 0 }
       );
       const parsed = safeParseJsonObject(interaction.output_text ?? '');
       if (Object.keys(parsed).length === 0) throw new SyntaxError('Empty model response');
       return buildDateGuard(inputText).cleanMeta(parsed);
     } catch (err: unknown) {
-      lastError = err;
       noteModelFailure(attempt.model, err);
-      // Truncated or empty JSON is worth one more try with the next model.
-      const canTryNext =
-        isTransientError(err) || isMissingModelError(err) || err instanceof SyntaxError;
-      if (!canTryNext) throw err;
-      console.warn(`Gemini model ${attempt.model} failed, trying next:`, err);
+      console.warn(`Gemini model ${attempt.model} failed:`, err);
+      throw err;
     }
-  }
+  };
 
-  throw lastError ?? new Error('AI request timed out');
+  // A model that stays silent is not given up on: the next one starts beside it, and the first
+  // answer wins. A model that fails hands over at once.
+  return new Promise((resolve, reject) => {
+    let next = 0;
+    let running = 0;
+    let settled = false;
+    let lastError: unknown = null;
+    let hedge: ReturnType<typeof setTimeout> | undefined;
+
+    const startNext = () => {
+      clearTimeout(hedge);
+      // Asking a model again right after it ran out of quota only wastes requests.
+      while (next < attempts.length && quotaBlock(attempts[next].model)) next++;
+      const attempt = attempts[next];
+      if (!attempt || TOTAL_AI_BUDGET_MS - (Date.now() - startedAt) - attempt.delayMs < 3000) {
+        if (running === 0) {
+          settled = true;
+          reject(lastError ?? new Error('AI request timed out'));
+        }
+        return;
+      }
+      next++;
+      running++;
+      hedge = setTimeout(startNext, HEDGE_AFTER_MS + attempt.delayMs);
+      ask(attempt).then(
+        (parsed) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(hedge);
+          resolve(parsed);
+        },
+        (err: unknown) => {
+          running--;
+          if (settled) return;
+          lastError = err;
+          // Truncated or empty JSON is worth one more try with the next model.
+          const canTryNext =
+            isTransientError(err) || isMissingModelError(err) || err instanceof SyntaxError;
+          if (canTryNext) {
+            startNext();
+          } else {
+            settled = true;
+            clearTimeout(hedge);
+            reject(err);
+          }
+        }
+      );
+    };
+    startNext();
+  });
 }
 
 const ORACLE_RESPONSE_SCHEMA = {
@@ -1223,11 +1280,11 @@ function parseOracleBody(raw: unknown): OracleRequestBody {
 }
 
 interface DailyRequestBody {
-  mode: 'day' | 'card';
+  mode: 'day' | 'card' | 'decide';
   isFirstVisit: boolean;
   dossierText: string;
   pulseText: string;
-  /** The rare trait shown on screen (day) or the drawn card with its links to the chart (card). */
+  /** The rare trait shown on screen, the drawn card with its links to the chart, or the decision asked about. */
   subject: string;
   archiveMemory?: string;
   accuracyCalibration?: string;
@@ -1237,22 +1294,29 @@ export function parseDailyBody(raw: unknown): DailyRequestBody {
   const b = asRecord(raw);
   const { dossierText, archiveMemory, accuracyCalibration } = parseSharedContext(b);
   return {
-    mode: b.mode === 'card' ? 'card' : 'day',
+    mode: b.mode === 'card' || b.mode === 'decide' ? b.mode : 'day',
     isFirstVisit: b.isFirstVisit === true,
     dossierText,
     archiveMemory,
     accuracyCalibration,
-    pulseText: cleanText(b.pulseText, 6000),
+    pulseText: cleanText(b.pulseText, 9000),
     subject: cleanText(b.subject, 3000),
   };
 }
 
 const DAILY_FIELDS = {
-  day: ['opening', 'today', 'open', 'careful', 'week', 'nameLine', 'question'],
+  day: ['opening', 'b1', 'b2', 'b3', 'h1', 'h2', 'h3', 'open', 'careful', 'nameLine', 'question'],
   card: ['reading', 'doToday', 'avoid', 'sign'],
+  decide: ['answer', 'how'],
 } as const;
 
-/** The short reading of the day, or of the day's card. One request each per person and day. */
+const DAILY_INSTRUCTIONS = {
+  day: DAY_SYSTEM_INSTRUCTION,
+  card: CARD_SYSTEM_INSTRUCTION,
+  decide: DECIDE_SYSTEM_INSTRUCTION,
+} as const;
+
+/** The short reading of the day or of its card, once per person and day, and "Önce bana sor". */
 export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerResult> {
   const ai = createGeminiClient();
   if (!ai) return aiUnavailable();
@@ -1269,7 +1333,9 @@ export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerRes
     body.archiveMemory,
     body.mode === 'day'
       ? `GÖREV:\n${body.isFirstVisit ? 'Bu onun ilk ziyareti.' : 'Daha önce geldi; arşivi kullan.'}`
-      : 'GÖREV:\nÇekilen kartı oku.',
+      : body.mode === 'card'
+        ? 'GÖREV:\nÇekilen kartı oku.'
+        : 'GÖREV:\nHesaplanan kararı bu kişiye anlat.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -1277,7 +1343,7 @@ export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerRes
   try {
     const parsed = await callFastStructuredInteraction(
       ai,
-      body.mode === 'day' ? DAY_SYSTEM_INSTRUCTION : CARD_SYSTEM_INSTRUCTION,
+      DAILY_INSTRUCTIONS[body.mode],
       input,
       {
         type: 'object',

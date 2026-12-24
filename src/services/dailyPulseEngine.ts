@@ -7,6 +7,7 @@ import {
   describeWindowBasis,
   describeWindowClause,
   describeWindowHeadline,
+  describeWindowPrediction,
   findTransitWindows,
   formatDayTr,
   getNatalPoints,
@@ -39,7 +40,25 @@ export interface DayPulse {
   basis: string[];
 }
 
+/** One thing to expect, with the hours or the day it was calculated for. */
+export interface Expectation {
+  id: string;
+  /** Part of life, in a word or two. */
+  area: string;
+  when: string;
+  /** Milliseconds, so it survives being stored. */
+  start: number;
+  end: number;
+  helps: boolean;
+  text: string;
+  basis: string;
+}
+
 export interface DailyPulse {
+  /** What to expect in the rest of today, in the order it comes. */
+  todayEvents: Expectation[];
+  /** What to expect on the six days after it. */
+  weekEvents: Expectation[];
   today: DayPulse;
   /** Today and the six days after it. */
   week: DayPulse[];
@@ -99,6 +118,98 @@ function toLine(w: TransitWindow, dayStart: Date, dayEnd: Date): PulseLine {
   };
 }
 
+const AREA: Record<TransitWindow['natalId'], string> = {
+  sun: 'Kararların',
+  moon: 'Yakınların',
+  mercury: 'Haberler',
+  venus: 'Aşk ve para',
+  mars: 'Tempon',
+  jupiter: 'Fırsatlar',
+  saturn: 'Sorumluluklar',
+  asc: 'İnsanlar',
+  mc: 'İş',
+};
+
+/** Same reading of a meeting of planets as describeWindowPrediction, so label and text agree. */
+const helps = (w: TransitWindow) =>
+  w.kind === 'soft' || (w.kind === 'conj' && !HEAVY.includes(w.transitId));
+
+function toExpectation(id: string, w: TransitWindow, date: Date, label?: string): Expectation {
+  const dayStart = startOfDay(date);
+  const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
+  const isMoon = w.transitId === 'moon';
+  const hours = isMoon ? describeWhen(w, dayStart, dayEnd) : '';
+  return {
+    id,
+    area: AREA[w.natalId],
+    when: label ? [label, hours].filter(Boolean).join(' ') : hours || 'Gün boyu',
+    start: isMoon ? Math.max(w.start.getTime(), dayStart.getTime()) : dayStart.getTime(),
+    end: isMoon ? Math.min(w.end.getTime(), dayEnd.getTime()) : dayEnd.getTime(),
+    helps: helps(w),
+    text: `${capitalize(describeWindowPrediction(w))}.`,
+    basis: describeWindowBasis(w),
+  };
+}
+
+/** The strongest contacts of one day, each about a different part of life. */
+function rankDay(windows: TransitWindow[], date: Date): { w: TransitWindow; strength: number }[] {
+  const dayStart = startOfDay(date);
+  const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
+  const seen = new Set<string>();
+  return windows
+    .map((w) => ({ w, strength: strengthOn(w, dayStart, dayEnd) }))
+    .filter((x) => x.strength > 0)
+    .sort((a, b) => b.strength - a.strength)
+    .filter((x) => !seen.has(x.w.natalId) && seen.add(x.w.natalId));
+}
+
+function pickTodayEvents(windows: TransitWindow[], now: Date): Expectation[] {
+  const ranked = rankDay(windows, now).map((x) => x.w);
+  const timed = ranked.filter((w) => w.transitId === 'moon' && w.end.getHours() !== 0);
+  const allDay = ranked.filter((w) => w.transitId !== 'moon');
+  // Two with an hour, so there is something to look out for at a set time.
+  const chosen = [...timed.slice(0, 2), ...allDay].slice(0, 3);
+  for (const w of ranked) if (chosen.length < 3 && !chosen.includes(w)) chosen.push(w);
+  return chosen
+    .map((w) => toExpectation('', w, now))
+    .sort((a, b) => a.start - b.start || a.end - b.end)
+    .map((e, i) => ({ ...e, id: `b${i + 1}` }));
+}
+
+function pickWeekEvents(windows: TransitWindow[], now: Date, taken: string[]): Expectation[] {
+  const days = Array.from({ length: 6 }, (_, i) => addDays(now, i + 1));
+  const seenDays = new Set<string>();
+  const seenAreas = new Set<string>();
+  const seenWindows = new Set<string>(taken);
+  const all = days
+    .flatMap((date) => rankDay(windows, date).map((x) => ({ ...x, date })))
+    .sort((a, b) => b.strength - a.strength);
+  const chosen: typeof all = [];
+  const take = (wanted: (x: (typeof all)[number]) => boolean) => {
+    const hit = all.find(
+      (x) =>
+        wanted(x) &&
+        !seenDays.has(x.date.toDateString()) &&
+        !seenAreas.has(x.w.natalId) &&
+        !seenWindows.has(describeWindowBasis(x.w))
+    );
+    if (!hit) return;
+    seenDays.add(hit.date.toDateString());
+    seenAreas.add(hit.w.natalId);
+    seenWindows.add(describeWindowBasis(hit.w));
+    chosen.push(hit);
+  };
+  // The week has to show both of its sides before the strongest of the rest.
+  take((x) => directionOf(x.w) === 1);
+  take((x) => directionOf(x.w) === -1);
+  take(() => true);
+  return chosen
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map((x, i) =>
+      toExpectation(`h${i + 1}`, x.w, x.date, x.date.toLocaleDateString('tr-TR', { weekday: 'long' }))
+    );
+}
+
 function buildDay(windows: TransitWindow[], date: Date): DayPulse {
   const dayStart = startOfDay(date);
   const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);
@@ -150,7 +261,10 @@ export function buildDailyPulse(dossier: FortuneDossier, now = new Date()): Dail
     n.soulUrge === n.personalDay && 'isminin ünlülerinden çıkan sayıyla',
     n.lifePath === n.personalDay && 'yaşam yolunla',
   ].filter(Boolean);
+  const todayEvents = pickTodayEvents(windows, now);
   return {
+    todayEvents,
+    weekEvents: pickWeekEvents(windows, now, todayEvents.map((e) => e.basis)),
     today: week[0],
     week,
     best: strongest(1),
@@ -174,11 +288,15 @@ export function describePulseForAi(pulse: DailyPulse): string {
     `- ${d.date.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}: ${TONE_NAME[d.tone]}${
       d.open ? `\n  DESTEK (${d.open.when}): ${d.open.text} [${d.open.basis}]` : ''
     }${d.careful ? `\n  ZORLANMA (${d.careful.when}): ${d.careful.text} [${d.careful.basis}]` : ''}`;
+  const event = (e: Expectation) =>
+    `- ${e.id} | ${e.when} | konu: ${e.area} | ${e.helps ? 'lehine' : 'aleyhine'} | ${e.text} [${e.basis}]`;
   const pick = (label: string, d?: DayPulse) =>
     `${label}: ${d ? d.date.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }) : 'belirgin değil, gün adı verme'}`;
   return [
     `BUGÜN:\n${day(pulse.today)}\n- ${pulse.numbers}`,
     `ÖNÜMÜZDEKİ GÜNLER:\n${pulse.week.slice(1).map(day).join('\n')}\n${pick('EN İYİ GÜN', pulse.best)}\n${pick('EN ZOR GÜN', pulse.hardest)}`,
+    `BUGÜNÜN TAHMİNLERİ:\n${pulse.todayEvents.map(event).join('\n')}`,
+    `HAFTANIN TAHMİNLERİ:\n${pulse.weekEvents.map(event).join('\n')}`,
   ].join('\n\n');
 }
 
@@ -187,12 +305,28 @@ const PLANET_BY_NAME: Record<string, PlanetId> = {
   Satürn: 'saturn', Uranüs: 'uranus', Neptün: 'neptune', Plüton: 'pluto',
 };
 
+/** Colours tradition gives to the planets. */
+const PLANET_COLOR: Partial<Record<PlanetId, string>> = {
+  sun: 'Altın sarısı',
+  moon: 'Gümüş beyazı',
+  mercury: 'Turuncu',
+  venus: 'Yeşil',
+  mars: 'Kırmızı',
+  jupiter: 'Lacivert',
+  saturn: 'Siyah',
+  uranus: 'Elektrik mavisi',
+  neptune: 'Deniz mavisi',
+  pluto: 'Bordo',
+};
+
 export interface CardLink {
   /** Where the card lands in the birth chart. */
   natal: string;
   /** What the sky does today to that same spot, when it does something. */
   today?: string;
   number?: string;
+  /** The card's number and its planet's traditional colour, plus the kindest hours left today. */
+  luck: { number: number; color: string; hours?: string };
   planetIds: PlanetId[];
 }
 
@@ -227,6 +361,7 @@ export function linkCardToDay(
     .filter((x) => x.strength > 0)
     .sort((a, b) => b.strength - a.strength);
   const hit = hits.find((x) => x.w.natalId === planet?.id || x.w.transitId === planet?.id) ?? hits[0];
+  const kindHours = hits.find((x) => x.w.transitId === 'moon' && x.w.kind === 'soft');
   const n = dossier.numerology.numbers;
   const digit = card.number > 9 ? String(card.number).split('').reduce((a, c) => a + Number(c), 0) : card.number;
   const same = [
@@ -238,6 +373,11 @@ export function linkCardToDay(
     natal,
     today: hit && `${describeWindowBasis(hit.w)} [${describeWhen(hit.w, dayStart, dayEnd)}]`,
     number: same.length > 0 ? `Kartın sayısı ${digit}, ${same.join(' ve ')} ile aynı` : undefined,
+    luck: {
+      number: digit === 0 ? n.personalDay : digit,
+      color: PLANET_COLOR[planet?.id ?? 'sun'] ?? 'Altın sarısı',
+      hours: kindHours && describeWhen(kindHours.w, dayStart, dayEnd),
+    },
     planetIds: planet ? [planet.id] : [],
   };
 }

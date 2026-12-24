@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import {
   BirthInput,
   DrawnCardState,
@@ -75,6 +75,7 @@ import {
   getSavedReading,
   joinDayReading,
   loadCardReading,
+  explainDecision,
   loadDayReading,
   pickSurpriseIndex,
 } from './services/dayReadingService';
@@ -88,7 +89,6 @@ import {
   setActiveAccount,
 } from './services/accountStorage';
 import { ShareCardPayload } from './services/shareCardGenerator';
-import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
 import {
   createCloudArchiveRecord,
   createCloudReminder,
@@ -99,23 +99,41 @@ import {
   loadUserCloudBundle,
   resolveCloudReminder,
   snoozeCloudReminder,
+  signInWithGoogle,
+  signOutOfCloud,
   upsertCloudProfile,
-} from './services/cloudSyncService';
+  warmUpCloud,
+  watchAccount,
+} from './services/cloudClient';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { StarfieldCanvas } from './components/StarfieldCanvas';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
-import { BirthRitualForm } from './components/BirthRitualForm';
 import { ChartReveal } from './components/ChartReveal';
+import type { DecisionResult } from './services/decisionEngine';
+import {
+  loadPredictionLog,
+  logPredictions,
+  markPrediction,
+  type LoggedPrediction,
+} from './services/predictionLogService';
 import { accentForChart } from './components/TodayView';
 import { ShareCardModal } from './components/ShareCardModal';
 import { OfflineIndicator } from './components/OfflineIndicator';
 
+// Someone who has already given their birth data goes straight to their day.
+const opensDirectly = hasBirthData(loadSavedProfiles()[0]?.input || EMPTY_BIRTH_INPUT);
+const importForm = () => import('./components/BirthRitualForm');
+const importParlor = () => import('./components/OracleParlorView');
+// Asked for now, so it arrives together with the app and not after it.
+void (opensDirectly ? importParlor() : importForm()).catch(() => undefined);
+
+const BirthRitualForm = lazy(() => importForm().then((m) => ({ default: m.BirthRitualForm })));
 const FortuneTellerStage = lazy(() =>
   import('./components/FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
 );
 const OracleParlorView = lazy(() =>
-  import('./components/OracleParlorView').then((m) => ({ default: m.OracleParlorView }))
+  importParlor().then((m) => ({ default: m.OracleParlorView }))
 );
 
 interface OracleApiResponse {
@@ -166,7 +184,7 @@ export const App: React.FC = () => {
   const [isTimeApprox, setIsTimeApprox] = useState<boolean>(() =>
     Boolean(birthInput.timeUnknown)
   );
-  const [hasStartedReading, setHasStartedReading] = useState<boolean>(false);
+  const [hasStartedReading, setHasStartedReading] = useState<boolean>(opensDirectly);
   const [isEditingBirth, setIsEditingBirth] = useState<boolean>(false);
 
   // App-like Tab History Stack
@@ -182,6 +200,7 @@ export const App: React.FC = () => {
   const [isThinking, setIsThinking] = useState<boolean>(false);
   const [dayReading, setDayReading] = useState<DayReading | null>(null);
   const [isDayLoading, setIsDayLoading] = useState<boolean>(false);
+  const [predictionLog, setPredictionLog] = useState<LoggedPrediction[]>(() => loadPredictionLog(birthInput));
   const [dailyCard, setDailyCard] = useState<DailyCard | null>(null);
   const [cardReading, setCardReading] = useState<CardReading | null>(null);
   const [isCardLoading, setIsCardLoading] = useState<boolean>(false);
@@ -208,6 +227,9 @@ export const App: React.FC = () => {
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [pendingGuest, setPendingGuest] = useState<GuestRecordCounts | null>(null);
+
+  /** Changes with the date, so everything calculated from today's sky is calculated again. */
+  const [skyDay, setSkyDay] = useState<string>(() => new Date().toDateString());
 
   const dueNotifiedRef = useRef<boolean>(false);
   const lastPayloadRef = useRef<OracleCallPayload | null>(null);
@@ -258,10 +280,6 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void testFirestoreConnection();
-  }, []);
-
-  useEffect(() => {
     saveReminders(reminders);
   }, [reminders]);
 
@@ -277,7 +295,7 @@ export const App: React.FC = () => {
         ? buildFortuneDossier(birthInput, isTimeApprox)
         : buildFortuneDossier(buildCurrentSkyInput(), false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [birthInput, isTimeApprox, enneagramVersion]
+    [birthInput, isTimeApprox, enneagramVersion, skyDay]
   );
 
   useEffect(() => {
@@ -482,9 +500,23 @@ export const App: React.FC = () => {
     }
   }, [refillClearedForm]);
 
+  // Goes up once: when there is an account to follow.
+  const [followsAccount, setFollowsAccount] = useState<boolean>(() => getActiveAccount() !== null);
+
+  // The other parts of the app are fetched once the first screen has had its time.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      warmUpCloud();
+      void importForm().catch(() => undefined);
+      void importParlor().catch(() => undefined);
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Subscribe to Firebase Auth & hydrate merged cloud bundle
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (user) => {
+    if (!followsAccount) return;
+    const unsub = watchAccount((user) => {
       setCloudUser(user);
       setCloudError(null);
       switchAccount(user?.emailVerified ? user.uid : null);
@@ -504,7 +536,7 @@ export const App: React.FC = () => {
     });
 
     return () => unsub();
-  }, [switchAccount, syncAccount]);
+  }, [followsAccount, switchAccount, syncAccount]);
 
   const handleImportGuestRecords = useCallback(() => {
     const user = latestContextRef.current.cloudUser;
@@ -523,7 +555,8 @@ export const App: React.FC = () => {
     setCloudError(null);
     setIsCloudSyncing(true);
     try {
-      await signInWithPopup(auth, googleProvider);
+      await signInWithGoogle();
+      setFollowsAccount(true);
     } catch (err: unknown) {
       const code = typeof err === 'object' && err && 'code' in err ? String((err as { code?: unknown }).code) : '';
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
@@ -540,7 +573,7 @@ export const App: React.FC = () => {
   const handleSignOutCloud = useCallback(async () => {
     setCloudError(null);
     try {
-      await signOut(auth);
+      await signOutOfCloud();
     } catch {
       setCloudError('Çıkış yapılırken sorun oluştu.');
     }
@@ -872,12 +905,14 @@ export const App: React.FC = () => {
           pulse: buildDailyPulse(readingDossier),
           records,
           accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
+          log: loadPredictionLog(input),
         },
         surprises[pickSurpriseIndex(surprises.length, records)]
       );
       if (dayRequestRef.current !== request) return;
       setIsDayLoading(false);
       setDayReading(reading);
+      setPredictionLog(logPredictions(input, [...reading.today, ...reading.week]));
       const message: OracleMessage = {
         id: `day_${Date.now()}`,
         sender: 'oracle',
@@ -928,6 +963,7 @@ export const App: React.FC = () => {
           pulse: buildDailyPulse(readingDossier),
           records: latestContextRef.current.archiveRecords,
           accuracyCalibration: buildAccuracyAiCalibration(latestContextRef.current.reminders),
+          log: loadPredictionLog(input),
         },
         card
       );
@@ -952,6 +988,37 @@ export const App: React.FC = () => {
     [rememberReading]
   );
 
+  /** "Önce bana sor": words for an answer that was already calculated. */
+  const explainAndRemember = async (question: string, result: DecisionResult) => {
+    const words = await explainDecision(
+      {
+        dossier,
+        input: birthInput,
+        pulse: buildDailyPulse(dossier),
+        records: archiveRecords,
+        accuracyCalibration: buildAccuracyAiCalibration(reminders),
+        log: predictionLog,
+      },
+      question,
+      result
+    );
+    if (words && latestContextRef.current.birthInput === birthInput) {
+      rememberReading(
+        question,
+        {
+          id: `decide_${Date.now()}`,
+          sender: 'oracle',
+          text: `${result.headline}. ${words.answer} ${words.how}`,
+          horizon: 'today',
+          activeFocus: { aspectLabel: result.basis[0] ?? 'Önce bana sor' },
+        },
+        birthInput,
+        dossier
+      );
+    }
+    return words;
+  };
+
   const startWelcomeReading = useCallback(
     (nextDossier: FortuneDossier, nextInput?: BirthInput, nextArchive?: ArchiveRecord[]) => {
       const targetInput = nextInput || latestContextRef.current.birthInput;
@@ -964,6 +1031,7 @@ export const App: React.FC = () => {
 
       dayRequestRef.current += 1;
       setDayReading(null);
+      setPredictionLog(loadPredictionLog(targetInput));
       setIsDayLoading(false);
       setCardReading(null);
       setIsCardLoading(false);
@@ -985,6 +1053,33 @@ export const App: React.FC = () => {
     setMessages((prev) => (prev[prev.length - 1]?.isLocal ? prev.slice(0, -1) : prev));
     void callOracleServer(lastPayloadRef.current);
   };
+
+  // Opening the app with a saved chart starts the day at once, without the form.
+  const openedRef = useRef(false);
+  useEffect(() => {
+    if (openedRef.current || !opensDirectly) return;
+    openedRef.current = true;
+    startWelcomeReading(dossier, birthInput);
+  }, [birthInput, dossier, startWelcomeReading]);
+
+  // An app left open overnight must not go on showing yesterday.
+  const dayRef = useRef(new Date().toDateString());
+  useEffect(() => {
+    const check = () => {
+      const today = new Date().toDateString();
+      if (document.visibilityState !== 'visible' || dayRef.current === today) return;
+      dayRef.current = today;
+      const context = latestContextRef.current;
+      if (!context.hasStartedReading) return;
+      setSkyDay(today);
+      startWelcomeReading(
+        buildFortuneDossier(context.birthInput, Boolean(context.birthInput.timeUnknown)),
+        context.birthInput
+      );
+    };
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, [startWelcomeReading]);
 
   const handleDrawDailyCard = () => {
     const card = drawDailyCard(`${dossier.personName}|${birthInput.birthDate}`);
@@ -1215,6 +1310,7 @@ export const App: React.FC = () => {
                 </div>
 
                 <div className="lg:col-span-7 order-1 lg:order-2">
+                  <Suspense fallback={<div className="glass-panel rounded-2xl min-h-[560px]" />}>
                   <BirthRitualForm
                     key={sessionRef.current}
                     currentInput={birthInput}
@@ -1241,6 +1337,7 @@ export const App: React.FC = () => {
                     onImportGuest={handleImportGuestRecords}
                     onKeepGuest={handleKeepGuestRecords}
                   />
+                  </Suspense>
                 </div>
               </div>
             </div>
@@ -1268,6 +1365,9 @@ export const App: React.FC = () => {
                   onRetryCard: () => {
                     if (dailyCard) void requestCardReading(dailyCard, dossier, birthInput);
                   },
+                  log: predictionLog,
+                  onMark: (id, result) => setPredictionLog(markPrediction(birthInput, id, result)),
+                  onExplain: explainAndRemember,
                   onForgetFact: (fact) => setArchiveRecords(forgetToldFact(fact, birthInput)),
                 }}
                 activeTab={activeTab}

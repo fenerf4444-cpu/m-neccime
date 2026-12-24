@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { RotateCcw } from 'lucide-react';
 import { DailyCard } from '../services/dailyCardService';
+import { CardLink } from '../services/dailyPulseEngine';
 import { CardReading } from '../services/dayReadingService';
 import { playTarotCardChime } from '../services/ambientAudioService';
 import { hapticFlip } from '../services/hapticService';
@@ -11,6 +12,8 @@ interface DailyCardRitualProps {
   drawn: DailyCard | null;
   reading: CardReading | null;
   isLoading: boolean;
+  /** Lucky number, colour and hours of the day; null until the card is drawn. */
+  luck: CardLink['luck'] | null;
   onDraw: () => void;
   onRetry: () => void;
 }
@@ -34,6 +37,7 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
   drawn,
   reading,
   isLoading,
+  luck,
   onDraw,
   onRetry,
 }) => {
@@ -71,7 +75,7 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
         <motion.button
           type="button"
           onClick={draw}
-          aria-label={drawn ? drawn.card.nameTr : 'Günün kartını çek'}
+          aria-label={drawn ? drawn.card.nameTr : 'Günün şanslı kartını çek'}
           aria-disabled={Boolean(drawn)}
           className={`relative block w-full aspect-[2/3.3] transform-style-3d ${drawn ? 'cursor-default' : 'cursor-pointer'}`}
           initial={false}
@@ -105,7 +109,7 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
           onClick={draw}
           className="h-12 px-7 rounded-full bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[15px] font-bold cursor-pointer transition-colors active:scale-[0.97]"
         >
-          Bugünün kartını çek
+          Şanslı kartımı çek
         </button>
       ) : (
         <motion.div
@@ -119,6 +123,27 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
             {drawn.card.nameTr}
             {drawn.isReversed && <span className="text-[#B9B2A0]"> (ters)</span>}
           </h3>
+          {luck && (
+            <div className="space-y-2">
+              <dl className="flex justify-center divide-x divide-[#D4AF37]/20 text-center">
+                {[
+                  ['Şans sayın', luck.number],
+                  ['Rengin', luck.color],
+                  ['En rahat saatin', luck.hours],
+                ]
+                  .filter(([, value]) => value)
+                  .map(([label, value]) => (
+                    <div key={label} className="flex-1 px-2 flex flex-col-reverse justify-end gap-1">
+                      <dt className="text-[13px] text-[#B9B2A0]">{label}</dt>
+                      <dd className="font-retro text-lg leading-tight font-semibold text-[#F2D680]">{value}</dd>
+                    </div>
+                  ))}
+              </dl>
+              <p className="text-center text-[13px] text-[#9AA2A5]">
+                Renk ve sayı kartın geleneksel karşılığıdır{luck.hours ? ', saat haritandan hesaplandı' : ''}.
+              </p>
+            </div>
+          )}
           {reading ? (
             <>
               <p className="text-[15px] leading-[1.72] text-[#EDE7D8]">{reading.reading}</p>

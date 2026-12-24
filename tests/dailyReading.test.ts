@@ -10,9 +10,10 @@ import {
 import { findChartSurprises } from '../src/services/chartSurpriseEngine';
 import { buildDailyPulse, describePulseForAi, linkCardToDay } from '../src/services/dailyPulseEngine';
 import {
+  fitAnswer,
+  getSavedReading,
   loadDayReading,
   pickSurpriseIndex,
-  withKnownHours,
   type DayReading,
 } from '../src/services/dayReadingService';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
@@ -33,6 +34,15 @@ const birth = (birthDate: string, birthTime = '09:40', timeUnknown = false): Bir
 const dossierOf = (input: BirthInput) => buildFortuneDossier(input, input.timeUnknown);
 const NOW = new Date('2026-12-23T12:00:00+03:00');
 const DATES = Array.from({ length: 30 }, (_, i) => `${1960 + i}-${String(1 + (i % 12)).padStart(2, '0')}-${String(1 + ((i * 7) % 28)).padStart(2, '0')}`);
+
+function stubStorage() {
+  const store = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  });
+}
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -110,19 +120,57 @@ describe('daily pulse', () => {
   });
 });
 
-const reading = (over: Partial<DayReading> = {}): DayReading => ({
-  opening: 'a', today: 'b', open: 'c', careful: 'd', week: 'e', nameLine: 'f', question: 'g', ...over,
+describe('expectations', () => {
+  const pulses = DATES.map((d) => buildDailyPulse(dossierOf(birth(d)), NOW));
+
+  it('gives each person events of the day and of the week, each about something else', () => {
+    for (const { todayEvents, weekEvents } of pulses) {
+      expect(todayEvents.length).toBeGreaterThan(0);
+      expect(weekEvents.length).toBeGreaterThan(1);
+      for (const list of [todayEvents, weekEvents]) {
+        expect(new Set(list.map((e) => e.area)).size).toBe(list.length);
+        expect(list.every((e) => /^Gökyüzündeki /.test(e.basis))).toBe(true);
+      }
+      expect(todayEvents.every((e) => e.end > NOW.getTime())).toBe(true);
+      expect(weekEvents.every((e) => e.start > NOW.getTime())).toBe(true);
+    }
+  });
+
+  it('does not tell everyone the same day', () => {
+    const texts = pulses.map((p) => p.todayEvents.map((e) => e.when + e.text).join());
+    expect(new Set(texts).size).toBeGreaterThan(24);
+  });
 });
 
 describe('day reading', () => {
-  it('replaces a line whose hour was not calculated', () => {
-    const checked = withKnownHours(
-      reading({ open: 'Saat 09:30 sonrası ara.', careful: 'Saat 14.10 sonrası sus.' }),
-      reading({ open: 'yerel' }),
+  it('keeps the calculated times and replaces lines that are missing or name another hour', () => {
+    const pulse = buildDailyPulse(dossierOf(birth('1990-05-14')), NOW);
+    const local: DayReading = {
+      opening: 'yerel', today: pulse.todayEvents, week: pulse.weekEvents,
+      open: 'yerel', careful: 'yerel', nameLine: 'yerel', question: 'yerel',
+    };
+    const fitted = fitAnswer(
+      { opening: 'Yeni.', b1: 'Biri arayacak.', h1: 'Saat 09:30 iyi.', open: 'Saat 14.10 sonrası ara.', careful: '', nameLine: '', question: 'Ne?' },
+      local,
       'DESTEK (14:10–18:20)'
     );
-    expect(checked.open).toBe('yerel');
-    expect(checked.careful).toBe('Saat 14.10 sonrası sus.');
+    expect(fitted.today[0]).toEqual({ ...pulse.todayEvents[0], text: 'Biri arayacak.' });
+    expect(fitted.week).toEqual(pulse.weekEvents);
+    expect(fitted).toMatchObject({ opening: 'Yeni.', open: 'Saat 14.10 sonrası ara.', careful: 'yerel', question: 'Ne?' });
+  });
+
+  it('does not show a saved reading after the chart was corrected', async () => {
+    stubStorage();
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ opening: 'Yeni.' })));
+    const input = birth('1990-05-14');
+    const dossier = dossierOf(input);
+    await loadDayReading(
+      { dossier, input, pulse: buildDailyPulse(dossier, NOW), records: [], accuracyCalibration: '', log: [] },
+      findChartSurprises(dossier)[0]
+    );
+    expect(getSavedReading<DayReading>('day', input)?.opening).toBe('Yeni.');
+    expect(getSavedReading('day', { ...input, houseSystem: 'whole_sign' })).toBeNull();
+    expect(getSavedReading('day', { ...input, location: { ...input.location, longitude: 30 } })).toBeNull();
   });
 
   it('falls back to calculated text and says so when the AI cannot answer', async () => {
@@ -131,7 +179,7 @@ describe('day reading', () => {
     const dossier = dossierOf(input);
     const [surprise] = findChartSurprises(dossier);
     const result = await loadDayReading(
-      { dossier, input, pulse: buildDailyPulse(dossier, NOW), records: [], accuracyCalibration: '' },
+      { dossier, input, pulse: buildDailyPulse(dossier, NOW), records: [], accuracyCalibration: '', log: [] },
       surprise
     );
     expect(result).toMatchObject({ isLocal: true, notice: 'Kota doldu.', opening: surprise.story });

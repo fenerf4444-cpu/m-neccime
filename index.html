@@ -16,12 +16,23 @@
     <meta property="og:description" content="Mistik koyu mod ve altın varak dokusuyla; gerçek gökyüzü, dinamik astrolojik çark, interaktif Tarot yelpazesi, numeroloji ve 6 sistemli yıldız falcısı." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,wght@0,9..144,50..100,500..800;1,9..144,50..100,500..800&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/fraunces-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <style>
+      /* Shown from the first moment, until the app is ready. */
+      #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #060A0E; color: #F4EFE0; font: 600 30px Fraunces, Georgia, serif; }
+      #splash svg { width: 132px; height: 132px; animation: splash-turn 14s linear infinite; }
+      @keyframes splash-turn { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #splash svg { animation: none; } }
+    </style>
   </head>
   <body class="bg-[#060A0E] text-[#F4EFE0] antialiased selection:bg-[#D4AF37]/35 selection:text-[#FFF8E3] overflow-x-hidden min-h-screen">
-    <div id="root"></div>
+    <div id="root">
+      <div id="splash" role="status" aria-label="Müneccime açılıyor">
+        <svg viewBox="0 0 100 100" fill="none" stroke="#D4AF37" aria-hidden="true"><circle cx="50" cy="50" r="46" stroke-opacity=".6"/><circle cx="50" cy="50" r="31" stroke-opacity=".3"/><path d="M19 50 65 23M19 50l49 25M65 23l3 52" stroke="#6EE7B7" stroke-opacity=".6"/><g fill="#F2D680" stroke="none"><circle cx="19" cy="50" r="2.6"/><circle cx="65" cy="23" r="2.6"/><circle cx="68" cy="75" r="2.6"/></g></svg>
+        Müneccime
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -183,7 +183,7 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
   }
 
   const fileName = getTarotCardImageFileName(card);
-  const proxyUrl = `/api/tarot-image/${encodeURIComponent(fileName)}`;
+  const imageUrl = `/tarot/${fileName.replace(/\.\w+$/, '')}.webp`;
   const collageArtwork = getCollageArtForCard(card);
   const glyph = getSuitGlyph(card);
   const numeral = getCardLabelNumeral(card);
@@ -209,7 +209,7 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
 
         {!imgFailed && (
           <img
-            src={proxyUrl}
+            src={imageUrl}
             alt={`${card.nameTr} (${isReversed ? 'Ters' : 'Düz'})`}
             loading="lazy"
             onLoad={() => setImgLoaded(true)}
