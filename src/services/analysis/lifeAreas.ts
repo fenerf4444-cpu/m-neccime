@@ -17,7 +17,7 @@ export interface LifeArea {
 export const LIFE_AREAS: LifeArea[] = [
   {
     id: 'love', label: 'Aşk ve ilişki', houses: [5, 7],
-    headline: { open: 'Aşkta kapılar açık', mixed: 'Aşkta hem yakınlık hem hesap', tense: 'Aşkta susma, konuş' },
+    headline: { open: 'Aşkta yol açık', mixed: 'Aşkta hem yakınlık hem hesap', tense: 'Aşkta susma, konuş' },
     plain: {
       open: 'Yaklaşmak kolay. İlk adımı sen at.',
       mixed: 'Kalbin ısınıyor. Konular da açılıyor. İkisinden de kaçma.',
@@ -79,7 +79,7 @@ export const LIFE_AREAS: LifeArea[] = [
     id: 'circle', label: 'Çevre ve planlar', houses: [11],
     headline: { open: 'Doğru insanlar yanında', mixed: 'Çevren yenileniyor', tense: 'Kalabalığı azalt' },
     plain: {
-      open: 'Yardım iste. Kapı açan çıkar.',
+      open: 'Yardım iste. Elini uzatan çıkar.',
       mixed: 'Gelen de var, giden de. Sana iyi geleni tut.',
       tense: 'Herkese yetişme. Seni yoranı uzak tut.',
     },
