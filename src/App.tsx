@@ -24,6 +24,7 @@ import {
   buildFortuneDossier,
   SynastryNarrativeReport,
 } from './services/fortuneNarrativeEngine';
+import { moveRecordsToCompletedName } from './services/nameChangeService';
 import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
 import { getDailyCosmicWeather } from './services/dailyTransits';
@@ -453,7 +454,13 @@ export const App: React.FC = () => {
         const cloudCopy = profMap.get(p.id);
         if (!cloudCopy) {
           profMap.set(p.id, p);
-        } else if (cloudCopy.input.timeUnknown === undefined) {
+          continue;
+        }
+        if (cloudCopy.input.surname === undefined && cloudCopy.input.name === p.input.name) {
+          cloudCopy.input.surname = p.input.surname;
+          cloudCopy.input.birthSurname = p.input.birthSurname;
+        }
+        if (cloudCopy.input.timeUnknown === undefined) {
           // Written before the cloud stored these fields: keep what this device knows.
           cloudCopy.input.timeUnknown = p.input.timeUnknown;
           cloudCopy.input.location.timeZoneId ??= p.input.location.timeZoneId;
@@ -465,9 +472,10 @@ export const App: React.FC = () => {
 
       // Merge archive
       const localArchive = loadAllLocalArchiveRecords();
-      setArchiveRecords(
-        mergeArchiveRecordsFromCloud(cloud.archive, latestContextRef.current.birthInput)
-      );
+      mergeArchiveRecordsFromCloud(cloud.archive, latestContextRef.current.birthInput);
+      // The cloud keeps old records under the name they were made with.
+      for (const p of mergedProfiles) moveRecordsToCompletedName(p.input, mergedProfiles);
+      setArchiveRecords(loadArchiveForProfile(latestContextRef.current.birthInput));
 
       // Merge reminders
       const localReminders = loadReminders();
@@ -1137,10 +1145,9 @@ export const App: React.FC = () => {
   const handleStageTouch = () => {
     if (hasStartedReading) {
       handleSelectTab('chat');
-    } else if (hasBirthData(birthInput) && birthInput.name !== 'Misafir') {
-      handleBirthRitualSubmit(birthInput, isTimeApprox);
     } else {
-      document.getElementById('ritual-name')?.focus();
+      // Goes through the form's own checks, which move to the first field that needs fixing.
+      document.querySelector<HTMLInputElement>('#ritual-name')?.form?.requestSubmit();
     }
   };
 
@@ -1460,6 +1467,10 @@ export const App: React.FC = () => {
                 onResetSession={() => startWelcomeReading(dossier, birthInput, archiveRecords)}
                 onRetryLast={handleRetryLast}
                 onEnneagramUpdated={() => setEnneagramVersion((v) => v + 1)}
+                onEditBirth={() => {
+                  setIsEditingBirth(true);
+                  window.scrollTo(0, 0);
+                }}
                 people={savedProfiles}
                 onRememberReading={(question, answer, basis) =>
                   rememberReading(

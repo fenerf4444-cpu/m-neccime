@@ -68,8 +68,11 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'ownerId', 'name', 'birthDate', 'birthTime', 'location',
-          'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown', 'createdAt', 'updatedAt'
+          'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown',
+          'surname', 'birthSurname', 'createdAt', 'updatedAt'
         ])
+        && isValidOptionalString(data, 'surname', 80)
+        && isValidOptionalString(data, 'birthSurname', 80)
         && (!('timeUnknown' in data) || data.timeUnknown is bool)
         && data.ownerId is string && data.ownerId == userId && isValidId(data.ownerId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
@@ -198,7 +201,8 @@ service cloud.firestore {
           && incoming().updatedAt == request.time
           && incoming().diff(existing()).affectedKeys().hasOnly([
             'name', 'birthDate', 'birthTime', 'location',
-            'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown', 'updatedAt'
+            'houseSystem', 'ayanamsa', 'relationTag', 'timeUnknown',
+            'surname', 'birthSurname', 'updatedAt'
           ]);
         allow delete: if isValidId(userId) && isValidId(profileId) && isOwner(userId);
       }

@@ -28,14 +28,38 @@ const FACTS: { words: RegExp; describe: (d: FortuneDossier) => string }[] = [
   {
     words: /ebced/,
     describe: ({ ebced: e }) =>
-      `- Ebced: isim toplamı ${e.kebirTotal}, 12’lik kalan ${e.sagirMod12} (${e.signTr}, ${e.rulerTr}), kök sayı ${e.rootMod9}, baskın unsur ${e.dominantElement}.`,
+      e.letters.length === 0
+        ? '- Ebced: kişi adını yazmadığı için hesaplanamadı. Bunu söyle, tahmin yürütme.'
+        : `- Ebced: isim toplamı ${e.kebirTotal} (yalnız öz ad, soyadı katılmaz), 12’lik kalan ${e.sagirMod12} (${e.signTr}, ${e.rulerTr}), kök sayı ${e.rootMod9}, baskın unsur ${e.dominantElement}.`,
   },
   {
-    words: /numeroloji|sayılarım/,
-    describe: ({ numerology: { numbers: n, activeChallengeStory } }) =>
-      `- Numeroloji: yaşam yolu ${n.lifePath}, isim ${n.expression}, iç istek ${n.soulUrge}, görünüş ${n.personality}, kişisel yıl ${n.personalYear}, ay ${n.personalMonth}, gün ${n.personalDay}. Dönemin sınavı: ${activeChallengeStory}`,
+    words: /numeroloji|sayılarım|soyad|isim say|ismim(?!in ebced)|ismin(?!in ebced)/,
+    describe: ({ numerology: { numbers: n, name, missingNumbers, activeChallengeStory } }) =>
+      `- Numeroloji: yaşam yolu ${n.lifePath}, ${describeNameForAi(name, n, missingNumbers)}, kişisel yıl ${n.personalYear}, ay ${n.personalMonth}, gün ${n.personalDay}. Dönemin sınavı: ${activeChallengeStory}`,
   },
 ];
+
+/** The name numbers with what they rest on, so the AI neither guesses the surname nor reduces 11, 22 and 33. */
+function describeNameForAi(
+  name: FortuneDossier['numerology']['name'],
+  n: FortuneDossier['numerology']['numbers'],
+  missing: number[]
+): string {
+  if (!name) return 'isim sayıları yok (kişi adını yazmadı, tahmin yürütme)';
+  return [
+    `isim ${n.expression}`,
+    n.soulUrge && `iç istek ${n.soulUrge}`,
+    n.personality && `görünüş ${n.personality}`,
+    name.isSplitKnown && `öz ad ${name.given.number}`,
+    name.isSplitKnown && name.surname && `soyadı ${name.surname.number}`,
+    name.current && `bugünkü soyadıyla isim ${name.current.number} (ana sayılar doğumdaki soyadından)`,
+    !name.surname && 'soyadı yazılmadı, isim sayıları yalnız öz addan',
+    missing.length > 0 && `isimde olmayan sayılar ${missing.join(' ve ')}`,
+    '11, 22 ve 33 ana sayıdır, tek haneye indirme',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
 
 export function describeSystemsForAi(dossier: FortuneDossier, question: string): string {
   const text = question.toLocaleLowerCase('tr-TR').replace(/desıgn/g, 'design');

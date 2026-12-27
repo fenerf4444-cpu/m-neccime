@@ -11,7 +11,12 @@ export interface LocationCoordinates {
 }
 
 export interface BirthInput {
+  /** The full name in use today, surname included. */
   name: string;
+  /** The words of `name` that are the surname; '' when there is none, undefined when never asked. */
+  surname?: string;
+  /** The surname at birth, when it was another one. */
+  birthSurname?: string;
   birthDate: string; // YYYY-MM-DD
   birthTime: string; // HH:mm
   timeUnknown?: boolean; // birthTime is a noon placeholder

@@ -1,5 +1,7 @@
 // Classical Abjad-i Kebir (Hisab al-Jumal) Engine for Turkish & Arabic names/words
 
+import { plainLetter } from './nameService';
+
 interface AbjadCharInfo {
   arabic: string;
   arabicName: string;
@@ -101,14 +103,12 @@ export interface EbcedResult {
   dominantElement: 'Ateş' | 'Toprak' | 'Hava' | 'Su';
   elementCounts: Record<'Ateş' | 'Toprak' | 'Hava' | 'Su', number>;
   elementVerdict: string;
+  /** Empty when the text has no letter to count; then the other fields mean nothing. */
   letters: EbcedLetterStep[];
-  pastHint: string;
-  presentHint: string;
-  futureHint: string;
 }
 
 export function calculateEbced(rawText: string): EbcedResult {
-  const cleaned = rawText.trim() || 'Misafir';
+  const cleaned = rawText.trim();
   const letters: EbcedLetterStep[] = [];
   const elementCounts: Record<'Ateş' | 'Toprak' | 'Hava' | 'Su', number> = {
     Ateş: 0,
@@ -120,7 +120,7 @@ export function calculateEbced(rawText: string): EbcedResult {
   let kebirTotal = 0;
 
   for (const ch of cleaned.toLocaleLowerCase('tr-TR')) {
-    const mapped = LATIN_TO_ABJAD[ch];
+    const mapped = LATIN_TO_ABJAD[ch] ?? LATIN_TO_ABJAD[plainLetter(ch).toLocaleLowerCase('tr-TR')];
     if (!mapped) continue;
     kebirTotal += mapped.value;
     elementCounts[mapped.element] += 1;
@@ -133,31 +133,21 @@ export function calculateEbced(rawText: string): EbcedResult {
     });
   }
 
-  if (kebirTotal === 0) kebirTotal = 1;
-
   const mod12 = kebirTotal % 12;
   const sagirMod12 = mod12 === 0 ? 12 : mod12;
   const mod9 = kebirTotal % 9;
   const rootMod9 = mod9 === 0 ? 9 : mod9;
 
   const signMeta = MOD12_SIGN_MEANINGS[sagirMod12 - 1];
+  // Short names often tie; then the element whose letters are worth more leads.
+  const weightOf = (element: string) =>
+    letters.filter((l) => l.element === element).reduce((n, l) => n + l.value, 0);
   const dominantElement = (
     Object.entries(elementCounts) as ['Ateş' | 'Toprak' | 'Hava' | 'Su', number][]
-  ).sort((a, b) => b[1] - a[1])[0]?.[0] || 'Ateş';
+  ).sort((a, b) => b[1] - a[1] || weightOf(b[0]) - weightOf(a[0]))[0][0];
 
   const rootMeaning = ROOT9_MEANINGS[rootMod9];
   const elementVerdict = ELEMENT_VERDICTS[dominantElement];
-
-  const pastHint =
-    sagirMod12 % 2 === 0
-      ? 'İsmin geçmişte seni hep sabır ve bekleme üzerinden sınadı.'
-      : 'İsmin geçmişte seni ani kopuşlar ve hızlı kararlar üzerinden sınadı.';
-  const presentHint = `Şu an isminin ağırlığı ${signMeta.energy.toLocaleLowerCase('tr-TR')}`;
-  const futureHint = `İsmin geleceğe doğru ${
-    dominantElement === 'Ateş' || dominantElement === 'Hava'
-      ? 'hızlı bir konuşma veya ani bir hamleyle yön değiştirmeni istiyor.'
-      : 'sabırlı ama kararlı bir düzen kurmanı istiyor.'
-  }`;
 
   return {
     text: cleaned,
@@ -172,8 +162,5 @@ export function calculateEbced(rawText: string): EbcedResult {
     elementCounts,
     elementVerdict,
     letters,
-    pastHint,
-    presentHint,
-    futureHint,
   };
 }

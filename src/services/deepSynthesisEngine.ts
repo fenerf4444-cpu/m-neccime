@@ -544,9 +544,10 @@ export function buildDeepSynthesis(
   const conflicts: string[] = [...tensionFlags];
   const reinforcements: string[] = [];
 
-  if (dossier.ebced.dominantElement === dominantElement) {
+  const nameElement = dossier.ebced.letters.length > 0 ? dossier.ebced.dominantElement : null;
+  if (nameElement === dominantElement) {
     reinforcements.push(`Çift onay: Hem doğum haritanda hem isminin Ebced dengesinde ${dominantElement} baskın.`);
-  } else if (ELEMENT_OPPOSITE[dominantElement] === dossier.ebced.dominantElement) {
+  } else if (nameElement && ELEMENT_OPPOSITE[dominantElement] === nameElement) {
     conflicts.push(
       `Element çatışması: Doğumun ${dominantElement} tabanlı, isminin Ebced titreşimi zıt (${dossier.ebced.dominantElement}).`
     );
