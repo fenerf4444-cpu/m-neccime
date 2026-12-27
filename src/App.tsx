@@ -28,6 +28,7 @@ import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
 import { getDailyCosmicWeather } from './services/dailyTransits';
 import { buildReadingFocus } from './services/readingBriefEngine';
+import { QUESTION_NOTE } from './services/questionDeckEngine';
 import {
   AiVoicePersonaId,
   speakTurkish,
@@ -706,7 +707,13 @@ export const App: React.FC = () => {
       const accuracyCalibration = buildAccuracyAiCalibration(latestContextRef.current.reminders);
       const expertBlock = [
         payload.extraFacts,
-        buildReadingFocus(activeDossier, activeBirth, payload.userMessage ?? '', payload.attachedCards),
+        buildReadingFocus(
+          activeDossier,
+          activeBirth,
+          // A ready question shows a short label; its full wording says which part of the chart to read.
+          [payload.userMessage, payload.extraFacts?.startsWith(QUESTION_NOTE) && payload.extraFacts].filter(Boolean).join(' '),
+          payload.attachedCards
+        ),
       ]
         .filter(Boolean)
         .join('\n\n');
