@@ -9,8 +9,8 @@ import type { NumerologyDossier } from './numerologyEngine';
  * the underlying data is alike.
  */
 
-type SkyPlanet = Exclude<PlanetId, 'rahu' | 'ketu' | 'chiron'>;
-type NatalPointId =
+export type SkyPlanet = Exclude<PlanetId, 'rahu' | 'ketu' | 'chiron'>;
+export type NatalPointId =
   | 'sun'
   | 'moon'
   | 'mercury'
@@ -20,10 +20,10 @@ type NatalPointId =
   | 'saturn'
   | 'asc'
   | 'mc';
-type AspectKind = 'hard' | 'soft' | 'conj';
+export type AspectKind = 'hard' | 'soft' | 'conj';
 type Tense = 'past' | 'now' | 'future';
 
-interface NatalPoint {
+export interface NatalPoint {
   id: NatalPointId;
   nameTr: string;
   longitude: number;
@@ -75,7 +75,7 @@ export interface PersonalSignalReport {
 
 const DAY_MS = 86400000;
 
-const SKY_NAMES: Record<SkyPlanet, string> = {
+export const SKY_NAMES: Record<SkyPlanet, string> = {
   sun: 'Güneş',
   moon: 'Ay',
   mercury: 'Merkür',
@@ -88,7 +88,7 @@ const SKY_NAMES: Record<SkyPlanet, string> = {
   pluto: 'Plüton',
 };
 
-const ASPECT_POINTS: { offset: number; nameTr: string; kind: AspectKind }[] = [
+export const ASPECT_POINTS: { offset: number; nameTr: string; kind: AspectKind }[] = [
   { offset: 0, nameTr: 'kavuşum', kind: 'conj' },
   { offset: 60, nameTr: 'sekstil', kind: 'soft' },
   { offset: 300, nameTr: 'sekstil', kind: 'soft' },

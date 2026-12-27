@@ -1,5 +1,9 @@
-export type ShareCardKind = 'mirror' | 'daily_card' | 'celebrity_twin' | 'synastry';
-export type ShareCardFormat = 'story' | 'square';
+import type { FortuneDossier, PlanetId } from '../types';
+import { SITE_LABEL, SITE_URL } from '../config/site';
+import { ZODIAC_SIGNS } from './astronomyEngine';
+
+export type ShareCardKind = 'mirror' | 'daily_card' | 'celebrity_twin' | 'synastry' | 'analysis';
+export type ShareCardFormat = 'story' | 'post' | 'square';
 
 export interface ShareCardPayload {
   kind: ShareCardKind;
@@ -9,6 +13,21 @@ export interface ShareCardPayload {
   badgeText?: string;
   footerNote?: string;
   accentColor?: string;
+  /** Draws this person's own chart wheel in place of the eye. */
+  sigil?: FortuneDossier;
+  /** Up to three subjects with what helps and what asks for effort. */
+  bars?: { label: string; support: number; effort: number }[];
+}
+
+/** The text that goes with the picture. The link stays clickable where the picture's is not. */
+export function buildShareText(payload: ShareCardPayload): string {
+  return [
+    payload.headline + (payload.badgeText ? ` (${payload.badgeText})` : ''),
+    payload.body.trim(),
+    payload.footerNote,
+    `Kendi haritana bak: ${SITE_URL}`,
+    '#müneccime #astroloji #doğumharitası',
+  ].filter(Boolean).join('\n\n');
 }
 
 function wrapLines(
@@ -98,201 +117,220 @@ function drawMysticEye(
   ctx.restore();
 }
 
-export async function renderShareCardBlob(
-  payload: ShareCardPayload,
-  format: ShareCardFormat
-): Promise<Blob> {
+const SANS = '"Plus Jakarta Sans", system-ui, sans-serif';
+const SERIF = '"Fraunces", Georgia, serif';
+const SUPPORT = '#199e70';
+const EFFORT = '#e66767';
+
+/**
+ * Where things go in each format. In a story the phone covers about 250 px at the top and
+ * 340 px at the bottom, so everything that must be read, the link included, stays between.
+ */
+const LAYOUT = {
+  story: { height: 1920, pad: 48, emblem: 330, wheel: 480, textTop: 520, wheelTextTop: 750, textBottom: 1455, link: 1560, scale: 1 },
+  post: { height: 1350, pad: 44, emblem: 160, wheel: 265, textTop: 320, wheelTextTop: 490, textBottom: 1180, link: 1268, scale: 0.86 },
+  square: { height: 1080, pad: 40, emblem: 130, wheel: 0, textTop: 270, wheelTextTop: 0, textBottom: 930, link: 1010, scale: 0.72 },
+} as const;
+
+const WHEEL_BODIES: PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
+
+/** The person's own sky: every dot and line comes from the calculated chart. */
+function drawWheel(ctx: CanvasRenderingContext2D, dossier: FortuneDossier, cx: number, cy: number, r: number) {
+  const chart = dossier.westernChart;
+  const unknown = dossier.isTimeApproximate;
+  const turn = unknown ? 0 : chart.ascendant.tropicalLongitude;
+  const at = (longitude: number, radius: number): [number, number] => {
+    const a = ((180 - (longitude - turn)) * Math.PI) / 180;
+    return [cx + Math.cos(a) * radius, cy + Math.sin(a) * radius];
+  };
+  const line = (from: [number, number], to: [number, number]) => {
+    ctx.beginPath();
+    ctx.moveTo(...from);
+    ctx.lineTo(...to);
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.strokeStyle = '#D4AF37';
+  for (const [radius, width] of [[r, 3], [r * 0.8, 1.5], [r * 0.56, 1]]) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#F2D680';
+  ctx.font = `${r * 0.13}px ${SANS}`;
+  ctx.lineWidth = 1.5;
+  for (const sign of ZODIAC_SIGNS) {
+    line(at(sign.index * 30, r * 0.8), at(sign.index * 30, r));
+    ctx.fillText(`${sign.symbol}\uFE0E`, ...at(sign.index * 30 + 15, r * 0.9));
+  }
+  const shown = chart.planets.filter((p) => WHEEL_BODIES.includes(p.id) && !(unknown && p.id === 'moon'));
+  const ids = new Set(shown.map((p) => p.id));
+  ctx.lineWidth = 2;
+  ctx.globalAlpha = 0.75;
+  for (const a of chart.aspects.filter((x) => ids.has(x.planet1.id) && ids.has(x.planet2.id) && x.type !== 'conjunction')) {
+    ctx.strokeStyle = a.nature === 'Uyumlu' ? SUPPORT : EFFORT;
+    line(at(a.planet1.tropicalLongitude, r * 0.56), at(a.planet2.tropicalLongitude, r * 0.56));
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#FFF8E3';
+  ctx.font = `${r * 0.15}px ${SANS}`;
+  let ring = 0;
+  let previous = -99;
+  for (const p of [...shown].sort((a, b) => a.tropicalLongitude - b.tropicalLongitude)) {
+    // Neighbours step inwards so their signs do not cover each other.
+    ring = p.tropicalLongitude - previous < 11 ? 1 - ring : 0;
+    previous = p.tropicalLongitude;
+    ctx.beginPath();
+    ctx.arc(...at(p.tropicalLongitude, r * 0.56), 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillText(`${p.glyph}\uFE0E`, ...at(p.tropicalLongitude, r * (ring ? 0.47 : 0.68)));
+  }
+  ctx.restore();
+}
+
+export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
+  const { height, pad, scale: base, ...place } = LAYOUT[format];
   if (typeof document !== 'undefined' && 'fonts' in document) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // ignore
-    }
+    // A canvas does not wait for a font on its own and would fall back to another one.
+    await Promise.all([
+      document.fonts.load('600 40px "Fraunces"', payload.headline),
+      document.fonts.load('400 40px "Plus Jakarta Sans"', payload.body),
+      document.fonts.load('700 40px "Plus Jakarta Sans"', SITE_LABEL),
+    ]).catch(() => undefined);
   }
 
   const width = 1080;
-  const height = format === 'story' ? 1920 : 1080;
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Kart görseli oluşturulamadı.');
-  }
-
+  if (!ctx) throw new Error('Kart görseli oluşturulamadı.');
   const accent =
-    payload.accentColor ||
-    (payload.kind === 'synastry'
-      ? '#FB7185'
-      : payload.kind === 'mirror'
-      ? '#F2D680'
-      : '#10B981');
+    payload.accentColor ?? (payload.kind === 'synastry' ? '#FB7185' : payload.kind === 'mirror' ? '#F2D680' : '#10B981');
 
-  // Deep obsidian background gradient
   const bg = ctx.createLinearGradient(0, 0, width, height);
   bg.addColorStop(0, '#071216');
   bg.addColorStop(0.5, '#060A0E');
   bg.addColorStop(1, '#09101C');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, width, height);
-
-  // Soft celestial glows
-  const glowTop = ctx.createRadialGradient(width * 0.5, height * 0.22, 40, width * 0.5, height * 0.22, width * 0.65);
-  glowTop.addColorStop(0, `${accent}2E`);
-  glowTop.addColorStop(0.55, '#D4AF3714');
-  glowTop.addColorStop(1, 'transparent');
-  ctx.fillStyle = glowTop;
+  const glow = ctx.createRadialGradient(width / 2, place.emblem, 40, width / 2, place.emblem, width * 0.75);
+  glow.addColorStop(0, `${accent}30`);
+  glow.addColorStop(0.55, '#D4AF3714');
+  glow.addColorStop(1, 'transparent');
+  ctx.fillStyle = glow;
   ctx.fillRect(0, 0, width, height);
 
-  const glowBottom = ctx.createRadialGradient(width * 0.78, height * 0.85, 30, width * 0.78, height * 0.85, width * 0.55);
-  glowBottom.addColorStop(0, '#6366F126');
-  glowBottom.addColorStop(1, 'transparent');
-  ctx.fillStyle = glowBottom;
-  ctx.fillRect(0, 0, width, height);
-
-  // Subtle deterministic star dust
+  // The same star dust on every picture.
   ctx.fillStyle = '#F4EFE0';
   let seed = 4219;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const starCount = format === 'story' ? 110 : 65;
-  for (let i = 0; i < starCount; i++) {
-    const sx = nextRand() * width;
-    const sy = nextRand() * height;
-    const sr = nextRand() * 2.1 + 0.5;
-    ctx.globalAlpha = nextRand() * 0.45 + 0.1;
+  for (let i = 0; i < height / 17; i++) {
     ctx.beginPath();
-    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.arc(nextRand() * width, nextRand() * height, nextRand() * 2.1 + 0.5, 0, Math.PI * 2);
+    ctx.globalAlpha = nextRand() * 0.4 + 0.1;
     ctx.fill();
   }
   ctx.globalAlpha = 1;
-
-  // Outer gilded double frame
-  const pad = format === 'story' ? 68 : 54;
   ctx.strokeStyle = '#D4AF3766';
   ctx.lineWidth = 2.5;
   ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
 
-  ctx.strokeStyle = '#D4AF3728';
-  ctx.lineWidth = 1.2;
-  ctx.strokeRect(pad + 18, pad + 18, width - (pad + 18) * 2, height - (pad + 18) * 2);
+  const wheel = payload.sigil && place.wheel > 0;
+  if (wheel) drawWheel(ctx, payload.sigil!, width / 2, place.wheel, format === 'story' ? 235 : 190);
+  else drawMysticEye(ctx, width / 2, place.emblem, 1.6 * base, accent);
 
-  // Emblem top
-  const eyeY = format === 'story' ? 270 : 165;
-  drawMysticEye(ctx, width / 2, eyeY, format === 'story' ? 1.55 : 1.15, accent);
+  const areaTop = wheel ? place.wheelTextTop : place.textTop;
+  const areaHeight = place.textBottom - areaTop;
+  const textWidth = width - 2 * (pad + 72);
+  const bars = payload.bars?.slice(0, 3) ?? [];
+  const barTop = Math.max(0.01, ...bars.flatMap((b) => [b.support, b.effort]));
 
-  // Brand name
+  /** Lays the text out at one size; draws only when asked, so the best size is found first. */
+  const compose = (scale: number, startY: number | null): number => {
+    let y = startY ?? 0;
+    const draw = startY !== null;
+    const text = (content: string, size: number, font: string, color: string, maxLines: number, leading: number) => {
+      ctx.font = `${font.replace('%', String(Math.round(size * scale)))}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      for (const row of wrapLines(ctx, content, textWidth, maxLines)) {
+        y += size * scale * leading;
+        if (draw) ctx.fillText(row, width / 2, y);
+      }
+    };
+    text(payload.kicker, 34, `600 %px ${SANS}`, '#B9B2A0', 2, 1.3);
+    if (payload.badgeText) {
+      y += 24 * scale;
+      text(payload.badgeText, 84, `600 %px ${SERIF}`, accent, 1, 1.1);
+    }
+    y += 22 * scale;
+    text(payload.headline, 76, `600 %px ${SERIF}`, '#FFF8E3', 4, 1.16);
+    y += 34 * scale;
+    text(payload.body, 41, `400 %px ${SANS}`, '#EDE7D8', 9, 1.45);
+    if (bars.length > 0) {
+      y += 34 * scale;
+      const middle = width / 2;
+      const reach = textWidth / 2 - 10;
+      for (const b of bars) {
+        y += 46 * scale;
+        if (draw) {
+          ctx.font = `600 ${Math.round(31 * scale)}px ${SANS}`;
+          ctx.fillStyle = '#FFF8E3';
+          ctx.fillText(b.label, middle, y);
+          for (const [value, side, color] of [[b.effort, -1, EFFORT], [b.support, 1, SUPPORT]] as const) {
+            const length = (value / barTop) * reach;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.roundRect(side < 0 ? middle - 1.5 - length : middle + 1.5, y + 14 * scale, length, 14 * scale, side < 0 ? [6, 0, 0, 6] : [0, 6, 6, 0]);
+            ctx.fill();
+          }
+        }
+        y += 34 * scale;
+      }
+      y += 44 * scale;
+      if (draw) {
+        ctx.font = `600 ${Math.round(27 * scale)}px ${SANS}`;
+        for (const [label, side, color] of [['emek isteyen', -1, EFFORT], ['kolaylaştıran', 1, SUPPORT]] as const) {
+          const center = middle + side * reach * 0.5;
+          const half = ctx.measureText(label).width / 2;
+          ctx.fillStyle = color;
+          ctx.fillRect(center - half - 30, y - 18 * scale, 18 * scale, 18 * scale);
+          ctx.fillStyle = '#D8D2C2';
+          ctx.fillText(label, center, y);
+        }
+      }
+    }
+    if (payload.footerNote) {
+      y += 30 * scale;
+      text(payload.footerNote, 32, `600 %px ${SANS}`, '#F2D680', 2, 1.35);
+    }
+    return y - (startY ?? 0);
+  };
+
+  let scale = base;
+  while (scale > 0.45 && compose(scale, null) > areaHeight) scale -= 0.03;
+  compose(scale, areaTop + Math.max(0, (areaHeight - compose(scale, null)) / 2));
+
+  // The address is the one thing a viewer can act on, so it is set as large as a heading.
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#F2D680';
-  ctx.font = `italic 600 ${format === 'story' ? 42 : 32}px "Fraunces", Georgia, serif`;
-  ctx.fillText('Müneccime', width / 2, eyeY + (format === 'story' ? 128 : 92));
-
-  // Kicker
-  ctx.fillStyle = '#6EE7B7';
-  ctx.font = `600 ${format === 'story' ? 26 : 20}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(
-    payload.kicker.toLocaleUpperCase('tr-TR'),
-    width / 2,
-    eyeY + (format === 'story' ? 205 : 148)
-  );
-
-  // Center card glass panel
-  const panelX = pad + 56;
-  const panelW = width - panelX * 2;
-  const panelY = format === 'story' ? 560 : 355;
-  const panelH = format === 'story' ? 980 : 515;
-
-  ctx.save();
-  ctx.fillStyle = 'rgba(10, 18, 25, 0.82)';
-  ctx.strokeStyle = 'rgba(212, 175, 55, 0.45)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(panelX, panelY, panelW, panelH, 36);
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  let cursorY = panelY + (format === 'story' ? 115 : 82);
-
-  // Optional badge pill (e.g. %87 Benzerlik)
-  if (payload.badgeText) {
-    ctx.font = `700 ${format === 'story' ? 68 : 54}px "JetBrains Mono", monospace`;
-    ctx.fillStyle = accent;
-    ctx.fillText(payload.badgeText, width / 2, cursorY);
-    cursorY += format === 'story' ? 88 : 66;
-  }
-
-  // Headline
-  const headlineSize = format === 'story' ? 64 : 46;
-  ctx.font = `italic 700 ${headlineSize}px "Fraunces", Georgia, serif`;
-  ctx.fillStyle = '#FFF8E3';
-  const headlineLines = wrapLines(ctx, payload.headline, panelW - 96, 3);
-  for (const line of headlineLines) {
-    ctx.fillText(line, width / 2, cursorY);
-    cursorY += headlineSize * 1.18;
-  }
-
-  // Hairline gold divider
-  cursorY += format === 'story' ? 30 : 18;
   ctx.strokeStyle = '#D4AF3780';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(width / 2 - 120, cursorY);
-  ctx.lineTo(width / 2 + 120, cursorY);
+  ctx.moveTo(width / 2 - 90, place.link - 62 * base);
+  ctx.lineTo(width / 2 + 90, place.link - 62 * base);
   ctx.stroke();
-  cursorY += format === 'story' ? 74 : 52;
-
-  // Body copy
-  const bodySize = format === 'story' ? 40 : 29;
-  ctx.font = `400 ${bodySize}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillStyle = '#EDE7D8';
-  const bodyMaxLines = format === 'story' ? 10 : 6;
-  const bodyLines = wrapLines(ctx, payload.body, panelW - 108, bodyMaxLines);
-  for (const line of bodyLines) {
-    ctx.fillText(line, width / 2, cursorY);
-    cursorY += bodySize * 1.44;
-  }
-
-  // Optional footer note inside panel
-  if (payload.footerNote) {
-    ctx.font = `600 ${format === 'story' ? 28 : 22}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    ctx.fillStyle = '#F2D680';
-    const noteLines = wrapLines(ctx, payload.footerNote, panelW - 108, 2);
-    let noteY = panelY + panelH - (format === 'story' ? 88 : 58);
-    if (noteLines.length === 2) noteY -= format === 'story' ? 36 : 26;
-    for (const line of noteLines) {
-      ctx.fillText(line, width / 2, noteY);
-      noteY += format === 'story' ? 38 : 28;
-    }
-  }
-
-  // Bottom signature
-  const sigY = height - pad - (format === 'story' ? 115 : 52);
-  ctx.font = `500 ${format === 'story' ? 24 : 18}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillStyle = '#9AA2A5';
-  ctx.fillText(
-    '6 Sistem · Doğum Haritası · Tarot · Numeroloji',
-    width / 2,
-    sigY
-  );
-  ctx.font = `600 ${format === 'story' ? 22 : 17}px "JetBrains Mono", monospace`;
-  ctx.fillStyle = '#D4AF37';
-  ctx.fillText(
-    new Date().toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }),
-    width / 2,
-    sigY + (format === 'story' ? 40 : 28)
-  );
+  ctx.fillStyle = '#F2D680';
+  ctx.font = `700 ${Math.round(48 * base)}px ${SANS}`;
+  ctx.fillText(SITE_LABEL, width / 2, place.link);
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => {
-        if (blob) resolve(blob);
-        else reject(new Error('PNG çıktısı üretilemedi.'));
-      },
-      'image/png',
-      0.95
-    );
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG çıktısı üretilemedi.'))), 'image/png');
   });
 }

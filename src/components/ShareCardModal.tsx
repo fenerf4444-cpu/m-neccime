@@ -2,11 +2,19 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Download, Share2, Copy, Check, X, Loader2 } from 'lucide-react';
 import {
+  buildShareText,
   renderShareCardBlob,
   ShareCardFormat,
   ShareCardPayload,
 } from '../services/shareCardGenerator';
+import { SITE_URL } from '../config/site';
 import { hapticTick } from '../services/hapticService';
+
+const FORMATS: { id: ShareCardFormat; label: string }[] = [
+  { id: 'story', label: 'Hikâye' },
+  { id: 'post', label: 'Gönderi' },
+  { id: 'square', label: 'Kare' },
+];
 
 interface ShareCardModalProps {
   payload: ShareCardPayload | null;
@@ -78,12 +86,13 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
       try {
         await navigator.share({
           title: `Müneccime · ${payload.headline}`,
-          text: `${payload.headline} — ${payload.body}`,
+          text: buildShareText(payload),
           files: [file],
         });
         return;
-      } catch {
-        // user cancelled or unavailable; fall through to download
+      } catch (err) {
+        // Closing the share sheet is a choice, not a failure.
+        if (err instanceof DOMException && err.name === 'AbortError') return;
       }
     }
     handleDownload();
@@ -93,11 +102,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
     if (!payload) return;
     hapticTick();
     try {
-      await navigator.clipboard.writeText(
-        `${payload.kicker}\n${payload.headline}${payload.badgeText ? ` (${payload.badgeText})` : ''}\n${payload.body}${
-          payload.footerNote ? `\n${payload.footerNote}` : ''
-        }\n— Müneccime`
-      );
+      await navigator.clipboard.writeText(buildShareText(payload));
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -135,41 +140,29 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 type="button"
                 aria-label="Kapat"
                 onClick={onClose}
-                className="w-8 h-8 rounded-full bg-[#0C171E] border border-[#D4AF37]/25 flex items-center justify-center text-[#9AA2A5] hover:text-[#F4EFE0] cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-full bg-[#0C171E] border border-[#D4AF37]/25 flex items-center justify-center text-[#9AA2A5] hover:text-[#F4EFE0] cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#060C12] border border-[#D4AF37]/20">
-              <button
-                type="button"
-                onClick={() => {
-                  hapticTick();
-                  setFormat('story');
-                }}
-                className={`h-8 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  format === 'story'
-                    ? 'bg-[#D4AF37] text-[#060A0E]'
-                    : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
-                }`}
-              >
-                Hikaye (9:16)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  hapticTick();
-                  setFormat('square');
-                }}
-                className={`h-8 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  format === 'square'
-                    ? 'bg-[#D4AF37] text-[#060A0E]'
-                    : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
-                }`}
-              >
-                WhatsApp / Kare (1:1)
-              </button>
+            <div role="group" aria-label="Görsel boyutu" className="grid grid-cols-3 gap-1.5">
+              {FORMATS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={format === f.id}
+                  onClick={() => {
+                    hapticTick();
+                    setFormat(f.id);
+                  }}
+                  className={`min-h-11 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                    format === f.id ? 'bg-[#D4AF37] text-[#060A0E]' : 'text-[#D8D2C2] hover:bg-[#F4EFE0]/6'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
 
             <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/28 bg-[#050A0E] flex items-center justify-center min-h-[260px]">
@@ -184,9 +177,9 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                   src={previewUrl}
                   alt={payload.headline}
                   className={
-                    format === 'story'
-                      ? 'max-h-[46dvh] w-auto object-contain'
-                      : 'w-full max-h-[44dvh] object-contain'
+                    format === 'square'
+                      ? 'w-full max-h-[46dvh] object-contain'
+                      : 'max-h-[48dvh] w-auto object-contain'
                   }
                 />
               )}
@@ -197,7 +190,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 type="button"
                 disabled={!blob || loading}
                 onClick={handleNativeShare}
-                className="h-10 rounded-xl bg-gradient-to-r from-[#D4AF37] to-[#B89226] text-[#060A0E] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                className="h-12 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#B89226] text-[#060A0E] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               >
                 <Share2 className="w-3.5 h-3.5" />
                 <span>Paylaş</span>
@@ -206,7 +199,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 type="button"
                 disabled={!blob || loading}
                 onClick={handleDownload}
-                className="h-10 rounded-xl bg-[#0D1E1C] border border-[#34D399]/40 text-[#6EE7B7] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                className="h-12 rounded-full bg-[#0D1E1C] border border-[#34D399]/40 text-[#6EE7B7] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>İndir</span>
@@ -214,12 +207,15 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
               <button
                 type="button"
                 onClick={handleCopyText}
-                className="h-10 rounded-xl bg-[#0C171E] border border-[#D4AF37]/25 text-[#F4EFE0] text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                className="h-12 rounded-full bg-[#0C171E] border border-[#D4AF37]/25 text-[#F4EFE0] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 {copied ? <Check className="w-3.5 h-3.5 text-[#6EE7B7]" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copied ? 'Kopya' : 'Metin'}</span>
+                <span>{copied ? 'Kopyalandı' : 'Metin'}</span>
               </button>
             </div>
+            <p className="text-center text-[13px] leading-relaxed text-[#9AA2A5]">
+              Görselde ve metinde {SITE_URL.replace('https://', '')} adresi yer alır.
+            </p>
           </motion.div>
         </motion.div>
       )}

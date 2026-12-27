@@ -9,6 +9,7 @@ import {
   OracleMessage,
   OracleMood,
   OracleTimeHorizon,
+  SavedBirthProfile,
   TarotCard,
 } from '../types';
 import { TarotCardVisual } from './TarotCardVisual';
@@ -38,6 +39,12 @@ const RemindersView = lazy(() =>
 );
 const ArchiveView = lazy(() =>
   import('./ArchiveView').then((m) => ({ default: m.ArchiveView }))
+);
+const AnalysisView = lazy(() =>
+  import('./analysis/AnalysisView').then((m) => ({ default: m.AnalysisView }))
+);
+const AnalysisLink = lazy(() =>
+  import('./analysis/AnalysisLink').then((m) => ({ default: m.AnalysisLink }))
 );
 const SystemsHubView = lazy(() =>
   import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView }))
@@ -78,6 +85,7 @@ import {
   computeDueDateIso,
 } from '../services/predictionReminderService';
 import { ShareCardPayload } from '../services/shareCardGenerator';
+import type { AnalysisModuleId } from './analysis/shared';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
 import collageOracleMuseImg from '../assets/optimized/collage_oracle_muse.webp';
@@ -158,6 +166,9 @@ interface OracleParlorViewProps {
   onResetSession: () => void;
   onRetryLast: () => void;
   onEnneagramUpdated?: () => void;
+  /** Saved people, offered as the second chart of a relationship analysis. */
+  people: SavedBirthProfile[];
+  onRememberReading: (question: string, answer: string, basis: string) => void;
 }
 
 const YEAR_DOOR_PLAIN: Record<number, string> = {
@@ -210,7 +221,16 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onResetSession,
   onRetryLast,
   onEnneagramUpdated,
+  people,
+  onRememberReading,
 }) => {
+  const [analysisView, setAnalysisView] = useState<'overview' | AnalysisModuleId>('overview');
+  const openAnalysis = (module: AnalysisModuleId) => {
+    hapticTick();
+    setAnalysisView(module);
+    onChangeTab('analysis');
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  };
   const [activeQuestionCat, setActiveQuestionCat] = useState<QuestionCategoryId>('chart_hooks');
   const [inputValue, setInputValue] = useState('');
   const [showCardDrawer, setShowCardDrawer] = useState(false);
@@ -812,6 +832,37 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </Suspense>
       )}
 
+      {activeTab === 'analysis' && (
+        <Suspense fallback={<TabLoadingFallback />}>
+          <AnalysisView
+            key={`${birthInput.name}|${birthInput.birthDate}|${birthInput.birthTime}`}
+            input={birthInput}
+            dossier={dossier}
+            people={people}
+            view={analysisView}
+            onView={setAnalysisView}
+            actions={{
+              isThinking,
+              onAsk: (question, facts, askHorizon) => {
+                onChangeTab('chat');
+                onSendPrompt(question, askHorizon ?? 'overview', undefined, undefined, facts);
+              },
+              onShare: (payload) => onShareCard?.(payload),
+              onRemind: ({ title, text, date }) =>
+                onAddReminder({
+                  title,
+                  predictionText: text,
+                  dueDate: computeDueDateIso((date.getTime() - Date.now()) / 86400000),
+                  timeframeLabel: 'Yol haritası',
+                  source: 'timeframe',
+                }),
+              onOpenTab: onChangeTab,
+              onRemember: onRememberReading,
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* TAB 4: 6 Sistem */}
       {activeTab === 'systems' && (
         <Suspense fallback={<TabLoadingFallback />}>
@@ -891,6 +942,11 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           />
         </Suspense>
       )}
+      {activeTab !== 'chat' && activeTab !== 'analysis' && (
+        <Suspense fallback={null}>
+          <AnalysisLink tab={activeTab} input={birthInput} dossier={dossier} onOpen={openAnalysis} />
+        </Suspense>
+      )}
       </ErrorBoundary>
 
       {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
@@ -913,6 +969,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               onShareCard={onShareCard}
             />
             {renderPlainLifeLedger()}
+            <Suspense fallback={null}>
+              <AnalysisLink tab="chat" input={birthInput} dossier={dossier} onOpen={openAnalysis} />
+            </Suspense>
           </aside>
 
           {/* Main Full-Height Dark Glass Chat Salon (NO top identity strip!) */}
@@ -1024,6 +1083,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                     }}
                     onShareCard={onShareCard}
                   />
+                  <Suspense fallback={null}>
+                    <AnalysisLink tab="chat" input={birthInput} dossier={dossier} onOpen={openAnalysis} />
+                  </Suspense>
                 </div>
               )}
 

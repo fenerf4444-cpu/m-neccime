@@ -1,8 +1,9 @@
-import { NextGlobalSolarEclipse, NextLunarEclipse, SearchGlobalSolarEclipse, SearchLunarEclipse } from 'astronomy-engine';
+import { areaOfHouse } from './analysis/lifeAreas';
+import { describeYearForAi, getYearMap } from './analysis/yearMap';
 import type { BirthInput, DrawnCardState, FortuneDossier, PlanetId, PlanetPosition } from '../types';
-import { calculateJulianDay, getPlanetLongitude, normalizeDegrees } from './astronomyEngine';
 import { analyzeTarotResonance } from './deepSynthesisEngine';
 import { readQuestion, signalsAbout, spanForecast, type Topic } from './localQuestionEngine';
+import { findEclipseContacts } from './eclipseEngine';
 import { describeSystemsForAi } from './systemFacts';
 import { formatDayTr, getNatalPoints, HOUSE_AREA, type PersonalSignal } from './personalSignalEngine';
 
@@ -11,8 +12,6 @@ import { formatDayTr, getNatalPoints, HOUSE_AREA, type PersonalSignal } from './
  * those in the prompt the model repeated them, and different people got the same sentences.
  */
 
-const DAY_MS = 86400000;
-const ECLIPSE_ORB = 3;
 const CLASSICAL: PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'];
 
 const degree = (n: number) => n.toFixed(1).replace('.', ',');
@@ -28,50 +27,6 @@ function planetLine(p: PlanetPosition, timeUnknown: boolean): string {
   const node = p.id === 'rahu' || p.id === 'ketu';
   const retro = p.isRetrograde && !node ? ', geri harekette' : '';
   return `- ${p.nameTr}: ${p.tropicalSign.nameTr} ${p.tropicalDegreeInSign}°${house}${dignityNote(p)}${retro}`;
-}
-
-export interface EclipseContact {
-  date: Date;
-  kind: 'Güneş' | 'Ay';
-  natalTr: string;
-  natalHouse?: number;
-  orb: number;
-}
-
-const toJulianDay = (d: Date) =>
-  calculateJulianDay(
-    d.getUTCFullYear(),
-    d.getUTCMonth() + 1,
-    d.getUTCDate(),
-    d.getUTCHours() + d.getUTCMinutes() / 60
-  );
-
-/** Eclipses from half a year ago to a year ahead that fall on or opposite a natal point. */
-export function findEclipseContacts(dossier: FortuneDossier, now = new Date()): EclipseContact[] {
-  const from = new Date(now.getTime() - 183 * DAY_MS);
-  const until = now.getTime() + 365 * DAY_MS;
-  const eclipses: { date: Date; kind: EclipseContact['kind'] }[] = [];
-  for (let e = SearchGlobalSolarEclipse(from); e.peak.date.getTime() <= until; e = NextGlobalSolarEclipse(e.peak)) {
-    eclipses.push({ date: e.peak.date, kind: 'Güneş' });
-  }
-  for (let e = SearchLunarEclipse(from); e.peak.date.getTime() <= until; e = NextLunarEclipse(e.peak)) {
-    // A penumbral eclipse is barely visible and is not read.
-    if (e.kind !== 'penumbral') eclipses.push({ date: e.peak.date, kind: 'Ay' });
-  }
-  const points = getNatalPoints(dossier.westernChart, dossier.isTimeApproximate);
-  return eclipses
-    .sort((a, b) => a.date.getTime() - b.date.getTime())
-    .flatMap(({ date, kind }) => {
-      const lon = getPlanetLongitude(kind === 'Güneş' ? 'sun' : 'moon', toJulianDay(date));
-      return points.flatMap((point) => {
-        // The axis counts: an eclipse involves both the degree and the one opposite it.
-        const gap = normalizeDegrees(lon - point.longitude) % 180;
-        const orb = Math.min(gap, 180 - gap);
-        return orb <= ECLIPSE_ORB
-          ? [{ date, kind, natalTr: point.nameTr, natalHouse: point.house, orb }]
-          : [];
-      });
-    });
 }
 
 /** Subjects a planet stands for, as loose words so that the model writes its own sentence. */
@@ -205,6 +160,14 @@ function topicFacts(dossier: FortuneDossier, topic: Topic): string[] {
   ];
 }
 
+/** The same twelve-month map the person sees in the Analiz tab, for the area that was asked about. */
+function yearFacts(dossier: FortuneDossier, input: BirthInput, question: string, topic: ReturnType<typeof readQuestion>['topic']): string {
+  const aboutYear = /yıl|12 ay|on iki ay|analiz/.test(question.toLocaleLowerCase('tr-TR'));
+  if (!topic && !aboutYear) return '';
+  const areas = topic?.houses?.map((house) => areaOfHouse(house).id);
+  return describeYearForAi(getYearMap(input, dossier), areas);
+}
+
 /** The part that depends on the question: which facts of the chart answer it. */
 export function buildReadingFocus(
   dossier: FortuneDossier,
@@ -232,6 +195,7 @@ export function buildReadingFocus(
     forecast
       ? `SORULAN DÖNEM (${forecast.label}, ${forecast.dateRangeLabel}):\n${forecast.basis.map((b) => `- ${b}`).join('\n')}`
       : '',
+    yearFacts(dossier, input, question, topic),
     links.length > 0
       ? `KARTLARIN HARİTADAKİ KARŞILIĞI:\n${cards
           .map(
