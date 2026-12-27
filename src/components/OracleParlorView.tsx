@@ -22,6 +22,9 @@ import { AskAboutYou } from './AskAboutYou';
 import { TodayView, TodayViewProps } from './TodayView';
 import { TAROT_DECK, TAROT_SPREADS } from '../services/tarotEngine';
 
+/** Opens every request for the long version, so its answer does not offer another one. */
+const DETAIL = 'Ayrıntılı anlat:';
+
 const FortuneTellerStage = lazy(() =>
   import('./FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
 );
@@ -100,6 +103,7 @@ import {
   X,
   Search,
   Loader2,
+  ChevronDown,
   ChevronRight,
   BellRing,
   BellPlus,
@@ -456,6 +460,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
   /** The last answer given under a message, or null when its question was passed over. */
   const [lifeReply, setLifeReply] = useState<{ msgId: string; answer: string | null } | null>(null);
+
+  const lastAsked = messages.filter((m) => m.sender === 'user').at(-1)?.text;
+  const wasDetailed = lastAsked?.startsWith(DETAIL) ?? false;
 
   const renderLifeQuestion = (msg: OracleMessage) => {
     const asked = messages.filter((m) => m.sender === 'user').at(-1)?.text;
@@ -890,9 +897,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             isThinking={isThinking}
             onStartNotableSynastry={handleStartNotableSynastry}
             onShareCard={onShareCard}
-            onAskOracle={(prompt) => {
+            onAskOracle={(prompt, facts) => {
               onChangeTab('chat');
-              onSendPrompt(prompt, 'overview');
+              onSendPrompt(prompt, 'overview', undefined, undefined, facts);
             }}
           />
         </Suspense>
@@ -1134,9 +1141,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       onClick={() => {
                         playOrbChime();
                         setShowMobileQuestions(false);
-                        onSendPrompt(q.prompt, q.horizon);
+                        onSendPrompt(q.label, q.horizon, undefined, undefined, `SORUNUN AÇIKLAMASI: ${q.prompt}`);
                       }}
-                      className={`h-11 px-3.5 rounded-full text-[13px] font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
+                      className={`min-h-11 px-4 rounded-full text-sm font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
                         q.isPersonalized
                           ? 'bg-[#0F1E1C] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#060A0E]'
                           : 'bg-[#0A131A] text-[#B9B2A0] border-[#D4AF37]/14 hover:border-[#D4AF37]/40 hover:text-[#F4EFE0]'
@@ -1402,24 +1409,34 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
                       {isLastOracle && !msg.isStreaming && !msg.isError && !isThinking && renderLifeQuestion(msg)}
 
-                      {isLastOracle &&
-                        msg.suggestedReplies &&
-                        msg.suggestedReplies.length > 0 &&
-                        !isThinking && (
-                          <div className="flex flex-wrap gap-1.5">
-                            {msg.suggestedReplies.map((reply, rIdx) => (
-                              <button
-                                key={rIdx}
-                                type="button"
-                                onClick={() => handleQuickReply(reply)}
-                                className="group h-11 px-3.5 rounded-full border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-[13px] font-semibold text-[#F2D680] flex items-center gap-1 transition-colors cursor-pointer"
-                              >
-                                <span>{reply}</span>
-                                <ChevronRight className="w-3 h-3 opacity-75" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
+                      {isLastOracle && !msg.isStreaming && !msg.isError && !isThinking && (
+                        <div className="flex flex-wrap gap-2">
+                          {!msg.isLocal && !wasDetailed && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                playOrbChime();
+                                onSendPrompt(lastAsked ? `${DETAIL} ${lastAsked}` : `${DETAIL} Bu okumayı aç.`);
+                              }}
+                              className="min-h-11 px-4 rounded-full bg-[#D4AF37] text-sm font-bold text-[#060A0E] flex items-center gap-1.5 cursor-pointer"
+                            >
+                              Ayrıntılı anlat
+                              <ChevronDown className="w-4 h-4" />
+                            </button>
+                          )}
+                          {msg.suggestedReplies?.map((reply) => (
+                            <button
+                              key={reply}
+                              type="button"
+                              onClick={() => handleQuickReply(reply)}
+                              className="min-h-11 px-4 rounded-full border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-left text-sm font-semibold text-[#F2D680] flex items-center gap-1.5 transition-colors cursor-pointer"
+                            >
+                              <span>{reply}</span>
+                              <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-75" />
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </motion.div>
                   );
                 })}
