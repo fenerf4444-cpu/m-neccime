@@ -189,7 +189,7 @@ export function buildReadingFocus(
     topic
       ? `SORUNUN KONUSU: ${topic.label}\n${topicFacts(dossier, topic).join('\n')}`
       : 'SORUNUN KONUSU: genel',
-    describeSystemsForAi(dossier, question),
+    describeSystemsForAi(dossier, question, input),
     about.length > 0
       ? `BU SORU İÇİN ÖNCELİKLİ SİNYALLER: ${about.slice(0, 5).map((s) => `[${s.id}]${s.window ? (isHelping(s.window) ? ' (lehine, adım atmaya uygun)' : ' (dikkat ister)') : ''}`).join(', ')}`
       : '',

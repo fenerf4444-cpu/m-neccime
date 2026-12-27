@@ -41,7 +41,7 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
   { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg, line: 'Kart seç, cevabını gör' },
   { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg, line: 'Bugün, bu hafta, bu yıl' },
-  { id: 'systems', desktopLabel: '6 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg, line: 'Altı yoldan sen' },
+  { id: 'systems', desktopLabel: '10 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg, line: 'Hint, Çin, Maya, Osmanlı' },
   { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg, line: 'Haritan kime benziyor?' },
   { id: 'archive', desktopLabel: 'Arşiv', mobileLabel: 'Arşiv', imgSrc: iconArchiveImg, line: 'Eski soruların, cevapların' },
 ];

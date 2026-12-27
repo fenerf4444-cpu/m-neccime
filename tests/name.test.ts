@@ -101,7 +101,7 @@ describe('the rest of the app', () => {
     expect(dossier.ebced.kebirTotal).toBe(76);
     const nameless = buildFortuneDossier({ ...SAMPLE_INPUT, name: 'Misafir' });
     expect(nameless.ebced.letters).toEqual([]);
-    const facts = describeSystemsForAi(nameless, 'Altı sistem ne diyor?');
+    const facts = describeSystemsForAi(nameless, 'Altı sistem ne diyor?', { ...SAMPLE_INPUT, name: 'Misafir' });
     expect(facts).toContain('isim sayıları yok');
     expect(facts).toContain('Ebced: kişi adını yazmadığı');
     expect(facts).not.toContain('null');

@@ -8,6 +8,7 @@ import { buildNumerologyDossier, explainNumerology } from '../src/services/numer
 import {
   ebcedToday, explainEbced, explainEnneagram, explainHumanDesign, findSkyChannel, readCross, readSystemToday, readTrigrams,
 } from '../src/services/systemInsightEngine';
+import { SCHOOL_IDS, type SchoolId, readSchools } from '../src/services/schools/schoolReadings';
 import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { SAMPLE_INPUT } from './fixtures/person';
 
@@ -16,7 +17,7 @@ const people = Array.from({ length: 14 }, (_, i) => ({
   ...SAMPLE_INPUT, birthDate: `${1962 + i * 3}-0${1 + (i % 9)}-1${i % 9}`,
 }));
 
-describe('6 Sistem', () => {
+describe('10 Sistem', () => {
   it('has a sentence for every channel', () => {
     expect(Object.keys(HD_CHANNEL_GUIDE).sort()).toEqual(HD_CHANNELS.map((c) => c.gates.join('-')).sort());
   });
@@ -72,11 +73,16 @@ describe('6 Sistem', () => {
         const dossier = buildFortuneDossier({ ...input, timeUnknown }, timeUnknown);
         const pulse = buildDailyPulse(dossier, NOW);
         const lines = SYSTEM_GUIDES.flatMap((g) => {
-          const today = readSystemToday(g.id, dossier, pulse, NOW);
+          if (SCHOOL_IDS.includes(g.id as SchoolId)) return [];
+          const today = readSystemToday(g.id as Exclude<typeof g.id, SchoolId>, dossier, pulse, NOW);
           if (g.id === 'iching' || (g.id === 'hd' && timeUnknown)) expect(today).toBeNull();
           return today ? [today.text, today.basis] : [];
         });
-        const all = [...lines, ...explainHumanDesign(dossier), ...explainEnneagram(dossier), ...explainEbced(dossier.ebced)];
+        const schools = Object.values(readSchools({ ...input, timeUnknown }, dossier, NOW)).flatMap((r) => [
+          r.result, r.line, r.ai, ...r.notes, ...r.steps, ...(r.today ? [r.today.text, r.today.basis] : []),
+          ...r.sections.flatMap((s) => s.facts.flatMap((f) => [f.text, String(f.value ?? '-')])),
+        ]);
+        const all = [...lines, ...schools, ...explainHumanDesign(dossier), ...explainEnneagram(dossier), ...explainEbced(dossier.ebced)];
         for (const line of all) expect(line).not.toMatch(/undefined|NaN|Invalid|\.\.|^$/);
       }
     }
@@ -94,6 +100,9 @@ describe('6 Sistem', () => {
     expect(focus('Enneagram tipim ne diyor?')).toContain('testi öner');
     expect(focus('İsmimin ebced sayısı ne?')).toContain(`isim toplamı ${dossier.ebced.kebirTotal}`);
     expect(focus('Altı sistemi birlikte yorumla').match(/^- (Human Design|Enneagram|Ebced|Numeroloji):/gm)).toHaveLength(4);
+    expect(focus('On sistemi birlikte yorumla').match(/^- (Vedik|Çin|Maya|Müneccim)/gm)).toHaveLength(4);
+    expect(focus('Çin astrolojisine göre unsurum ne?')).toContain('öz unsur Yang Ateş');
+    expect(focus('Son sistem güncellemesi ne?')).not.toContain('SORULAN SİSTEMLERİN');
     expect(focus('Aşk hayatım nasıl olacak?')).not.toContain('SORULAN SİSTEMLERİN');
     const noTime = buildFortuneDossier({ ...SAMPLE_INPUT, timeUnknown: true }, true);
     expect(focus('Human Design profilim ne?', noTime)).toContain('hesaplanamadı');

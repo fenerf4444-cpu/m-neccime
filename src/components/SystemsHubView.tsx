@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Check } from 'lucide-react';
 import { BirthInput, FortuneDossier } from '../types';
+import { MANSION_GUIDE } from '../data/schoolGuides';
 import { HD_CENTER_GUIDE, SIGN_ROLES, SYSTEM_GUIDES, SystemId } from '../data/systemGuides';
+import { SCIENCE_SOURCE, SYSTEM_SOURCES, type Source } from '../data/systemSources';
+import { NAKSHATRAS } from '../services/astronomyEngine';
 import type { DailyPulse } from '../services/dailyPulseEngine';
 import { redirectFor } from '../services/decisionEngine';
 import { calculateEbced } from '../services/ebcedEngine';
@@ -23,6 +26,9 @@ import {
   readSystemToday,
   readTrigrams,
 } from '../services/systemInsightEngine';
+import { formatDayTr } from '../services/personalSignalEngine';
+import { SCHOOL_IDS, type SchoolId, buildSchoolReports, readRulersNow, readSchools } from '../services/schools/schoolReadings';
+import { birthMs, nextLocalMidnight } from '../services/schools/moment';
 import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
@@ -30,6 +36,7 @@ import { Legend } from './analysis/AnalysisCharts';
 import { ChartSigil } from './ChartSigil';
 import { NameFigure } from './NameFigure';
 import { FIELD, Facts, More, PRIMARY, Section } from './ReadingParts';
+import { LifeBands, MayaWheel, MoonRing, PillarsFigure } from './schools/SchoolDiagrams';
 import { AgreementFigure, BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
 type SubTab = 'overview' | SystemId;
@@ -43,6 +50,22 @@ const PICTURES = import.meta.glob<string>('../assets/systems/system-*.webp', {
 const pictureOf = (id: SubTab): string | undefined => PICTURES[`../assets/systems/system-${id}.webp`];
 
 const guideOf = (id: SystemId) => SYSTEM_GUIDES.find((g) => g.id === id)!;
+const isSchool = (id: SubTab): id is SchoolId => SCHOOL_IDS.includes(id as SchoolId);
+
+const NAKSHATRA_NAMES = NAKSHATRAS.map((n) => n.name);
+const MANSION_NAMES = MANSION_GUIDE.map((m) => m.name);
+
+const SourceList: React.FC<{ sources: Source[] }> = ({ sources }) => (
+  <ul className="space-y-1">
+    {sources.map(({ title, url }) => (
+      <li key={url}>
+        <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline decoration-[#D4AF37]/50 underline-offset-4 text-[#F2D680]">
+          {title}
+        </a>
+      </li>
+    ))}
+  </ul>
+);
 
 interface SystemsHubViewProps {
   birthInput: BirthInput;
@@ -95,7 +118,29 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const wordResult = useMemo(() => (word.trim() ? calculateEbced(word) : null), [word]);
   const eb = wordResult ?? dossier.ebced;
   const hasNoLetters = dossier.ebced.letters.length === 0;
-  const today = subTab === 'overview' || (subTab === 'ebced' && hasNoLetters) ? null : readSystemToday(subTab, dossier, pulse);
+  const [now, setNow] = useState(() => new Date());
+  const { reports, schools, rulers } = useMemo(() => {
+    const built = buildSchoolReports(birthInput, dossier, now);
+    return { reports: built, schools: readSchools(birthInput, dossier, now, built), rulers: readRulersNow(built, dossier, birthInput, now) };
+  }, [birthInput, dossier, now]);
+  const today = subTab === 'overview' || (subTab === 'ebced' && hasNoLetters) ? null : isSchool(subTab) ? schools[subTab].today : readSystemToday(subTab, dossier, pulse);
+
+  // A page left open must not keep naming an hour or a station of the Moon that has passed.
+  useEffect(() => {
+    const { hourNow, todayMansion } = reports.nucum;
+    const ends = [hourNow?.end, todayMansion.end, reports.jyotish.tara?.end, nextLocalMidnight(now, birthInput.location)];
+    const until = Math.min(...ends.filter((d) => d !== undefined).map(Number));
+    const refresh = () => {
+      const current = new Date();
+      if (!document.hidden && current.getTime() >= until) setNow(current);
+    };
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [now, reports, birthInput.location]);
 
   useEffect(() => {
     const tabs = tabsRef.current;
@@ -138,6 +183,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
 
   /** The result in a few words, and the one sentence worth knowing. */
   const summary: Record<SystemId, { result: string; line: string }> = {
+    ...schools,
     western: {
       result: isTimeApproximate
         ? `Güneş ${dossier.sunSignTr}`
@@ -156,6 +202,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   };
 
   const askFor: Record<Exclude<SystemId, 'iching'>, string> = {
+    vedic: 'Hint astrolojisine göre hangi dönemdeyim, bu dönemde neye ağırlık vermeliyim?',
+    chinese: 'Çin astrolojisine göre öz unsurum ne, bu yıl ve gelecek yıl neye dikkat etmeliyim?',
+    maya: 'Maya takvimine göre günümün anlamı ne, bugünü nasıl kullanmalıyım?',
+    nucum: 'Müneccim geleneğine göre ömrümün hangi dönemindeyim, bugün neye uygun?',
     western: 'Haritamdaki en güçlü yanım ve en zayıf yanım ne? Bugün buna göre ne yapmalıyım?',
     numerology: 'Sayılarıma göre bu yıl neye başlamalı, neyi bitirmeliyim?',
     hd: 'Human Design profilime göre işte ve ilişkide hangi kararı yanlış veriyorum?',
@@ -163,7 +213,43 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     ebced: 'İsmimin ebced sayısı ve unsuru haritamla uyuşuyor mu, nerede çelişiyor?',
   };
 
+  const born = new Date(birthMs(birthInput));
+  const { jyotish, nucum } = reports;
+  const schoolFigure: Record<SchoolId, () => React.ReactNode> = {
+    vedic: () => (
+      <>
+        {jyotish.tara && (
+          <MoonRing count={27} birth={jyotish.stars} now={jyotish.tara.star} names={NAKSHATRA_NAMES} label="Hint geleneğinde Ay’ın 27 yıldızı" className="w-[min(80vw,320px)] mx-auto" />
+        )}
+        {jyotish.dasha && <LifeBands rows={[{ name: 'Dönemlerin, yaşına göre', periods: jyotish.dasha.periods }]} born={born} now={now} />}
+      </>
+    ),
+    chinese: () => <PillarsFigure bazi={reports.bazi} />,
+    maya: () => <MayaWheel maya={reports.maya} className="w-[min(86vw,340px)] mx-auto" />,
+    nucum: () => (
+      <>
+        <MoonRing count={28} birth={nucum.birthMansions} now={nucum.todayMansion.index} names={MANSION_NAMES} label="Ay’ın 28 menzili" className="w-[min(80vw,320px)] mx-auto" />
+        {nucum.firdaria && <LifeBands rows={[{ name: 'Dönemlerin, yaşına göre', periods: nucum.firdaria.periods }]} born={born} now={now} />}
+      </>
+    ),
+  };
+  const schoolBody = (id: SchoolId) => (
+    <>
+      {schoolFigure[id]()}
+      {schools[id].sections.map((s) => (
+        <Section key={s.title} title={s.title}><Facts items={s.facts} /></Section>
+      ))}
+      {schools[id].notes.map((n) => (
+        <p key={n} className="text-[15px] leading-relaxed text-[#B9B2A0] max-w-prose">{n}</p>
+      ))}
+    </>
+  );
+
   const body: Record<SystemId, () => React.ReactNode> = {
+    vedic: () => schoolBody('vedic'),
+    chinese: () => schoolBody('chinese'),
+    maya: () => schoolBody('maya'),
+    nucum: () => schoolBody('nucum'),
     western: () => (
       <>
         <ChartSigil dossier={dossier} highlight={isTimeApproximate ? ['sun'] : ['sun', 'moon']} className="w-[min(78vw,320px)] mx-auto" />
@@ -510,6 +596,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   };
 
   const steps: Record<SystemId, () => string[]> = {
+    vedic: () => schools.vedic.steps,
+    chinese: () => schools.chinese.steps,
+    maya: () => schools.maya.steps,
+    nucum: () => schools.nucum.steps,
     western: () => [
       ...dossier.westernChart.planets
         .filter((p) => ['sun', 'moon', 'mercury', 'venus', 'mars'].includes(p.id) && !(isTimeApproximate && p.id === 'moon'))
@@ -574,6 +664,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             <p>{guide.method}</p>
             <p>{guide.limit}</p>
           </More>
+          <More label="Kaynaklar">
+            <SourceList sources={SYSTEM_SOURCES[id]} />
+          </More>
         </div>
         <button type="button" onClick={() => open(next.id)} className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
           Sıradaki: {next.name} <ArrowRight className="w-4 h-4" />
@@ -612,7 +705,32 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
         <p className="text-[13px] leading-relaxed text-[#9AA2A5] max-w-prose">{cross.left.join(' ')}</p>
       </Section>
 
-      <Section title="Altı sistemde sen">
+      {rulers && (
+        <Section title="Şu an hangi gezegenin dönemindesin?">
+          <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{rulers.text}</p>
+          <LifeBands
+            rows={[
+              { name: 'Hint geleneği', periods: jyotish.dasha!.periods },
+              { name: 'Müneccim geleneği', periods: nucum.firdaria!.periods },
+            ]}
+            born={born}
+            now={now}
+          />
+          <ul className="divide-y divide-[#D4AF37]/16">
+            {rulers.rows.map((r) => (
+              <li key={r.tradition} className="py-3 flex items-baseline justify-between gap-4 text-[15px]">
+                <span className="text-[#E5DFD0]">
+                  <span className="font-semibold text-[#FFF8E3]">{r.tradition}</span>
+                  <span className="block text-[13px] text-[#9AA2A5]">{formatDayTr(r.until, true)} gününe kadar</span>
+                </span>
+                <span className={`shrink-0 font-semibold ${r.lord === rulers.shared ? 'text-[var(--accent)]' : 'text-[#B9B2A0]'}`}>{r.lord}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      <Section title="On sistemde sen">
         <ul className="divide-y divide-[#D4AF37]/16 border-y border-[#D4AF37]/16">
           {SYSTEM_GUIDES.map((g) => (
             <li key={g.id}>
@@ -637,19 +755,25 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
         disabled={isThinking}
         onClick={() => {
           playOrbChime();
-          onAskOracle('Altı sistemin sonuçlarımı birlikte yorumla: en çok nerede birleşiyorlar, nerede çelişiyorlar ve bu ay neyi değiştirmeliyim? 3 kısa cümlede söyle.');
+          onAskOracle('On sistemin sonuçlarımı birlikte yorumla: en çok nerede birleşiyorlar, nerede çelişiyorlar ve bu ay neyi değiştirmeliyim? 3 kısa cümlede söyle.');
         }}
         className={PRIMARY}
       >
         Hepsini birlikte yorumla
       </button>
+
+      <More label="Ne kadar güvenebilirsin?">
+        <p>Gökyüzü konumları ve takvim hesapları kesindir, astronomi formülleriyle yapılır.</p>
+        <p>Yorumlar ise gelenektir. Bilimsel testler astrolojinin kişiliği ya da geleceği ölçtüğünü doğrulamadı. Buradakileri bir karar değil, bir bakış açısı olarak al.</p>
+        <SourceList sources={[SCIENCE_SOURCE]} />
+      </More>
     </div>
   );
 
   return (
     <div ref={topRef} className="max-w-3xl mx-auto pb-12">
       <div className="px-5 sm:px-2 pt-5 pb-3">
-        <h1 className="text-sm font-semibold text-[#B9B2A0]">6 Sistem</h1>
+        <h1 className="text-sm font-semibold text-[#B9B2A0]">10 Sistem</h1>
       </div>
       <div ref={tabsRef} className="relative flex overflow-x-auto no-scrollbar gap-2 px-5 sm:px-2 pb-5" role="navigation" aria-label="Sistemler">
         {[{ id: 'overview' as const, name: 'Özet' }, ...SYSTEM_GUIDES].map((t) => (

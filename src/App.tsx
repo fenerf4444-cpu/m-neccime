@@ -1315,7 +1315,7 @@ export const App: React.FC = () => {
                     <span>{dossier.liveSky.planetaryHourTheme}</span>
                   </div>
                   <span className="hidden sm:inline text-[#8F9699]">
-                    6 Sistem · Dinamik Çark · İnteraktif Tarot
+                    10 Sistem · Dinamik Çark · İnteraktif Tarot
                   </span>
                 </div>
               )}

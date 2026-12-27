@@ -8,9 +8,10 @@ import type { DailyPulse } from './dailyPulseEngine';
 import type { EbcedResult } from './ebcedEngine';
 import { HD_CENTER_NAMES_TR, HD_CHANNELS, longitudeToGateLine } from './humanDesignEngine';
 import { formatDayTr } from './personalSignalEngine';
+import type { SchoolId } from './schools/schoolReadings';
 
 /**
- * What each of the six systems says about today, and where they agree about the person.
+ * What each system says about today, and where they agree about the person.
  * Everything is worked out from the chart, the name, the test answers and the sky of the moment.
  */
 
@@ -133,10 +134,11 @@ export function ebcedToday(ebced: EbcedResult, now = new Date()): SystemToday {
   };
 }
 
-/* ---------- All six for today ---------- */
+/* ---------- All of them for today ---------- */
 
+/** The four traditions with their own calendar answer for today in schoolReadings. */
 export function readSystemToday(
-  id: SystemId,
+  id: Exclude<SystemId, SchoolId>,
   dossier: FortuneDossier,
   pulse: DailyPulse,
   now = new Date()
@@ -239,7 +241,10 @@ export function readCross(dossier: FortuneDossier): CrossReading {
       reason: `Yaşam yolu sayın ${numerology.numbers.lifePath}`,
     },
   ];
-  const left = ['I Ching, kişiliğine değil o anki soruna cevap verir.'];
+  const left = [
+    'I Ching, kişiliğine değil o anki soruna cevap verir.',
+    'Hint, Çin, Maya ve müneccim gelenekleri tempo değil dönem anlatır, bu yüzden oy vermez.',
+  ];
   if (ebced.letters.length > 0) {
     votes.push({ id: 'ebced', pace: ELEMENT_PACE[ebced.dominantElement], reason: `Adında ${ebced.dominantElement} ağır basıyor` });
   } else left.push('Ebced, adın yazılmadığı için sayılmadı.');
