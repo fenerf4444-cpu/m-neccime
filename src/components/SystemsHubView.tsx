@@ -27,6 +27,7 @@ import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
 import { ChartSigil } from './ChartSigil';
+import { NameFigure } from './NameFigure';
 import { FIELD, Facts, More, PRIMARY, Section } from './ReadingParts';
 import { BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
@@ -48,6 +49,7 @@ interface SystemsHubViewProps {
   pulse: DailyPulse;
   isThinking: boolean;
   onEnneagramUpdated: () => void;
+  onEditBirth: () => void;
   /** `facts` go to the AI only; the chat shows the question alone. */
   onAskOracle: (prompt: string, facts?: string) => void;
 }
@@ -73,6 +75,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   pulse,
   isThinking,
   onEnneagramUpdated,
+  onEditBirth,
   onAskOracle,
 }) => {
   const [subTab, setSubTab] = useState<SubTab>('overview');
@@ -90,7 +93,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const cross = useMemo(() => readCross(dossier), [dossier]);
   const wordResult = useMemo(() => (word.trim() ? calculateEbced(word) : null), [word]);
   const eb = wordResult ?? dossier.ebced;
-  const today = subTab === 'overview' ? null : readSystemToday(subTab, dossier, pulse);
+  const hasNoLetters = dossier.ebced.letters.length === 0;
+  const today = subTab === 'overview' || (subTab === 'ebced' && hasNoLetters) ? null : readSystemToday(subTab, dossier, pulse);
 
   useEffect(() => {
     const tabs = tabsRef.current;
@@ -142,7 +146,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     numerology: { result: `Yaşam yolu ${num.numbers.lifePath}`, line: num.lifePathStory },
     hd: { result: `${hd.energyType}, ${hd.profile}`, line: hd.bluntRule },
     enneagram: { result: en.source === 'test' ? typeName : `${typeName} (tahmin)`, line: en.info.blindSpot },
-    ebced: { result: `${dossier.ebced.kebirTotal}, ${dossier.ebced.dominantElement}`, line: dossier.ebced.elementVerdict },
+    ebced: hasNoLetters
+      ? { result: 'Adını bekliyor', line: 'Bilgilerine adını yazdığında burada hesaplanır.' }
+      : { result: `${dossier.ebced.kebirTotal}, ${dossier.ebced.dominantElement}`, line: dossier.ebced.elementVerdict },
     iching: cast
       ? { result: `${cast.primary.number}. ${cast.primary.nameTr}`, line: cast.primary.bluntVerdict }
       : { result: 'Sorunu bekliyor', line: 'Aklındaki tek soruyu yaz, üç parayı at, cevabı gör.' },
@@ -194,7 +200,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
               { term: 'İsim, dışarıya verdiğin güç', value: num.numbers.expression, text: num.nameExpressionStory },
               { term: 'İç istek, kimseye söylemediğin', value: num.numbers.soulUrge, text: num.soulUrgeStory },
               { term: 'Görünüş, ilk izlenimin', value: num.numbers.personality, text: num.personalityStory },
-            ]}
+            ].flatMap(({ value, ...f }) => (value === null ? [] : [{ ...f, value }]))}
           />
         </Section>
         <Section title="Şu an hangi dönemdesin?">
@@ -206,7 +212,41 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             ]}
           />
         </Section>
-        <Section title="İsmindeki sayılar">
+        {num.name && num.numbers.expression !== null && (
+          <Section title={num.name.surname ? 'Adın ve soyadın' : 'Adın'}>
+            <NameFigure name={num.name} result={num.numbers.expression} />
+            {num.name.isSplitKnown && (
+              <Facts
+                items={[
+                  { term: `${num.name.given.text}, yakınlarının tanıdığı sen`, value: num.name.given.number, text: num.name.given.story },
+                  ...(num.name.surname
+                    ? [{ term: `${num.name.surname.text}, ailenden gelen`, value: num.name.surname.number, text: num.name.surname.story }]
+                    : []),
+                  ...(num.name.current
+                    ? [{
+                        term: `${num.name.current.text}, bugünkü adın`,
+                        value: num.name.current.number,
+                        text: 'Ana sayıların doğumdaki adından gelir ve değişmez. Bu sayı bugünkü soyadının eklediği tondur.',
+                      }]
+                    : []),
+                ]}
+              />
+            )}
+          </Section>
+        )}
+        {(!num.name || !num.name.isSplitKnown) && (
+          <div className="space-y-3 border-l-2 border-[var(--accent)] pl-5">
+            <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+              {!num.name
+                ? 'Adını yazmadın, bu yüzden isim sayıların yok.'
+                : num.name.surname
+                  ? 'Hangi kelimenin soyadın olduğunu bilmiyorum. Seçersen ad ve soyad sayın ayrı çıkar.'
+                  : 'Soyadın eksik. Yukarıdaki isim sayıları yalnız adından çıktı, soyadın eklenince değişir.'}
+            </p>
+            <button type="button" onClick={onEditBirth} className={PRIMARY}>Adımı ve soyadımı düzenle</button>
+          </div>
+        )}
+        {num.name && <Section title="İsmindeki sayılar">
           <div className="grid grid-cols-3 gap-px max-w-xs mx-auto rounded-2xl overflow-hidden bg-[#D4AF37]/20" role="list">
             {Object.entries(num.matrixCounts).map(([n, count]) => (
               <div
@@ -224,11 +264,11 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             <div className="space-y-2 text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
               <p className="font-semibold text-[#F2D680]">Eksik sayıların neyi zorlaştırır?</p>
               <ul className="space-y-2 list-disc pl-5 marker:text-[#D4AF37]">
-                {num.missingTraits.map((t) => <li key={t}>{t}</li>)}
+                {num.missingTraits.map((t, i) => <li key={t}><strong>{num.missingNumbers[i]}:</strong> {t}</li>)}
               </ul>
             </div>
           )}
-        </Section>
+        </Section>}
         {num.karmicDebts.length > 0 && (
           <Section title="Tekrar eden sınavın">
             {num.karmicDebts.map((d) => (
@@ -371,7 +411,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           placeholder="Başka bir isim ya da kelime dene"
           className={FIELD}
         />
-        <Section title={wordResult ? `“${eb.text}” kelimesinin harfleri` : 'İsminin harfleri'}>
+        {eb.letters.length > 0 && (
+        <>
+        <Section title={wordResult ? `“${eb.text}” kelimesinin harfleri` : 'Adının harfleri'}>
           <ul className="flex flex-wrap gap-x-5 gap-y-4">
             {eb.letters.map((l, i) => (
               <li key={i} className="flex flex-col items-center min-w-9" aria-label={`${l.latin}, ${l.arabicName}, ${l.value}`}>
@@ -388,11 +430,11 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
               { term: 'Toplam', value: eb.kebirTotal, text: eb.elementVerdict },
               { term: 'Burcu ve gezegeni', value: `${eb.signTr}, ${eb.rulerTr}`, text: eb.signEnergy },
               { term: 'Kök sayı', value: eb.rootMod9, text: eb.rootMeaning },
-              // The hints speak to the bearer of the name, so a tried word goes without them.
-              ...(wordResult ? [] : [{ term: 'Geçmişten geleceğe', text: `${eb.pastHint} ${eb.futureHint}` }]),
             ]}
           />
         </Section>
+        </>
+        )}
       </>
     ),
     iching: () => {
@@ -470,10 +512,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
         .map((p) => `${p.nameTr}: ${p.tropicalSign.nameTr} ${p.tropicalDegreeInSign}°${isTimeApproximate ? '' : `, ${p.house}. ev`}${p.isRetrograde ? ', geri harekette' : ''}`),
       ...dossier.signals.natal.slice(0, 3).map((s) => s.basis),
     ],
-    numerology: () => explainNumerology(birthInput.name, birthInput.birthDate),
+    numerology: () => explainNumerology(birthInput, birthInput.birthDate),
     hd: () => explainHumanDesign(dossier),
     enneagram: () => explainEnneagram(dossier),
-    ebced: () => explainEbced(eb),
+    ebced: () => (eb.letters.length > 0 ? explainEbced(eb) : ['Hesap için en az bir harf gerekir.']),
     iching: () =>
       cast
         ? [

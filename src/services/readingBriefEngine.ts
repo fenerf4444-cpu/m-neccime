@@ -133,7 +133,9 @@ export function buildReadingBrief(dossier: FortuneDossier, input: BirthInput, no
     `EN SIKI DOĞUM AÇILARI:\n${aspects
       .map((a) => `- ${a.planet1.nameTr} ${a.typeTr.split(' ')[0].toLocaleLowerCase('tr-TR')} ${a.planet2.nameTr} (${degree(a.orb)}°)`)
       .join('\n')}`,
-    `NUMEROLOJİ SAYILARI: yaşam yolu ${n.lifePath}, ifade ${n.expression}, ruh arzusu ${n.soulUrge}, kişisel yıl ${n.personalYear}, kişisel ay ${n.personalMonth}, kişisel gün ${n.personalDay}`,
+    `NUMEROLOJİ SAYILARI: yaşam yolu ${n.lifePath}, ${
+      n.expression === null ? 'isim yazılmadı' : `ifade ${n.expression}, ruh arzusu ${n.soulUrge ?? 'yok'}`
+    }, kişisel yıl ${n.personalYear}, kişisel ay ${n.personalMonth}, kişisel gün ${n.personalDay}`,
   ]
     .filter(Boolean)
     .join('\n\n');

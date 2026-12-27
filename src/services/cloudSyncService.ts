@@ -45,10 +45,15 @@ function sanitizeTime(t: string | undefined): string {
 }
 
 /**
- * `extended` adds fields that need the current firestore.rules. Writes fall back to the
- * older shape when the published rules do not accept them yet.
+ * Newer shapes need newer firestore.rules: `names` adds the surnames, `extended` the exact
+ * time zone and the unknown birth time. Writes step down until the published rules accept one.
  */
-export function buildProfilePayload(userId: string, profile: SavedBirthProfile, extended = true) {
+export type ProfileShape = 'names' | 'extended' | 'legacy';
+const PROFILE_SHAPES: ProfileShape[] = ['names', 'extended', 'legacy'];
+
+export function buildProfilePayload(userId: string, profile: SavedBirthProfile, shape: ProfileShape = 'names') {
+  const extended = shape !== 'legacy';
+  const { surname, birthSurname } = profile.input;
   const relationTag: ProfileRelationTag =
     profile.relationTag && ['self', 'partner', 'friend', 'family'].includes(profile.relationTag)
       ? profile.relationTag
@@ -83,6 +88,10 @@ export function buildProfilePayload(userId: string, profile: SavedBirthProfile, 
       : 'lahiri',
     relationTag,
     ...(extended ? { timeUnknown: Boolean(profile.input.timeUnknown) } : {}),
+    // An empty text is an answer too: no surname, or the same one since birth.
+    ...(shape === 'names' && surname !== undefined
+      ? { surname: clampStr(surname, 80), birthSurname: clampStr(birthSurname, 80) }
+      : {}),
   };
 }
 
@@ -134,6 +143,8 @@ export async function loadUserCloudBundle(userId: string): Promise<CloudUserBund
       const data = d.data();
       const input: BirthInput = {
         name: String(data.name || 'Harita'),
+        surname: typeof data.surname === 'string' ? data.surname : undefined,
+        birthSurname: data.birthSurname ? String(data.birthSurname) : undefined,
         birthDate: String(data.birthDate || '1995-05-15'),
         birthTime: String(data.birthTime || '12:00'),
         location: {
@@ -222,8 +233,8 @@ export async function upsertCloudProfile(userId: string, profile: SavedBirthProf
   const path = `users/${userId}/profiles/${safeId}`;
   const ref = doc(db, 'users', userId, 'profiles', safeId);
 
-  const write = async (extended: boolean) => {
-    const payload = buildProfilePayload(userId, profile, extended);
+  const write = async (shape: ProfileShape) => {
+    const payload = buildProfilePayload(userId, profile, shape);
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       await setDoc(ref, { ...payload, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
@@ -234,11 +245,13 @@ export async function upsertCloudProfile(userId: string, profile: SavedBirthProf
   };
 
   try {
-    try {
-      await write(true);
-    } catch (err) {
-      if ((err as { code?: string }).code !== 'permission-denied') throw err;
-      await write(false);
+    for (const shape of PROFILE_SHAPES) {
+      try {
+        await write(shape);
+        break;
+      } catch (err) {
+        if (shape === 'legacy' || (err as { code?: string }).code !== 'permission-denied') throw err;
+      }
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);

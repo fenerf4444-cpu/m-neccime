@@ -66,6 +66,7 @@ const entryKey = (kind: 'day' | 'card', input: BirthInput) => {
   return [
     kind, buildProfileKey(input), input.timeUnknown ? '-' : input.birthTime,
     latitude, longitude, timezone, timeZoneId, input.houseSystem, input.ayanamsa,
+    input.surname, input.birthSurname,
   ].join('|');
 };
 

@@ -19,7 +19,7 @@ export const ChartReveal: React.FC<{ dossier: FortuneDossier; onDone: () => void
     `Güneş ${dossier.sunSignTr}`,
     !dossier.isTimeApproximate && `Ay ${dossier.moonSignTr}`,
     !dossier.isTimeApproximate && `Yükselen ${dossier.ascendantSignTr}`,
-    `İsim sayısı ${dossier.numerology.numbers.expression}`,
+    dossier.numerology.numbers.expression !== null && `İsim sayısı ${dossier.numerology.numbers.expression}`,
   ].filter((f): f is string => Boolean(f));
 
   return (

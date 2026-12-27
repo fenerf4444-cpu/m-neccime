@@ -16,7 +16,7 @@ export interface LoggedPrediction {
   result?: 'yes' | 'no';
 }
 
-const LOG_KEY = 'muneccime_prediction_log_v1';
+export const LOG_KEY = 'muneccime_prediction_log_v1';
 const MAX_ENTRIES = 120;
 
 function readLog(): LoggedPrediction[] {

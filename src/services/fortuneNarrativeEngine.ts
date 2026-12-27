@@ -23,6 +23,7 @@ import {
 import { buildStelliumSynthesis } from './stelliumEngine';
 import { buildHumanDesignDossier } from './humanDesignEngine';
 import { calculateEbced } from './ebcedEngine';
+import { readName } from './nameService';
 import { buildEnneagramDossier } from './enneagramEngine';
 import { buildPersonalSignals } from './personalSignalEngine';
 import { buildPersonalChapters } from './personalChapterEngine';
@@ -347,7 +348,7 @@ export function buildFortuneDossier(
   const coreAuraTitle = moonSignCertain
     ? `${sunNatal.tropicalSign.nameTr} Güneşi, ${moonNatal.tropicalSign.nameTr} Kalbi`
     : `${sunNatal.tropicalSign.nameTr} Güneşi`;
-  const numerology = buildNumerologyDossier(input.name || 'Misafir', input.birthDate, now);
+  const numerology = buildNumerologyDossier(input, input.birthDate, now);
   const hellenisticProfile = buildHellenisticProfile(input, western);
   const signals = buildPersonalSignals({
     input,
@@ -474,7 +475,8 @@ export function buildFortuneDossier(
   const liveSky = computeLiveMysticSky(weatherToday.dailyTransits);
 
   const humanDesign = buildHumanDesignDossier(input);
-  const ebced = calculateEbced(input.name || 'Misafir');
+  // The tradition counts the given name; surnames only came with the law of 1934.
+  const ebced = calculateEbced(readName(input).given.join(' '));
   const enneagram = buildEnneagramDossier(input, western);
 
   // Append Stellium midpoint/progressed hard warnings to shadowWarnings when present

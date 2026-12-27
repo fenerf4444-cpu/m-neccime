@@ -178,7 +178,7 @@ export function buildPersonalChapters(params: {
       advice: loveWindow ? describeWindowAdvice(loveWindow) : venusBond?.advice || '',
       vibe: loveWindow?.kind === 'hard' ? 'dikkat' : 'akışkan',
     },
-    {
+    ...(num.soulUrge === null ? [] : [{
       id: 'love_number',
       horizon: 'love',
       kicker: 'İsminden okunan',
@@ -187,7 +187,7 @@ export function buildPersonalChapters(params: {
       astrologicalBasis: `İsmindeki sesli harflerin toplamı · ruh arzusu ${num.soulUrge}`,
       advice: numerology.missingTraits[0] || '',
       vibe: 'akışkan',
-    },
+    } satisfies AstrologicalChapterFact]),
   ];
 
   const sun = planet('sun');
@@ -222,7 +222,7 @@ export function buildPersonalChapters(params: {
       advice: careerWindow ? describeWindowAdvice(careerWindow) : natalAbout(workRuler.id)?.advice || '',
       vibe: careerWindow?.kind === 'hard' ? 'dikkat' : 'fırsat',
     },
-    {
+    ...(num.expression === null ? [] : [{
       id: 'career_number',
       horizon: 'career',
       kicker: 'İsminden okunan',
@@ -231,7 +231,7 @@ export function buildPersonalChapters(params: {
       astrologicalBasis: `İsmindeki harflerin toplamı · ifade sayısı ${num.expression} · kişisel yıl ${num.personalYear}`,
       advice: numerology.numerologyShadowWarning,
       vibe: 'akışkan',
-    },
+    } satisfies AstrologicalChapterFact]),
   ];
 
   return {

@@ -282,7 +282,7 @@ export function buildDailyPulse(dossier: FortuneDossier, now = new Date(), life?
     week,
     best: strongest(1),
     hardest: strongest(-1),
-    numbers: `Bugünkü kişisel sayın ${n.personalDay}, isim sayın ${n.expression}, yaşam yolun ${n.lifePath}.${
+    numbers: `Bugünkü kişisel sayın ${n.personalDay}, ${n.expression === null ? '' : `isim sayın ${n.expression}, `}yaşam yolun ${n.lifePath}.${
       matches.length > 0 ? ` Bugünün sayısı ${matches.join(' ve ')} aynı.` : ''
     }`,
   };

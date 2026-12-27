@@ -193,7 +193,9 @@ export function buildPersonalizedQuestionDeck(
       label: 'İsmim bana uyuyor mu?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Adımın ebced sayısı ${dossier.ebced.kebirTotal}, unsuru ${dossier.ebced.dominantElement}, burcu ${dossier.ebced.signTr}. İsmim haritamla nerede uyuşuyor, nerede çelişiyor?`,
+      prompt: dossier.ebced.letters.length === 0
+        ? 'İsmim haritamla nerede uyuşuyor, nerede çelişiyor?'
+        : `Adımın ebced sayısı ${dossier.ebced.kebirTotal}, unsuru ${dossier.ebced.dominantElement}, burcu ${dossier.ebced.signTr}. İsmim haritamla nerede uyuşuyor, nerede çelişiyor?`,
     },
     {
       id: 'systems_cross_check',
@@ -215,7 +217,7 @@ export function buildPersonalizedQuestionDeck(
       isPersonalized: true,
       prompt: `${
         numerology.missingTraits[0]
-          ? `İsmimde eksik olan sayı: ${numerology.missingTraits[0]}.`
+          ? `İsmimde eksik olan sayı ${numerology.missingNumbers[0]}: ${numerology.missingTraits[0]}`
           : 'İsmimde eksik sayı yok; harf dengeme bak.'
       } Bu, ilişkide ve parada bana nasıl yansıyor? Nasıl dengelerim?`,
     },
@@ -243,7 +245,7 @@ export function buildPersonalizedQuestionDeck(
       prompt:
         numerology.karmicDebts.length > 0
           ? `Numerolojimde çıkan karmik borç (${numerology.karmicDebts[0]}) beni hangi konuda sınıyor? Bu dersi ne kolaylaştırır?`
-          : `Doğum günüm ve olgunluk çizgime (${numerology.maturityStory}) göre ilerleyen yıllarda hangi yanım öne çıkabilir?`,
+          : `Doğum günüm${numerology.maturityStory && ` ve olgunluk çizgime (${numerology.maturityStory})`} göre ilerleyen yıllarda hangi yanım öne çıkabilir?`,
     },
     {
       id: 'num_today_month',

@@ -16,6 +16,7 @@ import {
 } from '../services/locationService';
 import { AI_VOICE_PERSONAS, AiVoicePersonaId } from '../services/speechService';
 import { formatUtcOffset, getBirthUtcOffset } from '../services/timezoneService';
+import { checkNamePart, readName, tidyName } from '../services/nameService';
 import { NOTABLE_PROFILES } from '../data/notables';
 import { formatIsoDateTr } from '../services/predictionReminderService';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -45,6 +46,12 @@ const RELATION_LABELS: Record<ProfileRelationTag, string> = {
 
 export const PRESET_CITIES = PRESET_LOCATIONS;
 
+const NAME_FIELD_IDS: Record<NameField, string> = {
+  given: 'ritual-name',
+  surname: 'ritual-surname',
+  birthSurname: 'ritual-birth-surname',
+};
+
 interface BirthRitualFormProps {
   currentInput: BirthInput;
   previewDossier: FortuneDossier;
@@ -68,7 +75,68 @@ interface BirthRitualFormProps {
   onSignOutCloud?: () => void;
 }
 
-const editableName = (name: string) => (name === 'Misafir' ? '' : name);
+/** The stored name as the form shows it: name, surname and the surname at birth apart. */
+const editableName = (input: BirthInput) => {
+  const { given, surname, birthSurname } = readName(input);
+  return {
+    given: given.join(' '),
+    surname: surname.join(' '),
+    hasNoSurname: input.surname === '',
+    birthSurname: birthSurname.join(' '),
+    hasOtherBirthSurname: birthSurname.length > 0,
+  };
+};
+type NameField = 'given' | 'surname' | 'birthSurname';
+
+const NameTextField: React.FC<{
+  id: string;
+  label: string;
+  placeholder: string;
+  autoComplete: string;
+  value: string;
+  disabled?: boolean;
+  error?: string;
+  onChange: (value: string) => void;
+}> = ({ id, label, placeholder, autoComplete, value, disabled, error, onChange }) => (
+  <div>
+    <label htmlFor={id} className="text-[13px] font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
+      <User className="w-3.5 h-3.5" />
+      <span>{label}</span>
+    </label>
+    <input
+      id={id}
+      type="text"
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={placeholder}
+      autoComplete={autoComplete}
+      autoCapitalize="words"
+      spellCheck={false}
+      maxLength={39}
+      disabled={disabled}
+      required={!disabled}
+      aria-invalid={Boolean(error)}
+      aria-describedby={error ? `${id}-error` : undefined}
+      className={`w-full h-11 bg-[#060C12] border rounded-xl px-3.5 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none disabled:opacity-40 ${
+        error ? 'border-[#FB7185]' : 'border-[#D4AF37]/24 focus:border-[#D4AF37]'
+      }`}
+    />
+    {error && (
+      <p id={`${id}-error`} role="alert" className="mt-1 text-[13px] text-[#FDA4AF] leading-snug">{error}</p>
+    )}
+  </div>
+);
+
+const NameCheckbox: React.FC<{ label: string; checked: boolean; onChange: (checked: boolean) => void }> = ({
+  label,
+  checked,
+  onChange,
+}) => (
+  <label className="mt-1.5 inline-flex items-center gap-2 text-[13px] text-[#9AA2A5] cursor-pointer">
+    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="accent-[#D4AF37]" />
+    <span>{label}</span>
+  </label>
+);
 
 export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   currentInput,
@@ -91,7 +159,8 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   onSignInCloud,
   onSignOutCloud,
 }) => {
-  const [name, setName] = useState(() => editableName(currentInput.name));
+  const [name, setName] = useState(() => editableName(currentInput));
+  const [nameErrors, setNameErrors] = useState<Partial<Record<NameField, string>>>({});
   const [birthDate, setBirthDate] = useState(currentInput.birthDate);
   const [birthTime, setBirthTime] = useState(currentInput.birthTime);
   const [unknownTime, setUnknownTime] = useState(Boolean(currentInput.timeUnknown));
@@ -125,7 +194,8 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
   useEffect(() => {
     // Our own preview draft coming back must not overwrite what is being typed.
     if (currentInput === lastDraftRef.current) return;
-    setName(editableName(currentInput.name));
+    setName(editableName(currentInput));
+    setNameErrors({});
     setUnknownTime(Boolean(currentInput.timeUnknown));
     setBirthDate(currentInput.birthDate);
     setBirthTime(currentInput.birthTime);
@@ -221,8 +291,41 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
     setShowDistrictDropdown(false);
   };
 
+  const surname = name.hasNoSurname ? '' : tidyName(name.surname);
+  const birthSurname = name.hasOtherBirthSurname && !name.hasNoSurname ? tidyName(name.birthSurname) : '';
+  const fullName = [tidyName(name.given), surname].filter(Boolean).join(' ');
+  const nameInput = {
+    name: fullName || 'Misafir',
+    surname,
+    birthSurname: birthSurname && birthSurname !== surname ? birthSurname : undefined,
+  };
+
+  const editName = (change: Partial<typeof name>) => {
+    setName((prev) => ({ ...prev, ...change }));
+    setNameErrors({});
+  };
+
+  /** Shows what to fix in the name and moves there; the numbers rest on every letter of it. */
+  const isNameReady = (): boolean => {
+    const errors: Partial<Record<NameField, string>> = {};
+    const check = (field: NameField, message: string | null) => {
+      if (message) errors[field] = message;
+    };
+    check('given', checkNamePart(name.given, 'Ad'));
+    if (!name.hasNoSurname) {
+      check('surname', checkNamePart(name.surname, 'Soyad'));
+      if (name.hasOtherBirthSurname) check('birthSurname', checkNamePart(name.birthSurname, 'Doğumdaki soyad'));
+      const given = tidyName(name.given);
+      if (surname && given.endsWith(` ${surname}`)) errors.given ??= 'Soyadın ad alanında da yazıyor. Oradan sil.';
+    }
+    setNameErrors(errors);
+    const first = (['given', 'surname', 'birthSurname'] as const).find((f) => errors[f]);
+    if (first) document.getElementById(NAME_FIELD_IDS[first])?.focus();
+    return !first;
+  };
+
   const buildInput = (location: LocationCoordinates = selectedLocation): BirthInput => ({
-    name: name.trim() || 'Misafir',
+    ...nameInput,
     birthDate,
     birthTime: unknownTime ? '12:00' : birthTime || '12:00',
     timeUnknown: unknownTime,
@@ -233,7 +336,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
 
   /** The input with coordinates that belong to the typed place, or null after showing what to fix. */
   const resolveInput = async (missingDistrictMessage: string): Promise<BirthInput | null> => {
-    if (isResolvingLocation) return null;
+    if (isResolvingLocation || !isNameReady()) return null;
     if (!unknownDistrict && !districtQuery.trim()) {
       setDistrictError(missingDistrictMessage);
       return null;
@@ -379,20 +482,54 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
       {/* Main Form */}
       <form onSubmit={handleFormSubmit} className="px-4 sm:px-7 py-5 space-y-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <NameTextField
+            id={NAME_FIELD_IDS.given}
+            label="Ad"
+            placeholder="Örn: Zeynep"
+            autoComplete="given-name"
+            value={name.given}
+            error={nameErrors.given}
+            onChange={(given) => editName({ given })}
+          />
           <div>
-            <label htmlFor="ritual-name" className="text-[13px] font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5" />
-              <span>Ad ve Soyad</span>
-            </label>
-            <input
-              id="ritual-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Örn: Zeynep Kaya"
-              required
-              className="w-full h-11 bg-[#060C12] border border-[#D4AF37]/24 rounded-xl px-3.5 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+            <NameTextField
+              id={NAME_FIELD_IDS.surname}
+              label="Soyad"
+              placeholder={name.hasNoSurname ? 'Yalnız ad hesaplanacak' : 'Örn: Kaya'}
+              autoComplete="family-name"
+              value={name.hasNoSurname ? '' : name.surname}
+              disabled={name.hasNoSurname}
+              error={nameErrors.surname}
+              onChange={(next) => editName({ surname: next })}
             />
+            <NameCheckbox
+              label="Soyadı yok ya da yazmak istemiyorum"
+              checked={name.hasNoSurname}
+              onChange={(hasNoSurname) => editName({ hasNoSurname })}
+            />
+          </div>
+          <div className="sm:col-span-2 -mt-2 space-y-2">
+            {!name.hasNoSurname && (
+              <NameCheckbox
+                label="Doğumdaki soyadı farklıydı"
+                checked={name.hasOtherBirthSurname}
+                onChange={(hasOtherBirthSurname) => editName({ hasOtherBirthSurname })}
+              />
+            )}
+            {!name.hasNoSurname && name.hasOtherBirthSurname && (
+              <NameTextField
+                id={NAME_FIELD_IDS.birthSurname}
+                label="Doğumdaki soyad"
+                placeholder="Örn: Demir"
+                autoComplete="off"
+                value={name.birthSurname}
+                error={nameErrors.birthSurname}
+                onChange={(next) => editName({ birthSurname: next })}
+              />
+            )}
+            <p className="text-[13px] leading-snug text-[#9AA2A5]">
+              Kimlikteki gibi, ikinci adınla ve Türkçe harflerle yaz. İsim sayıların bu harflerden çıkar.
+            </p>
           </div>
 
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -723,7 +860,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         {isComplete && (
         <div className="glass-card rounded-xl px-4 py-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#D4AF37]/12 text-[13px]">
-            <span className="font-semibold text-[#F4EFE0]">{name.trim() || 'Misafir'}</span>
+            <span className="font-semibold text-[#F4EFE0]">{fullName || 'Misafir'}</span>
             <span className="text-[#9AA2A5] text-right">
               {formatIsoDateTr(birthDate)} · {formatLocationDisplay(selectedLocation)} ·{' '}
               {formatUtcOffset(getBirthUtcOffset({ birthDate, birthTime, location: selectedLocation }))}

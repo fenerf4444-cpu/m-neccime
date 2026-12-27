@@ -1,14 +1,39 @@
 // Complete Pythagorean & Turkish-letter Numerology Mastery Engine
+// The name is read the way worldnumerology.com (Hans Decoz) teaches it: name at birth, every word
+// reduced on its own, 11, 22 and 33 kept. The name in use today is a separate, minor number.
 // Computes: Life Path, Expression, Soul Urge, Personality, Maturity, Birth Day Gift,
 // Karmic Debts (13, 14, 16, 19), Missing Name Traits (1-9), 4 Pinnacles & Challenges by age,
 // and dynamic Personal Year / Personal Month / Personal Day energies — all translated to everyday Turkish.
 
+import { plainLetter, readName, type NameInput } from './nameService';
+
+export interface NameWord {
+  role: 'given' | 'surname';
+  letters: { ch: string; value: number; isVowel: boolean }[];
+  sum: number;
+  number: number;
+}
+
+/** The working behind the name numbers, word by word. */
+export interface NameNumbers {
+  /** The name at birth: given names, then the surname. */
+  words: NameWord[];
+  /** Sum of the numbers of the words, before the last reduction. */
+  total: number;
+  given: { text: string; number: number; story: string };
+  surname: { text: string; number: number; story: string } | null;
+  /** The number of the name in use today, when the surname has changed since birth. */
+  current: { text: string; number: number } | null;
+  isSplitKnown: boolean;
+}
+
 export interface NumerologyDossier {
+  /** The name numbers are null when there is no name to read. */
   numbers: {
     lifePath: number;
-    expression: number;
-    soulUrge: number;
-    personality: number;
+    expression: number | null;
+    soulUrge: number | null;
+    personality: number | null;
     personalYear: number;
     personalMonth: number;
     personalDay: number;
@@ -21,6 +46,8 @@ export interface NumerologyDossier {
   maturityStory: string;
   birthDayGiftStory: string;
   karmicDebts: string[];
+  missingNumbers: number[];
+  /** One line for each missing number, in the same order. */
   missingTraits: string[];
   activePinnacleStory: string;
   activeChallengeStory: string;
@@ -34,6 +61,7 @@ export interface NumerologyDossier {
   personalMonthTag: string;
   personalDayTag: string;
   matrixCounts: Record<number, number>;
+  name: NameNumbers | null;
   currentCycleNature: 'atılgangiriş' | 'sabırbekleyiş' | 'sınavvedüzen' | 'değişimfırtınası' | 'hasatvegüç' | 'kapanışveeleme';
   numerologyShadowWarning: string;
 }
@@ -63,17 +91,6 @@ const PYTHAGOREAN_MAP: Record<string, number> = {
 };
 
 const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
-
-function normalizeTurkishLetter(ch: string): string {
-  const upper = ch.toLocaleUpperCase('tr-TR');
-  if (upper === 'Ç') return 'C';
-  if (upper === 'Ğ') return 'G';
-  if (upper === 'İ' || upper === 'I') return 'I';
-  if (upper === 'Ö') return 'O';
-  if (upper === 'Ş') return 'S';
-  if (upper === 'Ü') return 'U';
-  return upper;
-}
 
 function sumDigits(val: number): number {
   return String(Math.abs(Math.floor(val)))
@@ -136,7 +153,7 @@ const LIFE_PATH_MEANINGS: Record<number, { archetype: string; story: string }> =
   },
   7: {
     archetype: 'Perde Arkasını Gören Derin Arayıcı',
-    story: 'Sana yalan söylemek neredeyse imkansız; kalabalıklar içinde bile kendi iç sesini dinlersin.',
+    story: 'Söylenene hemen inanmaz, arkasını araştırırsın; kalabalıklar içinde bile kendi iç sesini dinlersin.',
   },
   8: {
     archetype: 'Güç, Para ve İtibar Sınavındaki Yönetici',
@@ -148,7 +165,7 @@ const LIFE_PATH_MEANINGS: Record<number, { archetype: string; story: string }> =
   },
   11: {
     archetype: 'Rüyaları ve Sezgileri Gerçeğe Çıkan Aydınlatıcı',
-    story: 'İçine doğan ilk his neredeyse hiç yanılmaz; kalbinle başkalarına da yol gösterirsin.',
+    story: 'İlk hissin güçlüdür, onu gerçeklerle tartınca başkalarına da yol gösterirsin.',
   },
   22: {
     archetype: 'Büyük Hayalleri Gerçeğe Çeviren Büyük Kurucu',
@@ -170,6 +187,9 @@ const EXPRESSION_MEANINGS: Record<number, string> = {
   7: 'İsmin sana gizemli bir ağırlık, keskin gözlem gücü ve kolay kolay herkese açılmayan seçici bir tavır katıyor.',
   8: 'İsmindeki enerji maddi yönetim becerisi, hırs ve bulunduğun ortamda ağırlık kurma gücü taşıyor.',
   9: 'İsmin sana cömertlik, sanatkar bir duyarlılık ve insanları yargılamadan kavrayan geniş bir kalp veriyor.',
+  11: 'İsmin sana güçlü sezgi ve ilham verme gücü katıyor. Hassaslığın da bir o kadar yüksek, kendine dinlenme payı bırak.',
+  22: 'İsmin büyük bir fikri elle tutulur bir işe çevirme gücü taşıyor. Yükü tek başına taşıma.',
+  33: 'İsmin öğretme, koruma ve iyileştirme gücü taşıyor. Herkese yetişmeye çalışırsan kendin tükenirsin.',
 };
 
 const SOUL_URGE_MEANINGS: Record<number, string> = {
@@ -182,6 +202,9 @@ const SOUL_URGE_MEANINGS: Record<number, string> = {
   7: 'Ruhun sığ sohbetlerden sıkılır; kendi alanını, derinliği ve sessiz saygıyı arar.',
   8: 'İçten içe büyük başarı görmek, maddi olarak kimsenin eline bakmamak ve saygı duyulmak istersin.',
   9: 'Ruhun anlamlı bir iz bırakmak, kırgınlıkları affedip hafiflemiş şekilde yoluna bakmak istiyor.',
+  11: 'İçten içe sıradan bir hayattan fazlasını, insanlara ilham verecek bir anlam istiyorsun.',
+  22: 'İçten içe senden sonra da ayakta kalacak büyük bir şey kurmak istiyorsun.',
+  33: 'İçten içe sevdiklerinin iyi olduğunu görmek ve bunda payın olsun istiyorsun.',
 };
 
 const PERSONALITY_OUTER_MASK: Record<number, string> = {
@@ -194,6 +217,41 @@ const PERSONALITY_OUTER_MASK: Record<number, string> = {
   7: 'İlk bakışta mesafeli, gizemli ve kolay çözülemeyen bir havan var; insanlar senden biraz çekinir.',
   8: 'Odaya girdiğinde güçlü, otoriter ve ne istediğini bilen bir ağırlık hissediliyor.',
   9: 'Dışarıdan görmüş geçirmiş, hoşgörülü ve karizmatik bir olgunluk taşıyorsun.',
+  11: 'İlk bakışta farklı, sezgili ve biraz gergin bir ışığın var; insanlar seni kolay unutmuyor.',
+  22: 'Dışarıdan büyük işlerin altından kalkacak kadar sağlam ve planlı görünüyorsun.',
+  33: 'Dışarıdan şefkatli ve bilge görünüyorsun; insanlar akıl danışmak için sana geliyor.',
+};
+
+/** Given name: the side that people on first-name terms meet. */
+const GIVEN_NAME_MEANINGS: Record<number, string> = {
+  1: 'Yakınların seni kendi kararını veren, öne çıkan biri olarak tanır.',
+  2: 'Yakınların seni dinleyen, arayı bulan biri olarak tanır.',
+  3: 'Yakınların seni konuşan, güldüren, ortamı açan biri olarak tanır.',
+  4: 'Yakınların seni sözünde duran, işi bitiren biri olarak tanır.',
+  5: 'Yakınların seni meraklı, yerinde duramayan biri olarak tanır.',
+  6: 'Yakınların seni kollayan, ilk aranan biri olarak tanır.',
+  7: 'Yakınların seni az konuşan, çok gören biri olarak tanır.',
+  8: 'Yakınların seni ne istediğini bilen, güçlü biri olarak tanır.',
+  9: 'Yakınların seni eli açık, geniş gönüllü biri olarak tanır.',
+  11: 'Yakınların seni sezgisi güçlü, ilham veren biri olarak tanır.',
+  22: 'Yakınların seni büyük düşünen ve düşündüğünü kuran biri olarak tanır.',
+  33: 'Yakınların seni şefkatli, akıl danışılan biri olarak tanır.',
+};
+
+/** Surname: what the family shares. */
+const SURNAME_MEANINGS: Record<number, string> = {
+  1: 'Aile adın bağımsızlığı öne koyar: kendi ayakların üzerinde dur.',
+  2: 'Aile adın birlikte hareket etmeyi öne koyar: kimseyi geride bırakma.',
+  3: 'Aile adın sözü ve neşeyi öne koyar: kendini göster.',
+  4: 'Aile adın emeği ve düzeni öne koyar: sağlam iş yap.',
+  5: 'Aile adın değişimi öne koyar: yeni yerden ve yeni işten korkma.',
+  6: 'Aile adın sorumluluğu öne koyar: önce ev, önce aile.',
+  7: 'Aile adın bilgiyi ve mahremiyeti öne koyar: her şeyi anlatma, araştır.',
+  8: 'Aile adın başarıyı ve gücü öne koyar: hakkını al.',
+  9: 'Aile adın paylaşmayı öne koyar: elindekini böl.',
+  11: 'Aile adın sezgiyi ve örnek olmayı öne koyar: yol göster.',
+  22: 'Aile adın kalıcı işler kurmayı öne koyar: iz bırak.',
+  33: 'Aile adın korumayı ve öğretmeyi öne koyar: elinden tut.',
 };
 
 const MATURITY_MEANINGS: Record<number, string> = {
@@ -323,44 +381,76 @@ const PERSONAL_DAY_THEMES: Record<number, { tag: string; story: string }> = {
   9: { tag: 'Bırakma ve Kapanış Günü', story: 'Bugün eski bir konuyu uzatmadan noktalayıp hafifleme günü.' },
 };
 
+function readWord(text: string, role: NameWord['role']): NameWord | null {
+  const letters = Array.from(text.normalize('NFC')).flatMap((ch) => {
+    const plain = plainLetter(ch);
+    const value = PYTHAGOREAN_MAP[plain];
+    return value ? [{ ch: ch.toLocaleUpperCase('tr-TR'), value, isVowel: VOWELS.has(plain) }] : [];
+  });
+  if (letters.length === 0) return null;
+  const sum = letters.reduce((n, l) => n + l.value, 0);
+  return { role, letters, sum, number: reduceSimple(sum, true) };
+}
+
+/** Each word is reduced on its own, 11, 22 and 33 kept, and the results are added. */
+const sumWords = (words: NameWord[], pick: (l: NameWord['letters'][number]) => boolean = () => true): number =>
+  words.reduce((total, w) => {
+    const sum = w.letters.filter(pick).reduce((n, l) => n + l.value, 0);
+    return total + (sum ? reduceSimple(sum, true) : 0);
+  }, 0);
+
+/** Reads the name at birth, as the method asks; the name in use today only gets a number of its own. */
+function readNameNumbers(person: NameInput): NameNumbers | null {
+  const { given, surname, birthSurname, isSplitKnown } = readName(person);
+  const read = (texts: string[], role: NameWord['role']) =>
+    texts.map((t) => readWord(t, role)).filter((w): w is NameWord => w !== null);
+  const first = read(given, 'given');
+  if (first.length === 0) return null;
+  const familyName = birthSurname.length > 0 ? birthSurname : surname;
+  const family = read(familyName, 'surname');
+  const givenNumber = reduceSimple(sumWords(first), true);
+  const familyNumber = reduceSimple(sumWords(family), true);
+  return {
+    words: [...first, ...family],
+    total: sumWords([...first, ...family]),
+    given: { text: given.join(' '), number: givenNumber, story: GIVEN_NAME_MEANINGS[givenNumber] },
+    surname:
+      family.length > 0
+        ? { text: familyName.join(' '), number: familyNumber, story: SURNAME_MEANINGS[familyNumber] }
+        : null,
+    current:
+      birthSurname.length > 0 && surname.length > 0
+        ? {
+            text: [...given, ...surname].join(' '),
+            number: reduceSimple(sumWords([...first, ...read(surname, 'surname')]), true),
+          }
+        : null,
+    isSplitKnown,
+  };
+}
+
 export function buildNumerologyDossier(
-  fullName: string,
+  person: string | NameInput,
   birthDate: string,
   now = new Date()
 ): NumerologyDossier {
-  const cleanLetters = Array.from(fullName || 'Misafir')
-    .map(normalizeTurkishLetter)
-    .filter((ch) => PYTHAGOREAN_MAP[ch] !== undefined);
+  const who = typeof person === 'string' ? { name: person } : person;
+  const name = readNameNumbers(who);
+  const words = name?.words ?? [];
 
   const matrixCounts: Record<number, number> = {
     1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0,
   };
-  cleanLetters.forEach((ch) => {
-    const val = PYTHAGOREAN_MAP[ch];
-    if (val) matrixCounts[val] = (matrixCounts[val] || 0) + 1;
-  });
+  for (const { value } of words.flatMap((w) => w.letters)) matrixCounts[value] += 1;
 
-  const missingTraits: string[] = [];
-  for (let n = 1; n <= 9; n++) {
-    if ((matrixCounts[n] || 0) === 0 && MISSING_NUMBER_BLINDSPOTS[n]) {
-      missingTraits.push(MISSING_NUMBER_BLINDSPOTS[n]);
-    }
-  }
+  // Without the surname half the letters are unknown, so nothing can be called missing yet.
+  const isNameWhole = name !== null && (name.surname !== null || name.isSplitKnown);
+  const missingNumbers = isNameWhole
+    ? [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => matrixCounts[n] === 0)
+    : [];
+  const missingTraits = missingNumbers.map((n) => MISSING_NUMBER_BLINDSPOTS[n]);
 
-  const totalNameVal = cleanLetters.reduce((sum, ch) => sum + (PYTHAGOREAN_MAP[ch] || 0), 0) || 9;
-  const vowelVal =
-    cleanLetters
-      .filter((ch) => VOWELS.has(ch))
-      .reduce((sum, ch) => sum + (PYTHAGOREAN_MAP[ch] || 0), 0) || 6;
-  const consonantVal =
-    cleanLetters
-      .filter((ch) => !VOWELS.has(ch))
-      .reduce((sum, ch) => sum + (PYTHAGOREAN_MAP[ch] || 0), 0) || 4;
-
-  const [yStr, mStr, dStr] = (birthDate || '1995-05-15').split('-');
-  const bYear = Number(yStr) || 1995;
-  const bMonth = Number(mStr) || 5;
-  const bDay = Number(dStr) || 15;
+  const [bYear, bMonth, bDay] = birthDate.split('-').map(Number);
 
   // Component-based reduction preserves master numbers & karmic debts accurately
   const redMonth = reduceSimple(bMonth, true);
@@ -370,20 +460,16 @@ export function buildNumerologyDossier(
   const lpRes = reduceWithKarmic(lifePathRaw, true);
   const lifePathNum = lpRes.final;
 
-  const exprRes = reduceWithKarmic(totalNameVal, false);
-  const exprNum = exprRes.final;
+  const nameResult = (total: number) => (total ? reduceWithKarmic(total, true) : null);
+  const exprRes = nameResult(sumWords(words));
+  const soulRes = nameResult(sumWords(words, (l) => l.isVowel));
+  const persRes = nameResult(sumWords(words, (l) => !l.isVowel));
 
-  const soulRes = reduceWithKarmic(vowelVal, false);
-  const soulNum = soulRes.final;
-
-  const persRes = reduceWithKarmic(consonantVal, false);
-  const persNum = persRes.final;
-
-  const maturityNum = reduceSimple(reduceSimple(lifePathNum, false) + exprNum, false);
+  const maturityNum = exprRes && reduceSimple(reduceSimple(lifePathNum, false) + exprRes.final, false);
   const birthDayRed = reduceSimple(bDay, false);
 
   const karmicDebtCodes = new Set<number>();
-  [lpRes.karmicDebt, exprRes.karmicDebt, soulRes.karmicDebt, persRes.karmicDebt].forEach((d) => {
+  [lpRes, exprRes, soulRes, persRes].map((r) => r?.karmicDebt).forEach((d) => {
     if (d) karmicDebtCodes.add(d);
   });
   if ([13, 14, 16, 19].includes(bDay)) {
@@ -453,10 +539,10 @@ export function buildNumerologyDossier(
   const curPersonalDay = reduceSimple(curPersonalMonth + nowDay, false);
 
   const lpInfo = LIFE_PATH_MEANINGS[lifePathNum] || LIFE_PATH_MEANINGS[1];
-  const exprStory = EXPRESSION_MEANINGS[exprNum] || EXPRESSION_MEANINGS[1];
-  const soulStory = SOUL_URGE_MEANINGS[soulNum] || SOUL_URGE_MEANINGS[2];
-  const personalityStory = PERSONALITY_OUTER_MASK[persNum] || PERSONALITY_OUTER_MASK[1];
-  const maturityStory = MATURITY_MEANINGS[maturityNum] || MATURITY_MEANINGS[1];
+  const exprStory = exprRes ? EXPRESSION_MEANINGS[exprRes.final] : '';
+  const soulStory = soulRes ? SOUL_URGE_MEANINGS[soulRes.final] : '';
+  const personalityStory = persRes ? PERSONALITY_OUTER_MASK[persRes.final] : '';
+  const maturityStory = maturityNum ? MATURITY_MEANINGS[maturityNum] : '';
   const birthDayGiftStory =
     bDay === 11 || bDay === 22
       ? 'Doğduğun gün sana keskin bir sezgi, insanları etkileme ve büyük planları sezme yeteneği veriyor.'
@@ -473,9 +559,9 @@ export function buildNumerologyDossier(
   return {
     numbers: {
       lifePath: lifePathNum,
-      expression: exprNum,
-      soulUrge: soulNum,
-      personality: persNum,
+      expression: exprRes?.final ?? null,
+      soulUrge: soulRes?.final ?? null,
+      personality: persRes?.final ?? null,
       personalYear: curPersonalYear,
       personalMonth: curPersonalMonth,
       personalDay: curPersonalDay,
@@ -488,7 +574,8 @@ export function buildNumerologyDossier(
     maturityStory,
     birthDayGiftStory,
     karmicDebts,
-    missingTraits: missingTraits.slice(0, 4),
+    missingNumbers,
+    missingTraits,
     activePinnacleStory,
     activeChallengeStory,
     previousPinnacleStory,
@@ -501,27 +588,29 @@ export function buildNumerologyDossier(
     personalMonthTag: monthObj.tag,
     personalDayTag: dayObj.tag,
     matrixCounts,
+    name,
     currentCycleNature: mapCycleNature(curPersonalYear),
     numerologyShadowWarning: shadowWarn,
   };
 }
 
 /** The sums behind the numbers, written out so a person can check them by hand. */
-export function explainNumerology(fullName: string, birthDate: string, now = new Date()): string[] {
-  const { numbers } = buildNumerologyDossier(fullName, birthDate, now);
+export function explainNumerology(person: string | NameInput, birthDate: string, now = new Date()): string[] {
+  const { numbers, name } = buildNumerologyDossier(person, birthDate, now);
   const [year, month, day] = birthDate.split('-').map(Number);
   const arrow = (from: number, to: number) => (from === to ? `${from}` : `${from} → ${to}`);
   const parts = [reduceSimple(day, true), reduceSimple(month, true), reduceSimple(sumDigits(year), true)];
-  const letters = Array.from(fullName)
-    .map((ch) => ({ ch: ch.toLocaleUpperCase('tr-TR'), value: PYTHAGOREAN_MAP[normalizeTurkishLetter(ch)] }))
-    .filter((l) => l.value !== undefined);
-  const nameSum = letters.reduce((n, l) => n + l.value, 0);
   const yearSum = sumDigits(month) + sumDigits(day) + sumDigits(now.getFullYear());
   const [m, d] = [now.getMonth() + 1, now.getDate()];
   return [
     `Yaşam yolu: gün ${arrow(day, parts[0])}, ay ${arrow(month, parts[1])}, yıl ${year} → ${arrow(sumDigits(year), parts[2])}. Toplam ${arrow(parts[0] + parts[1] + parts[2], numbers.lifePath)}.`,
-    ...(letters.length > 0
-      ? [`İsim: ${letters.map((l) => `${l.ch}${l.value}`).join(' ')}. Toplam ${arrow(nameSum, numbers.expression)}.`]
+    ...(name
+      ? [
+          `İsim: ${name.words
+            .map((w) => `${w.letters.map((l) => l.ch).join('')} ${w.letters.map((l) => l.value).join(' + ')} = ${arrow(w.sum, w.number)}`)
+            .join('; ')}. Toplam ${arrow(name.total, numbers.expression!)}.`,
+          'İç istek sayısı yalnız sesli, görünüş sayısı yalnız sessiz harflerden aynı yolla çıkar. Y, Türkçede sessizdir.',
+        ]
       : []),
     `Kişisel yıl: doğum günün ve ayın ile ${now.getFullYear()} yılının rakamları. Toplam ${arrow(yearSum, numbers.personalYear)}.`,
     `Bugün: kişisel yıl ${numbers.personalYear} + ay ${m} = ${arrow(numbers.personalYear + m, numbers.personalMonth)}; ${numbers.personalMonth} + gün ${d} = ${arrow(numbers.personalMonth + d, numbers.personalDay)}.`,
