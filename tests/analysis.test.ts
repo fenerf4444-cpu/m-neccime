@@ -8,10 +8,10 @@ import { getNatalPoints, type SkyPlanet } from '../src/services/personalSignalEn
 import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { buildShareText } from '../src/services/shareCardGenerator';
 import { buildChildReport } from '../src/services/analysis/childChart';
-import { HORARY_TOPICS, castHorary, checkQuestion } from '../src/services/analysis/horary';
+import { HORARY_TOPICS, castHorary, readQuestions } from '../src/services/analysis/horary';
 import { buildLifeCycles } from '../src/services/analysis/lifeCycles';
 import { type LifeEvent, rectify } from '../src/services/analysis/rectification';
-import { buildRelationship, circularMidpoint, describeRelationshipForAi } from '../src/services/analysis/relationship';
+import { buildRelationship, circularMidpoint, describeRelationshipForAi, possessive } from '../src/services/analysis/relationship';
 import { DAY_MS, findContacts, findSolarReturn, jdOf, longitudeOf, msOf, progressedJd, separation, transitMovers } from '../src/services/analysis/skyContacts';
 import { buildYearMap, yearHighlights } from '../src/services/analysis/yearMap';
 import { buildYearSky } from '../src/services/analysis/yearSky';
@@ -125,6 +125,10 @@ describe('relationship', () => {
     expect(circularMidpoint(100, 140)).toBeCloseTo(120);
   });
 
+  it('puts names in the right form', () => {
+    expect(['Ayşe', 'Can', 'Deniz', 'Umut', 'Gül', 'Ali', 'Fatma', 'O'].map(possessive)).toEqual(['Ayşe’nin', 'Can’ın', 'Deniz’in', 'Umut’un', 'Gül’ün', 'Ali’nin', 'Fatma’nın', 'Onun']);
+  });
+
   it('gives six separate subjects and never a percentage', () => {
     expect(report.themes).toHaveLength(6);
     expect(JSON.stringify(report)).not.toContain('%');
@@ -151,11 +155,36 @@ describe('relationship', () => {
 });
 
 describe('question chart', () => {
-  it('asks for one real question and turns away what a chart cannot answer', () => {
-    for (const bad of ['', 'Olur mu?', 'İşe girer miyim? Para gelir mi?', 'Ben ne zaman öleceğim acaba?', 'Eşim beni aldatıyor mu acaba?', 'Kanser olur muyum yakında?']) {
-      expect(checkQuestion(bad), bad).toBeTruthy();
+  it('turns away what a chart cannot answer', () => {
+    for (const bad of ['', '???', 'Para?', 'Ben ne zaman öleceğim acaba?', 'Eşim beni aldatıyor mu acaba?', 'Kanser olur muyum yakında?']) {
+      expect(readQuestions(bad, 'work'), bad).toHaveProperty('problem');
     }
-    for (const t of HORARY_TOPICS) expect(checkQuestion(t.example), t.example).toBeNull();
+    expect(readQuestions('Bugün oraya gitmeli miyim?')).toMatchObject({ needsTopic: true });
+  });
+
+  it('understands the subject of its own examples without a picked chip', () => {
+    for (const t of HORARY_TOPICS.filter((x) => x.id !== 'love')) {
+      expect(readQuestions(t.example), t.example).toMatchObject({ questions: [{ topic: t.id }] });
+    }
+    expect(readQuestions('Onunla yeniden görüşecek miyiz?')).toMatchObject({ questions: [{ topic: 'love' }] });
+  });
+
+  it('accepts several questions at once and reads each from its own house', () => {
+    const money = readQuestions('Parasal şansım  ?  Yada yatırım nelere yapmalıyım', 'money');
+    expect(money).toMatchObject({ questions: [{ topic: 'money', text: 'Parasal şansım? Yatırım nelere yapmalıyım?' }] });
+    expect('note' in money && money.note).toContain('hangi yatırımın kazandıracağını söyleyemez');
+    const two = readQuestions('İşe girer miyim? Sevgilimle aram düzelir mi?');
+    expect(two).toMatchObject({ questions: [{ topic: 'work' }, { topic: 'love' }] });
+  });
+
+  it('tells a description from a yes or no question and explains itself in full', () => {
+    const cast = (question: string) => castHorary({ question, topic: 'money', askedAt: new Date('2026-12-27T17:15:00Z'), location: SAMPLE_INPUT.location });
+    expect(cast('Parasal şansım?').open).toBe(true);
+    expect(cast('Param gelir mi?').open).toBe(false);
+    const r = cast('Param gelir mi?');
+    expect(r.story.length).toBeGreaterThanOrEqual(3);
+    for (const s of r.story) expect(s.text && s.basis, s.title).toBeTruthy();
+    expect(r.support + r.effort).toBeGreaterThan(0);
   });
 
   it('records the moment and place, and never says a flat yes or no', () => {
@@ -184,6 +213,17 @@ it('shows the question time on the clock of the chosen place', () => {
 });
 
 describe('child chart', () => {
+  it('gives suggestions that fit the age, from the same chart', () => {
+    const at = (year: number) => buildChildReport({ ...SAMPLE_INPUT, birthDate: '2026-03-10' }, new Date(Date.UTC(year, 5, 1)));
+    const [baby, small, school, teen] = [2026, 2030, 2035, 2041].map(at);
+    const tips = [baby, small, school, teen].map((r) => r.sections.map((s) => s.tryThis).join('|'));
+    expect(new Set(tips).size).toBe(4);
+    expect(baby.talkTitle).toContain('izleyeceğin');
+    expect(baby.notes.join()).toContain('çok küçük');
+    expect(teen.traits).toEqual(baby.traits);
+    for (const t of baby.traits) expect(t.basis).toMatch(/°/);
+  });
+
   it('speaks to the parent without labels, forecasts or diagnoses', () => {
     for (let i = 0; i < 40; i++) {
       const birthDate = new Date(Date.UTC(2012, 0, 5) + i * 131 * DAY_MS).toISOString().slice(0, 10);

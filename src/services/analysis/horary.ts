@@ -4,6 +4,7 @@ import { redirectFor } from '../decisionEngine';
 import type { SkyPlanet } from '../personalSignalEngine';
 import { formatMomentAt } from '../timezoneService';
 import { rulerIdOf } from './lifeAreas';
+import { ASKER_MOOD, ASKER_PLACE, MATTER_PLACE, MOON_EVENT, TOPIC_VOICE } from './horaryVoice';
 import { DAY_MS, findCrossing, jdOf, separation, signedArc } from './skyContacts';
 
 /**
@@ -44,13 +45,70 @@ const NOT_FOR_HORARY: [RegExp, string][] = [
   [/aldat|ihanet|gizli gizli|suçlu|çaldı mı|kim çaldı|yalan söylüyor mu/, 'Başka birinin gizlediği bir şeyi ya da suçunu harita kanıtlayamaz. Soruyu kendin için sor: “Bu konuyu onunla konuşmam işe yarar mı?”'],
 ];
 
-/** Says what is wrong with a question, or null when a chart can be cast for it. */
-export function checkQuestion(question: string): string | null {
-  const text = question.trim();
-  if (text.split(/\s+/).length < 3) return 'Sorunu bir cümleyle yaz. Örnek: “Bu iş başvurum olumlu sonuçlanır mı?”';
-  if ((text.match(/\?/g) ?? []).length > 1) return 'Aynı anda tek soru sorulur. En çok merak ettiğini bırak, diğerini sonra sor.';
-  const lower = text.toLocaleLowerCase('tr-TR');
-  return redirectFor(text) ?? NOT_FOR_HORARY.find(([words]) => words.test(lower))?.[1] ?? null;
+const has = (stems: string) => new RegExp(`(^|[^\\p{L}])(${stems})`, 'u');
+/** The most specific subject comes first: "çocuğumun okulu" is about the child. */
+const TOPIC_WORDS: [HoraryTopicId, RegExp][] = [
+  ['lost', has('kayıp|kaybet|kaybol|bulur muyum|nereye koy')],
+  ['child', has('çocu|oğlum|kızım|bebe')],
+  ['deal', has('ortak|anlaşma|sözleşme')],
+  ['friend', has('arkadaş|dost|komşu')],
+  ['money', has('para(?!lel)|maaş|borç|borc|alaca[kğ]|yatırım|kazan[cç]|birikim|zengin|gelirim|maddi|altın|döviz|faiz|miras')],
+  ['home', has('ev(?!l|et|r|e?t)|taşın|kira|daire|tapu|arsa')],
+  ['study', has('sınav|okul|ders|üniversite|eğitim|bölüme|mezun|tez')],
+  ['travel', has('yolculu|seyahat|tatil|vize|yurt ?dış|uçak|gezi')],
+  ['work', has('iş(?!te(?![nk])|aret)|kariyer|terfi|patron|mesle[kğ]|başvuru|mülakat|müdür|proje|şirket')],
+  ['love', has('aşk|sev[gd]|sevi[yl]|ilişki|evlen|evlili|nişan|partner|flört|eşim|eski sevg|onunla|barış|ayrıl')],
+];
+
+export const detectTopic = (text: string): HoraryTopicId | undefined =>
+  TOPIC_WORDS.find(([, words]) => words.test(text.toLocaleLowerCase('tr-TR')))?.[0];
+
+/** "Olur mu?" leans one way or the other; "ne, nasıl, ne zaman" asks for a description. */
+const isYesNo = (text: string) => /(^|\s)m[ıiuü](y[ıiuü]m|s[ıiuü]n|y[ıiuü]z|d[ıiuü]r)?(?=[\s?!.,]|$)/.test(text.toLocaleLowerCase('tr-TR'));
+
+export interface AskedQuestion {
+  text: string;
+  topic: HoraryTopicId;
+}
+export type ParsedQuestions = { questions: AskedQuestion[]; note?: string } | { problem: string; needsTopic?: boolean };
+
+const INVESTMENT = /yatırım|altın|döviz|faiz|arsa al|fon(a|lar)?(\s|$)/;
+export const MAX_QUESTIONS = 3;
+
+/**
+ * Takes whatever was typed. Several questions share one moment and one chart, each read from
+ * the house of its own subject, so nobody is sent back to ask again.
+ */
+export function readQuestions(typed: string, chosen?: HoraryTopicId): ParsedQuestions {
+  const whole = typed.replace(/\s+/g, ' ').trim();
+  const lower = whole.toLocaleLowerCase('tr-TR');
+  const refusal = redirectFor(whole) ?? NOT_FOR_HORARY.find(([words]) => words.test(lower))?.[1];
+  if (refusal) return { problem: refusal };
+  const parts = whole
+    .split(/\?+/)
+    .map((p) => p.replace(/^[\s.,;!-]*((ya ?da|veya|ve|bir de|ayrıca|peki)\s+)?/i, '').trim())
+    .filter((p) => /\p{L}{2}/u.test(p));
+  if (parts.length === 0 || (parts.length === 1 && parts[0].split(' ').length < 2)) {
+    return { problem: 'Biraz daha anlat. Örnek: “Bu iş başvurum olumlu sonuçlanır mı?”' };
+  }
+  // With one question the picked subject wins; with more, each speaks for itself first.
+  const only = parts.length === 1;
+  let last = chosen;
+  const questions: AskedQuestion[] = [];
+  for (const part of parts.slice(0, MAX_QUESTIONS)) {
+    const topic: HoraryTopicId | undefined = only ? chosen ?? detectTopic(part) : detectTopic(part) ?? last;
+    if (!topic) return { problem: 'Sorunun hangi konuda olduğunu yukarıdan seç. Harita o konuya göre okunur.', needsTopic: true };
+    last = topic;
+    const text = `${part.charAt(0).toLocaleUpperCase('tr-TR')}${part.slice(1)}?`;
+    const same = questions.find((q) => q.topic === topic);
+    if (same) same.text += ` ${text}`;
+    else questions.push({ text, topic });
+  }
+  const notes = [
+    INVESTMENT.test(lower) && 'Harita hangi yatırımın kazandıracağını söyleyemez. Burada paraya yaklaşımını ve zamanın havasını okuyorsun. Yatırım kararını bütçene göre ve uzmanına sorarak ver.',
+    parts.length > MAX_QUESTIONS && `İlk ${MAX_QUESTIONS} soruna baktım. Kalanını yeni bir soruda sorabilirsin.`,
+  ].filter(Boolean);
+  return { questions, note: notes.join(' ') || undefined };
 }
 
 export interface Testimony {
@@ -64,7 +122,10 @@ export type HoraryLean = 'for' | 'mixed' | 'against';
 
 export interface HoraryReport {
   question: string;
+  topicId: HoraryTopicId;
   topicLabel: string;
+  /** The question asked "what" or "how", so the answer describes instead of leaning. */
+  open: boolean;
   askedAtUtc: string;
   askedAtLocal: string;
   place: string;
@@ -74,18 +135,18 @@ export interface HoraryReport {
   lean: HoraryLean;
   headline: string;
   plain: string;
+  step: string;
+  /** The chart told as a short story, each line from one calculated fact. */
+  story: { title: string; text: string; basis: string }[];
+  /** Summed testimonies for the bars. */
+  support: number;
+  effort: number;
   testimonies: Testimony[];
   moon: { signTr: string; last?: string; next?: string; voidOfCourse: boolean };
   cautions: string[];
   timing?: string;
   rules: string[];
 }
-
-const HEADLINE: Record<HoraryLean, { headline: string; plain: string }> = {
-  for: { headline: 'Olumlu görünüyor', plain: 'Yol açık görünüyor. Son sözü senin adımın söyler.' },
-  mixed: { headline: 'Henüz net değil', plain: 'Yol henüz net değil. Eksik bir bilgi var. Önce onu öğren.' },
-  against: { headline: 'Şimdilik zor görünüyor', plain: 'Bu hâliyle zor. Kesin hayır değil. Yolu ya da zamanı değiştir.' },
-};
 
 const classicalOf = (chart: WesternChartResult, id: Classical): PlanetPosition => chart.planets.find((p) => p.id === id)!;
 const lon = (id: Classical, ms: number) => getPlanetLongitude(id as SkyPlanet, jdOf(ms));
@@ -131,11 +192,11 @@ function nextPerfection(a: Classical, b: Classical, ms: number, until: number): 
 }
 
 /** The aspect the Moon has just left, back to where it entered its sign. */
-function lastMoonAspect(ms: number): { text: string; planet: Classical } | null {
+function lastMoonAspect(ms: number): { text: string; planet: Exclude<Classical, 'moon'> } | null {
   const sign = Math.floor(lon('moon', ms) / 30);
-  let best: { at: number; planet: Classical; nameTr: string } | null = null;
+  let best: { at: number; planet: Exclude<Classical, 'moon'>; nameTr: string } | null = null;
   const step = DAY_MS / 12;
-  for (const planet of CLASSICAL.filter((p) => p !== 'moon')) {
+  for (const planet of CLASSICAL.filter((p): p is Exclude<Classical, 'moon'> => p !== 'moon')) {
     for (const aspect of ASPECTS) {
       for (const side of aspect.angle === 0 || aspect.angle === 180 ? [1] : [1, -1]) {
         const offsetAt = (at: number) => signedArc(lon('moon', at) - lon(planet, at) - side * aspect.angle);
@@ -155,6 +216,8 @@ function lastMoonAspect(ms: number): { text: string; planet: Classical } | null 
 }
 
 const NAMES: Record<Classical, string> = { sun: 'Güneş', moon: 'Ay', mercury: 'Merkür', venus: 'Venüs', mars: 'Mars', jupiter: 'Jüpiter', saturn: 'Satürn' };
+
+const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
 
 const receives = (host: Classical, guest: PlanetPosition): boolean =>
   ['Yönetici', 'Yücelim'].includes(getDignity(host as PlanetId, guest.tropicalSign.id));
@@ -237,9 +300,9 @@ export function castHorary(params: {
 
   // The Moon speaks for the asker as well, unless she already stands for the matter.
   const moonExit = signExit('moon', ms);
-  const moonMeetings = CLASSICAL.filter((p) => p !== 'moon')
-    .map((planet) => ({ planet: planet as Classical, next: nextPerfection('moon', planet, ms, moonExit) }))
-    .filter((x): x is { planet: Classical; next: NextAspect } => x.next !== null)
+  const moonMeetings = CLASSICAL.filter((p): p is Exclude<Classical, 'moon'> => p !== 'moon')
+    .map((planet) => ({ planet, next: nextPerfection('moon', planet, ms, moonExit) }))
+    .filter((x): x is { planet: Exclude<Classical, 'moon'>; next: NextAspect } => x.next !== null)
     .sort((a, b) => a.next.at - b.next.at);
   const nextMoon = moonMeetings[0];
   const speaks = (planet: Classical) => planet === askerId || planet === matterId;
@@ -279,7 +342,7 @@ export function castHorary(params: {
     const askerWelcomes = receives(askerId, matter);
     const matterWelcomes = receives(matterId, asker);
     if (askerWelcomes && matterWelcomes) {
-      testimonies.push({ text: 'İki taraf da birbirine kapı açıyor.', lean: 1.2, basis: `Karşılıklı ağırlama: ${NAMES[askerId]} ve ${NAMES[matterId]} birbirini ağırlıyor` });
+      testimonies.push({ text: 'İki taraf da birbirini istiyor.', lean: 1.2, basis: `Karşılıklı ağırlama: ${NAMES[askerId]} ve ${NAMES[matterId]} birbirini ağırlıyor` });
     } else if (matterWelcomes) {
       testimonies.push({ text: 'Konunun senin üzerinde gücü var; istekli olan taraf sensin.', lean: 0.2, basis: `${NAMES[askerId]}, ${NAMES[matterId]} gezegeninin ağırlandığı burçta` });
     } else if (askerWelcomes) {
@@ -304,9 +367,25 @@ export function castHorary(params: {
 
   const score = testimonies.reduce((n, t) => n + t.lean, 0);
   const lean: HoraryLean = score >= 1.2 ? 'for' : score <= -1.2 ? 'against' : 'mixed';
+  const [headline, plain, step] = TOPIC_VOICE[topic.id][lean];
+  const sum = (sign: number) => testimonies.reduce((n, t) => n + Math.max(0, t.lean * sign), 0);
+  const story = [
+    { title: 'Sen', text: `${ASKER_MOOD[askerId]} ${ASKER_PLACE[asker.house]}`, basis: `Seni ${NAMES[askerId]} anlatıyor, ${asker.house}. evde` },
+    !same && { title: 'Konu', text: MATTER_PLACE[matter.house], basis: `Konuyu ${NAMES[matterId]} anlatıyor, ${matter.house}. evde` },
+    lastMoon && { title: 'Geride kalan', text: `Son günlerde ${MOON_EVENT[lastMoon.planet]} gündeme gelmiş olabilir.`, basis: `Ay’ın son açısı: ${lastMoon.text}` },
+    nextMoon
+      ? { title: 'Sırada', text: `${capitalize(MOON_EVENT[nextMoon.planet])} gündeme gelebilir. ${nextMoon.next.aspect.tone > 0 ? 'Kolay geçmesi beklenir.' : 'Biraz sabır ister.'}`, basis: `Ay’ın sıradaki açısı: ${NAMES[nextMoon.planet]} ile ${nextMoon.next.aspect.nameTr}` }
+      : { title: 'Sırada', text: 'Hemen bir hareket görünmüyor. Konu bir süre olduğu gibi kalabilir.', basis: 'Ay boşlukta' },
+  ].filter((x): x is HoraryReport['story'][number] => Boolean(x));
   return {
     question: question.trim(),
+    topicId: topic.id,
     topicLabel: topic.label,
+    open: !isYesNo(question),
+    support: sum(1),
+    effort: sum(-1),
+    story,
+    step,
     askedAtUtc: askedAt.toISOString(),
     askedAtLocal: formatMomentAt(askedAt, location),
     place: location.city,
@@ -314,7 +393,8 @@ export function castHorary(params: {
     asker: { planetTr: NAMES[askerId], signTr: asker.tropicalSign.nameTr, house: asker.house },
     matter: { planetTr: NAMES[matterId], signTr: matter.tropicalSign.nameTr, house: matter.house, ofHouse: topic.house },
     lean,
-    ...HEADLINE[lean],
+    headline,
+    plain,
     testimonies: testimonies.sort((a, b) => Math.abs(b.lean) - Math.abs(a.lean)),
     moon: {
       signTr: moon.tropicalSign.nameTr,
@@ -329,6 +409,7 @@ export function castHorary(params: {
       'Ev sistemi Regiomontanus. Yalnız yedi klasik gezegen ve geleneksel burç yöneticileri kullanıldı.',
       `Soran kişi 1. evle, konu ${topic.house}. evle okundu. Türetilmiş ev kullanılmadı.`,
       'Bir açı, gezegenlerden biri burç değiştirmeden tamamlanıyorsa sayıldı.',
+      'Birden çok soru aynı anın haritasında, her biri kendi konusunun evinden okunur.',
       'Aynı soruyu arka arkaya sormak cevabı netleştirmez.',
     ],
   };
@@ -337,11 +418,12 @@ export function castHorary(params: {
 export function describeHoraryForAi(r: HoraryReport): string {
   return [
     `SORU HARİTASI (hesaplanmış, ${r.askedAtLocal}, ${r.place}): "${r.question}"`,
-    `- Genel yön: ${r.headline}`,
+    `- Genel yön: ${{ for: 'destekleyen işaretler ağır basıyor', mixed: 'karışık', against: 'zorlayan işaretler ağır basıyor' }[r.lean]} (kişi ekranda şunu gördü: "${r.headline}"; bununla çelişme)`,
+    r.open ? '- Soru "ne, nasıl" diye soruyor: evet ya da hayır yerine durumu anlat.' : '',
     `- Soran: ${r.asker.planetTr} ${r.asker.signTr}, ${r.asker.house}. ev; konu: ${r.matter.planetTr} ${r.matter.signTr}, ${r.matter.house}. ev`,
     ...r.testimonies.map((t) => `- ${t.basis}: ${t.text}`),
     ...r.cautions.map((c) => `- Uyarı: ${c}`),
     r.timing ? `- Süre: ${r.timing}` : '- Süre hesaplanmadı, tarih verme.',
-    'Kesin evet ya da hayır deme. Göstergelerin yönünü, belirsizliği ve kişinin atabileceği adımı söyle.',
-  ].join('\n');
+    'Kesin evet ya da hayır deme. Göstergelerin yönünü, belirsizliği ve kişinin atabileceği adımı söyle. Hangi yatırımın kazandıracağını söyleme.',
+  ].filter(Boolean).join('\n');
 }
