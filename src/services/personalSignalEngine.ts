@@ -142,34 +142,34 @@ const TRANSIT_ACTION: Record<SkyPlanet, Record<AspectKind, Record<Tense, string>
     hard: {
       past: 'bir güç ve kontrol mücadelesinin ortasında kaldı',
       now: 'bir güç ve kontrol mücadelesinin ortasında',
-      future: 'bir güç ve kontrol mücadelesiyle sınanacak',
+      future: 'bir güç ve kontrol mücadelesiyle sınanabilir',
     },
     soft: {
       past: 'yıkılmadan, derinden dönüştü',
       now: 'yıkılmadan, derinden dönüşüyor',
-      future: 'yıkılmadan, derinden dönüşecek',
+      future: 'yıkılmadan, derinden dönüşebilir',
     },
     conj: {
       past: 'geri dönüşü olmayan bir dönüşüme girdi',
       now: 'geri dönüşü olmayan bir dönüşümden geçiyor',
-      future: 'geri dönüşü olmayan bir dönüşüme girecek',
+      future: 'geri dönüşü olmayan bir dönüşüme girebilir',
     },
   },
   neptune: {
     hard: {
       past: 'bulanıklaştı; neyin gerçek olduğunu seçmek zorlaştı',
       now: 'bulanık; neyin gerçek olduğunu seçmek zorlaşıyor',
-      future: 'bulanıklaşacak; neyin gerçek olduğunu seçmek zorlaşabilir',
+      future: 'bulanıklaşabilir; neyin gerçek olduğunu seçmek zorlaşabilir',
     },
     soft: {
       past: 'sezgiden ve hayal gücünden beslendi',
       now: 'sezgiden ve hayal gücünden besleniyor',
-      future: 'sezgiden ve hayal gücünden beslenecek',
+      future: 'sezgiden ve hayal gücünden beslenebilir',
     },
     conj: {
       past: 'eski netliğini yitirip yeni bir anlam aramaya başladı',
       now: 'eski netliğini yitirip yeni bir anlam arıyor',
-      future: 'eski netliğini yitirip yeni bir anlam arayacak',
+      future: 'eski netliğini yitirip yeni bir anlam arayabilir',
     },
   },
   uranus: {
@@ -181,46 +181,46 @@ const TRANSIT_ACTION: Record<SkyPlanet, Record<AspectKind, Record<Tense, string>
     soft: {
       past: 'alışılmışın dışına rahatça çıktı',
       now: 'alışılmışın dışına rahatça çıkıyor',
-      future: 'alışılmışın dışına rahatça çıkacak',
+      future: 'alışılmışın dışına rahatça çıkabilir',
     },
     conj: {
       past: 'kökten değişmeye başladı',
       now: 'kökten değişiyor',
-      future: 'kökten değişmeye başlayacak',
+      future: 'kökten değişmeye başlayabilir',
     },
   },
   saturn: {
     hard: {
       past: 'ciddi bir sınavdan geçti; gecikme ve yük getirmiş olabilir',
       now: 'ciddi bir sınavdan geçiyor; gecikme ve yük hissettirebilir',
-      future: 'ciddi bir sınavdan geçecek; gecikme ve yük getirebilir',
+      future: 'ciddi bir sınavdan geçebilir; gecikme ve yük getirebilir',
     },
     soft: {
       past: 'emekle sağlamlaştı',
       now: 'emekle sağlamlaşıyor',
-      future: 'emekle sağlamlaşacak',
+      future: 'emekle sağlamlaşabilir',
     },
     conj: {
       past: 'baştan kurulmak zorunda kaldı',
       now: 'baştan kuruluyor',
-      future: 'baştan kurulmak zorunda kalacak',
+      future: 'baştan kurulmak zorunda kalabilir',
     },
   },
   jupiter: {
     hard: {
       past: 'abartıya ve fazla söz vermeye açık kaldı',
       now: 'abartıya ve fazla söz vermeye açık',
-      future: 'abartıya ve fazla söz vermeye açık olacak',
+      future: 'abartıya ve fazla söz vermeye açık olabilir',
     },
     soft: {
       past: 'destek gördü ve genişledi',
       now: 'destek görüyor ve genişliyor',
-      future: 'destek görecek ve genişleyecek',
+      future: 'destek görebilir ve genişleyebilir',
     },
     conj: {
       past: 'on iki yılda bir gelen büyüme döngüsüne girdi',
       now: 'on iki yılda bir gelen büyüme döngüsünde',
-      future: 'on iki yılda bir gelen büyüme döngüsüne girecek',
+      future: 'on iki yılda bir gelen büyüme döngüsüne girebilir',
     },
   },
   mars: {
@@ -232,46 +232,46 @@ const TRANSIT_ACTION: Record<SkyPlanet, Record<AspectKind, Record<Tense, string>
     soft: {
       past: 'hız ve cesaret kazandı',
       now: 'hız ve cesaret kazanıyor',
-      future: 'hız ve cesaret kazanacak',
+      future: 'hız ve cesaret kazanabilir',
     },
     conj: {
       past: 'kızıştı ve seni harekete zorladı',
       now: 'kızışıyor ve seni harekete zorluyor',
-      future: 'kızışacak ve seni harekete zorlayacak',
+      future: 'kızışabilir ve seni harekete zorlayabilir',
     },
   },
   sun: {
     hard: {
       past: 'açık bir yüzleşmeyle sınandı',
       now: 'açık bir yüzleşmeyle sınanıyor',
-      future: 'açık bir yüzleşmeyle sınanacak',
+      future: 'açık bir yüzleşmeyle sınanabilir',
     },
     soft: {
       past: 'görünür oldu ve takdir gördü',
       now: 'görünür ve takdire açık',
-      future: 'görünür olacak ve takdire açılacak',
+      future: 'görünür olabilir ve takdire açılabilir',
     },
     conj: {
       past: 'gündeminin merkezine oturdu',
       now: 'gündeminin merkezinde',
-      future: 'gündeminin merkezine oturacak',
+      future: 'gündeminin merkezine oturabilir',
     },
   },
   mercury: {
     hard: {
       past: 'yanlış anlaşılmalarla yoruldu',
       now: 'yanlış anlaşılmalara açık',
-      future: 'yanlış anlaşılmalara açık olacak',
+      future: 'yanlış anlaşılmalara açık olabilir',
     },
     soft: {
       past: 'doğru bir konuşmayla rahatladı',
       now: 'doğru bir konuşmayla rahatlıyor',
-      future: 'doğru bir konuşmayla rahatlayacak',
+      future: 'doğru bir konuşmayla rahatlayabilir',
     },
     conj: {
       past: 'konuşulmadan geçilemeyen konu haline geldi',
       now: 'konuşulmadan geçilemeyen konu haline geliyor',
-      future: 'konuşulmadan geçilemeyen konu haline gelecek',
+      future: 'konuşulmadan geçilemeyen konu haline gelebilir',
     },
   },
   venus: {
@@ -283,29 +283,29 @@ const TRANSIT_ACTION: Record<SkyPlanet, Record<AspectKind, Record<Tense, string>
     soft: {
       past: 'yumuşadı ve ilgi gördü',
       now: 'yumuşuyor ve ilgi görüyor',
-      future: 'yumuşayacak ve ilgi görecek',
+      future: 'yumuşayabilir ve ilgi görebilir',
     },
     conj: {
       past: 'sevgi ve keyif ihtiyacını öne çıkardı',
       now: 'sevgi ve keyif ihtiyacını öne çıkarıyor',
-      future: 'sevgi ve keyif ihtiyacını öne çıkaracak',
+      future: 'sevgi ve keyif ihtiyacını öne çıkarabilir',
     },
   },
   moon: {
     hard: {
       past: 'hassaslaştı',
       now: 'hassas',
-      future: 'birkaç saatliğine hassaslaşacak',
+      future: 'birkaç saatliğine hassaslaşabilir',
     },
     soft: {
       past: 'rahatladı',
       now: 'rahat',
-      future: 'birkaç saatliğine rahatlayacak',
+      future: 'birkaç saatliğine rahatlayabilir',
     },
     conj: {
       past: 'duygusal olarak öne çıktı',
       now: 'duygusal olarak öne çıkıyor',
-      future: 'birkaç saatliğine duygusal olarak öne çıkacak',
+      future: 'birkaç saatliğine duygusal olarak öne çıkabilir',
     },
   },
 };
@@ -366,40 +366,40 @@ const TRANSIT_ADVICE: Record<SkyPlanet, Record<AspectKind, string>> = {
 /** Checkable statements, so a saved prediction can later be marked right or wrong. */
 const PREDICTION: Record<NatalPointId, Record<'hard' | 'soft', string>> = {
   sun: {
-    hard: 'kararını savunman gereken bir itiraz ya da engel çıkacak',
-    soft: 'yaptığın bir iş için açık bir onay ya da takdir alacaksın',
+    hard: 'kararını savunman gereken bir itiraz ya da engel çıkabilir',
+    soft: 'yaptığın bir iş için açık bir onay ya da takdir alabilirsin',
   },
   moon: {
-    hard: 'evde ya da yakın biriyle duygusal bir gerginlik yaşanacak',
-    soft: 'yakın biriyle aranızı rahatlatan bir an yaşanacak',
+    hard: 'evde ya da yakın biriyle duygusal bir gerginlik yaşanabilir',
+    soft: 'yakın biriyle aranızı rahatlatan bir an yaşanabilir',
   },
   mercury: {
-    hard: 'bir mesaj, evrak ya da randevu düzeltme gerektirecek',
-    soft: 'beklediğin bir cevap ya da yararlı bir haber gelecek',
+    hard: 'bir mesaj, evrak ya da randevu düzeltme gerektirebilir',
+    soft: 'beklediğin bir cevap ya da yararlı bir haber gelebilir',
   },
   venus: {
-    hard: 'ilişkide ya da harcamada beklentin karşılanmayacak ve bunu konuşman gerekecek',
-    soft: 'ilgi, davet ya da küçük bir maddi rahatlık göreceksin',
+    hard: 'ilişkide ya da harcamada beklentin karşılanmayabilir ve bunu konuşman gerekebilir',
+    soft: 'ilgi, davet ya da küçük bir maddi rahatlık görebilirsin',
   },
   mars: {
-    hard: 'sabrını zorlayan bir tartışma ya da aksama yaşanacak',
-    soft: 'ertelediğin bir işi bitirip rahatlayacaksın',
+    hard: 'sabrını zorlayan bir tartışma ya da aksama yaşanabilir',
+    soft: 'ertelediğin bir işi bitirip rahatlayabilirsin',
   },
   jupiter: {
-    hard: 'fazla iyimser davrandığın bir plan küçülecek ya da pahalıya gelecek',
-    soft: 'büyümene yarayan bir teklif, davet ya da öğrenme fırsatı çıkacak',
+    hard: 'fazla iyimser davrandığın bir plan küçülebilir ya da pahalıya gelebilir',
+    soft: 'büyümene yarayan bir teklif, davet ya da öğrenme fırsatı çıkabilir',
   },
   saturn: {
-    hard: 'bir sorumluluk ağırlaşacak ya da bir sonuç gecikecek',
-    soft: 'uzun süredir uğraştığın bir iş kalıcı bir düzene oturacak',
+    hard: 'bir sorumluluk ağırlaşabilir ya da bir sonuç gecikebilir',
+    soft: 'uzun süredir uğraştığın bir iş kalıcı bir düzene oturabilir',
   },
   asc: {
-    hard: 'biri tavrını yanlış yorumlayacak ve kendini açıklaman gerekecek',
-    soft: 'yeni biriyle tanışacak ya da ilk izlenimin işine yarayacak',
+    hard: 'biri tavrını yanlış yorumlayabilir ve kendini açıklaman gerekebilir',
+    soft: 'yeni biriyle tanışabilir ya da ilk izlenimin işine yarayabilir',
   },
   mc: {
-    hard: 'işte bir üstünle ya da hedefinle ilgili baskı artacak',
-    soft: 'işte görünürlüğünü artıran bir gelişme olacak',
+    hard: 'işte bir üstünle ya da hedefinle ilgili baskı artabilir',
+    soft: 'işte görünürlüğünü artıran bir gelişme olabilir',
   },
 };
 

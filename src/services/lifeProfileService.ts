@@ -451,32 +451,32 @@ type Lines = Partial<Record<Point, { area?: string; soft: string; hard: string }
 const LOVE_LINES: Record<string, Lines> = {
   Evliyim: {
     venus: {
-      soft: 'eşinden seni yumuşatan bir söz ya da küçük bir jest gelecek',
-      hard: 'eşinle ilgi ya da para yüzünden bir kırgınlık çıkacak',
+      soft: 'eşinden seni yumuşatan bir söz ya da küçük bir jest gelebilir',
+      hard: 'eşinle ilgi ya da para yüzünden bir kırgınlık çıkabilir',
     },
   },
   'Sevgilim var': {
     venus: {
-      soft: 'sevgilin seni şaşırtan bir yakınlık gösterecek',
-      hard: 'sevgilinden beklediğin ilgi gelmeyecek ve bunu konuşman gerekecek',
+      soft: 'sevgilin seni şaşırtan bir yakınlık gösterebilir',
+      hard: 'sevgilinden beklediğin ilgi gelmeyebilir ve bunu konuşman gerekebilir',
     },
   },
   'Yeni biri var': {
     venus: {
-      soft: 'hayatına yeni giren kişi ilgisini açıkça belli edecek',
-      hard: 'yeni tanıdığın kişi beklediğinden yavaş davranacak',
+      soft: 'hayatına yeni giren kişi ilgisini açıkça belli edebilir',
+      hard: 'yeni tanıdığın kişi beklediğinden yavaş davranabilir',
     },
   },
   'Kimse yok': {
     venus: {
-      soft: 'biri sana fark edeceğin kadar açık ilgi gösterecek ya da bir davet gelecek',
-      hard: 'ilgini çeken biri beklediğin karşılığı vermeyecek',
+      soft: 'biri sana fark edeceğin kadar açık ilgi gösterebilir ya da bir davet gelebilir',
+      hard: 'ilgini çeken biri beklediğin karşılığı vermeyebilir',
     },
   },
   'Yeni ayrıldım': {
     venus: {
-      soft: 'ayrılığı bir süre unutturan bir davet ya da sohbet olacak',
-      hard: 'eski ilişkini hatırlatan bir şey canını sıkacak',
+      soft: 'ayrılığı bir süre unutturan bir davet ya da sohbet olabilir',
+      hard: 'eski ilişkini hatırlatan bir şey canını sıkabilir',
     },
   },
 };
@@ -484,40 +484,40 @@ const LOVE_LINES: Record<string, Lines> = {
 const WORK_LINES: Record<string, Lines> = {
   'Kendi işim var': {
     mc: {
-      soft: 'işine yeni bir müşteri, sipariş ya da tavsiye gelecek',
-      hard: 'bir müşteri ya da ödeme seni sıkıştıracak',
+      soft: 'işine yeni bir müşteri, sipariş ya da tavsiye gelebilir',
+      hard: 'bir müşteri ya da ödeme seni sıkıştırabilir',
     },
   },
   Öğrenciyim: {
     mc: {
       area: 'Okul',
-      soft: 'okulda ya da derste emeğinin karşılığını göreceksin',
-      hard: 'bir ders, sınav ya da hoca yüzünden üzerindeki baskı artacak',
+      soft: 'okulda ya da derste emeğinin karşılığını görebilirsin',
+      hard: 'bir ders, sınav ya da hoca yüzünden üzerindeki baskı artabilir',
     },
     saturn: {
-      soft: 'zorlandığın bir ders ya da ödev sonunda yerine oturacak',
-      hard: 'biriken bir ders ya da ödev gözünü korkutacak',
+      soft: 'zorlandığın bir ders ya da ödev sonunda yerine oturabilir',
+      hard: 'biriken bir ders ya da ödev gözünü korkutabilir',
     },
   },
   'İş arıyorum': {
     mc: {
       area: 'İş arayışın',
-      soft: 'iş arayışında yeni bir ilan, görüşme ya da cevap çıkacak',
-      hard: 'bir başvurundan beklediğin cevap gecikecek',
+      soft: 'iş arayışında yeni bir ilan, görüşme ya da cevap çıkabilir',
+      hard: 'bir başvurundan beklediğin cevap gecikebilir',
     },
   },
   'Ev ve aileyle ilgileniyorum': {
     mc: {
       area: 'Emeğin',
-      soft: 'evde yaptığın bir iş için içten bir teşekkür duyacaksın',
-      hard: 'evdeki yükün fark edilmemesi canını sıkacak',
+      soft: 'evde yaptığın bir iş için içten bir teşekkür duyabilirsin',
+      hard: 'evdeki yükün fark edilmemesi canını sıkabilir',
     },
   },
   Emekliyim: {
     mc: {
       area: 'Emeğin',
-      soft: 'biri tecrübene güvenip sana danışacak',
-      hard: 'yapmak istediğin bir iş beklediğinden uzun sürecek',
+      soft: 'biri tecrübene güvenip sana danışabilir',
+      hard: 'yapmak istediğin bir iş beklediğinden uzun sürebilir',
     },
   },
 };
@@ -525,34 +525,34 @@ const WORK_LINES: Record<string, Lines> = {
 const HOME_LINES: Record<string, Lines> = {
   Ailemle: {
     moon: {
-      soft: 'evde ailenden biriyle uzun zamandır olmayan rahat bir an yaşanacak',
-      hard: 'evde ailenden biriyle küçük bir konu büyüyecek',
+      soft: 'evde ailenden biriyle uzun zamandır olmayan rahat bir an yaşanabilir',
+      hard: 'evde ailenden biriyle küçük bir konu büyüyebilir',
     },
   },
   'Eşim ya da sevgilimle': {
     moon: {
-      soft: 'evde sevdiğin kişiyle aranız belirgin biçimde yumuşayacak',
-      hard: 'evde sevdiğin kişiyle küçük bir konu büyüyecek',
+      soft: 'evde sevdiğin kişiyle aranız belirgin biçimde yumuşayabilir',
+      hard: 'evde sevdiğin kişiyle küçük bir konu büyüyebilir',
     },
   },
   Yalnız: {
     moon: {
-      soft: 'özlediğin biri arayacak ya da kapını çalacak',
-      hard: 'evin sessizliği akşam sana ağır gelecek',
+      soft: 'özlediğin biri arayabilir ya da kapını çalabilir',
+      hard: 'evin sessizliği akşam sana ağır gelebilir',
     },
   },
   'Ev arkadaşımla': {
     moon: {
-      soft: 'ev arkadaşınla güzel bir sohbet günü toparlayacak',
-      hard: 'ev arkadaşınla ortak bir iş yüzünden aranız gerilecek',
+      soft: 'ev arkadaşınla güzel bir sohbet günü toparlayabilir',
+      hard: 'ev arkadaşınla ortak bir iş yüzünden aranız gerilebilir',
     },
   },
 };
 
 const KIDS_LINES: Lines = {
   moon: {
-    soft: 'çocuğunla gününü güzelleştiren bir an yaşayacaksın',
-    hard: 'çocuğunla ilgili küçük bir telaş düzenini bozacak',
+    soft: 'çocuğunla gününü güzelleştiren bir an yaşayabilirsin',
+    hard: 'çocuğunla ilgili küçük bir telaş düzenini bozabilir',
   },
 };
 
