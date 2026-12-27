@@ -14,6 +14,8 @@ export interface LifeCycle {
   basis: string;
   plain: string;
   advice: string;
+  /** Where it lands in this person's chart, and when it last came round. */
+  personal: string;
   /** Every pass; a planet that turns back can make three. */
   dates: Date[];
   age: number;
@@ -88,7 +90,7 @@ function passes(planet: Slow, natal: number, angle: number, birthMs: number, [fr
 
 const aspectName = (angle: number) => (angle === 0 ? 'kavuşum' : Math.abs(angle) === 90 ? 'kare' : 'karşıt');
 
-const cache = new Map<string, Omit<LifeCycle, 'state'>[]>();
+const cache = new Map<string, Omit<LifeCycle, 'state' | 'personal'>[]>();
 
 const GENERATION: Record<'uranus' | 'neptune' | 'pluto', { about: string; bySign: Record<ZodiacSignId, string> }> = {
   uranus: {
@@ -174,7 +176,13 @@ export function buildLifeCycles(input: BirthInput, chart: WesternChartResult, no
   const cycles = found.map<LifeCycle>((c) => {
     const start = c.dates[0].getTime() - margin;
     const end = c.dates[c.dates.length - 1].getTime() + margin;
-    return { ...c, state: now.getTime() < start ? 'next' : now.getTime() > end ? 'past' : 'now' };
+    const planet = chart.planets.find((p) => p.nameTr === c.planetTr)!;
+    const before = c.id.startsWith('j') ? found!.find((x) => x.id === `j${Number(c.id.slice(1)) - 1}`) : undefined;
+    const personal = [
+      !timeUnknown && `Sende bu dönem en çok ${HOUSE_AREA[planet.house]} konusunda hissedilir.`,
+      before && `Bir önceki ${before.dates[0].getFullYear()} yılındaydı. O yıl başlayanları hatırla.`,
+    ].filter(Boolean).join(' ');
+    return { ...c, personal, state: now.getTime() < start ? 'next' : now.getTime() > end ? 'past' : 'now' };
   });
   return {
     cycles,
@@ -186,7 +194,7 @@ export function buildLifeCycles(input: BirthInput, chart: WesternChartResult, no
 }
 
 export function describeCyclesForAi(r: LifeCyclesReport): string {
-  const line = (c: LifeCycle) => `${c.title} (${c.age} yaş, ${c.dates.map((d) => d.toISOString().slice(0, 10)).join(', ')}): ${c.basis}`;
+  const line = (c: LifeCycle) => `${c.title} (${c.age} yaş, ${c.dates.map((d) => d.toISOString().slice(0, 10)).join(', ')}): ${c.basis}. ${c.personal}`;
   return [
     'YAŞAM DÖNGÜLERİ (hesaplanmış):',
     r.current ? `- Şu an: ${line(r.current)}` : '- Şu an tam bir döngünün içinde değil.',
