@@ -287,3 +287,22 @@ button, a, input, select, summary {
     break-inside: avoid;
   }
 }
+
+/* Names over the 3D chart: gold for the birth chart, sea green for the sky of the chosen day. */
+.chart3d-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  white-space: nowrap;
+  will-change: transform;
+  transition: opacity 0.25s;
+  text-shadow: 0 0 4px #050912, 0 0 8px #050912, 0 1px 2px #050912;
+}
+.chart3d-label-natal { color: #f8e6b4; }
+.chart3d-label-lit { color: #fff8e3; font-size: 14px; }
+.chart3d-label-sky { color: #7fd6cb; }
+.chart3d-label-partner { color: #f0b088; }
+.chart3d-label-angle { color: #f2d680; }

@@ -1,4 +1,5 @@
-import React, { lazy, Suspense, useState, useMemo, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
   AspectData,
@@ -23,6 +24,10 @@ import { TarotCardVisual } from './TarotCardVisual';
 import { SynastryNarrativeReport } from '../services/fortuneNarrativeEngine';
 import { playAstrolabeTick, playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
+import { MONTH_REACH, contactsAt, getMonthCycle } from '../services/analysis/monthCycles';
+import { spreadMarkers } from '../services/analysis/spreadMarkers';
+import { punchOf } from '../services/analysis/punch';
+import { MonthCycleCard, MonthPicker } from './MonthCycle';
 
 interface FortuneTellerStageProps {
   dossier: FortuneDossier;
@@ -33,6 +38,8 @@ interface FortuneTellerStageProps {
   activeSynastry?: SynastryNarrativeReport | null;
   isThinking: boolean;
   isSpeaking: boolean;
+  /** The chart belongs to a person: opens in 3D and reads the month, unlike the sky of the start screen. */
+  readsPerson?: boolean;
   onAskAboutPlacement: (promptText: string, horizon?: OracleTimeHorizon) => void;
   onTouchOrb: () => void;
   onStopSpeaking: () => void;
@@ -107,7 +114,12 @@ const TRANSIT_META: { id: PlanetId; nameTr: string; glyph: string }[] = [
   { id: 'mars', nameTr: 'Mars', glyph: '♂' },
   { id: 'jupiter', nameTr: 'Jüpiter', glyph: '♃' },
   { id: 'saturn', nameTr: 'Satürn', glyph: '♄' },
+  { id: 'uranus', nameTr: 'Uranüs', glyph: '♅' },
+  { id: 'neptune', nameTr: 'Neptün', glyph: '♆' },
+  { id: 'pluto', nameTr: 'Plüton', glyph: '♇' },
 ];
+
+const TRANSIT_GAP = 7;
 
 const HORIZON_DEFAULT_HOUSES: Record<OracleTimeHorizon, number[]> = {
   overview: [1, 10],
@@ -182,18 +194,20 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
   activeSynastry,
   isThinking,
   isSpeaking,
+  readsPerson = false,
   onAskAboutPlacement,
   onTouchOrb,
   onStopSpeaking,
 }) => {
   const shouldReduceMotion = useReducedMotion();
-  const [stageMode, setStageMode] = useState<'wheel' | 'mirror' | 'portrait'>('wheel');
+  const [stageMode, setStageMode] = useState<'wheel' | 'mirror' | 'portrait'>(readsPerson ? 'mirror' : 'wheel');
   const [showTransitLayer, setShowTransitLayer] = useState(true);
   const [showHousesLayer, setShowHousesLayer] = useState(true);
   const [aspectFilter, setAspectFilter] = useState<'all' | 'Uyumlu' | 'Zorlayıcı'>('all');
 
-  // Time-Scrubber offset in days (-365 to +365)
-  const [dayOffset, setDayOffset] = useState(0);
+  // The month being read, and the day of it whose sky is drawn
+  const [monthOffset, setMonthOffset] = useState(0);
+  const [skyDate, setSkyDate] = useState(() => new Date());
   const [isPlayingTime, setIsPlayingTime] = useState(false);
 
   // Interactive Selection for Bottom Sheet
@@ -202,41 +216,56 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
   const [selectedHouseNum, setSelectedHouseNum] = useState<number | null>(null);
   const [selectedAspect, setSelectedAspect] = useState<AspectData | null>(null);
 
+  const stageRef = useRef<HTMLDivElement>(null);
   const [portraitError, setPortraitError] = useState(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const [inspectedTableCard, setInspectedTableCard] = useState<DrawnCardState | null>(null);
 
-  // Real-time animated sky playback when Play is pressed
+  const now = new Date();
+  const month = useMemo(() => getMonthCycle(dossier, monthOffset), [dossier, monthOffset]);
+  const daysInMonth = new Date(month.start.getFullYear(), month.start.getMonth() + 1, 0).getDate();
+  const isToday = skyDate.toDateString() === now.toDateString();
+
+  const pickDay = (date: Date) => {
+    setIsPlayingTime(false);
+    setSkyDate(date);
+  };
+
+  /** A month opens on the day its cycle peaks, so the chart shows what the text tells. */
+  const pickMonth = (offset: number) => {
+    playAstrolabeTick('house');
+    setMonthOffset(offset);
+    const next = getMonthCycle(dossier, offset);
+    const peak = next.lead?.exact.find((d) => d >= next.start && d < next.end);
+    pickDay(offset === 0 ? new Date() : peak ?? next.days[0]?.date ?? new Date(next.start.getTime() + 14 * 86400000));
+  };
+
+  // Lets the days run; the sky and the text follow from month to month.
   useEffect(() => {
     if (!isPlayingTime) return;
     const timer = window.setInterval(() => {
-      setDayOffset((prev) => (prev >= 365 ? -365 : prev + 2));
-    }, 120);
+      const next = new Date(skyDate.getFullYear(), skyDate.getMonth(), skyDate.getDate() + 1, 12);
+      const today = new Date();
+      const offset = (next.getFullYear() - today.getFullYear()) * 12 + next.getMonth() - today.getMonth();
+      if (offset > MONTH_REACH) setIsPlayingTime(false);
+      else {
+        setSkyDate(next);
+        setMonthOffset(offset);
+      }
+    }, 180);
     return () => window.clearInterval(timer);
-  }, [isPlayingTime]);
+  }, [isPlayingTime, skyDate]);
 
-  const scrubbedDate = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + dayOffset);
-    return d;
-  }, [dayOffset]);
-
-  const scrubbedDateLabel = useMemo(() => {
-    return scrubbedDate.toLocaleDateString('tr-TR', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
-  }, [scrubbedDate]);
+  const scrubbedDateLabel = skyDate.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short', year: 'numeric' });
 
   // Real Astronomical Transit Calculation for ANY scrubbed date!
   const scrubbedTransits = useMemo<TransitBody[]>(() => {
     const jd = calculateJulianDay(
-      scrubbedDate.getUTCFullYear(),
-      scrubbedDate.getUTCMonth() + 1,
-      scrubbedDate.getUTCDate(),
-      scrubbedDate.getUTCHours(),
-      scrubbedDate.getUTCMinutes()
+      skyDate.getUTCFullYear(),
+      skyDate.getUTCMonth() + 1,
+      skyDate.getUTCDate(),
+      skyDate.getUTCHours(),
+      skyDate.getUTCMinutes()
     );
     const ayan = calculateAyanamsa(jd, 'lahiri').value;
     const rawMap = calculatePlanetaryPositions(jd, ayan);
@@ -259,7 +288,18 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
         isRetrograde: Boolean(pos?.isRetrograde),
       };
     });
-  }, [scrubbedDate]);
+  }, [skyDate]);
+
+  /** The closest contact between that day's sky and the birth chart, in one sentence. */
+  const touching = useMemo(() => {
+    if (activeSynastry) return '';
+    const [closest] = contactsAt(scrubbedTransits.map((t) => ({ id: t.id, longitude: t.tropicalLongitude })), dossier);
+    if (!closest) return 'Bu gün gökyüzü haritana sıkı bir açı yapmıyor.';
+    const { topic, what } = punchOf({ transitId: closest.skyId, natalId: closest.natalId, kind: closest.kind });
+    return `${TRANSIT_META.find((t) => t.id === closest.skyId)!.nameTr} etkisi en yakın. ${topic}: ${what}`;
+  }, [activeSynastry, dossier, scrubbedTransits]);
+
+  const transitMarkers = useMemo(() => spreadMarkers(scrubbedTransits.map((t) => t.tropicalLongitude), TRANSIT_GAP), [scrubbedTransits]);
 
   const { westernChart, vedicChart, houseStrengths } = dossier;
   const ascLon = westernChart.ascendant.tropicalLongitude;
@@ -383,11 +423,267 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
     selectedPlanet || selectedTransit || selectedAspect || (inspectedHouseInfo && selectedHouseCusp)
   );
 
+  // With a second person on the stage, the outer ring shows their planets instead of a day's sky.
+  const showsTime = stageMode === 'wheel' || (stageMode === 'mirror' && (webglUnsupported || !activeSynastry));
+
   const cx = 250;
   const cy = 250;
 
+  // On a phone the sheet leaves the panel: its blur would pin the sheet to the panel, not the screen.
+  const isWide = window.matchMedia('(min-width: 1024px)').matches;
+  const sheet = (
+      <AnimatePresence>
+        {hasSheet && (
+          <>
+            {/* Backdrop (mobile only) */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={clearSelection}
+              className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
+            />
+
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+              className="fixed lg:static inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-auto z-50 rounded-t-3xl lg:rounded-none border-t border-[#D4AF37]/45 bg-[#081318]/95 backdrop-blur-2xl p-4 sm:p-5 space-y-3 shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
+            >
+              {/* Mobile Drag Handle */}
+              <div className="lg:hidden w-10 h-1 rounded-full bg-[#D4AF37]/40 mx-auto -mt-1 mb-1" />
+
+              {selectedPlanet && (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0] flex items-center gap-2">
+                        <span className="text-[#F2D680]">{selectedPlanet.glyph}</span>
+                        <span>
+                          {selectedPlanet.nameTr} · {selectedPlanet.tropicalSign.nameTr}
+                        </span>
+                      </h3>
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
+                        {formatDegree(selectedPlanet.tropicalDegreeInSign, selectedPlanet.tropicalMinutes)} · {selectedPlanet.house}. Ev ({HOUSE_SHORT_TITLES[selectedPlanet.house]}) · {selectedPlanet.dignity}
+                        {selectedPlanet.isRetrograde ? ' · Retro ℞' : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      aria-label="Kapat"
+                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
+                    {PLANET_PLAIN_ROLE[selectedPlanet.id] || ''} Şu an hayatında en çok{' '}
+                    <strong className="text-[#F2D680]">
+                      {HOUSE_SHORT_TITLES[selectedPlanet.house]} ({selectedPlanet.house}. Ev)
+                    </strong>{' '}
+                    konularını tetikliyor.
+                  </p>
+
+                  {selectedPlanetAspects.length > 0 && (
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-[#B9B2A0]">
+                      {selectedPlanetAspects.map((asp, i) => {
+                        const other = asp.planet1.id === selectedPlanet.id ? asp.planet2 : asp.planet1;
+                        return (
+                          <button
+                            key={i}
+                            type="button"
+                            onClick={() => handleSelectAspect(asp)}
+                            className="hover:text-[#F2D680] cursor-pointer underline-offset-2 hover:underline"
+                          >
+                            <span className={asp.nature === 'Zorlayıcı' ? 'text-[#DB7F45]' : 'text-[#2AA39A]'}>
+                              {asp.symbol}
+                            </span>{' '}
+                            {other.nameTr} ({asp.orb.toFixed(1)}°)
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={() => {
+                      playOrbChime();
+                      onAskAboutPlacement(
+                        `${formatDegree(selectedPlanet.tropicalDegreeInSign, selectedPlanet.tropicalMinutes)} ${selectedPlanet.tropicalSign.nameTr} ve ${selectedPlanet.house}. evde duran ${selectedPlanet.nameTr} (${selectedPlanet.dignity}) yerleşimim gerçek hayatımda ne getirir? Net, kısa söyle.`
+                      );
+                      clearSelection();
+                    }}
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer transition-colors"
+                  >
+                    Bu Yerleşimi Müneccime’ye Sor
+                  </button>
+                </>
+              )}
+
+              {selectedTransit && (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-retro text-base font-bold text-[#7FD6CB] flex items-center gap-2">
+                        <span>{selectedTransit.glyph}</span>
+                        <span>
+                          Canlı Transit · {selectedTransit.nameTr}
+                        </span>
+                      </h3>
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
+                        {scrubbedDateLabel} · {formatDegree(selectedTransit.degInSign, selectedTransit.min)} {selectedTransit.signTr}
+                        {selectedTransit.isRetrograde ? ' · Retro ℞' : ' · Düz Seyir'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      aria-label="Kapat"
+                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
+                    {scrubbedDateLabel} tarihinde {selectedTransit.nameTr}, {selectedTransit.signTr} burcunda{' '}
+                    {selectedTransit.isRetrograde
+                      ? 'geri harekette olacak; bu alanda eski hesaplar ve gecikmeler öne çıkar.'
+                      : 'ileri harekette olacak; kararlar daha hızlı somutlaşır.'}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={() => {
+                      playOrbChime();
+                      onAskAboutPlacement(
+                        `${scrubbedDateLabel} tarihindeki ${selectedTransit.nameTr} ${selectedTransit.signTr} (${selectedTransit.isRetrograde ? 'Retro' : 'Düz'}) geçişi doğum haritamı nasıl etkiler? Kısa ve net tahmin ver.`,
+                        'future'
+                      );
+                      clearSelection();
+                    }}
+                    className="w-full h-10 rounded-xl bg-[#2AA39A] hover:bg-[#2AA39A] text-[#060A0E] text-[13px] font-bold cursor-pointer"
+                  >
+                    Bu Transit Tarihini Yorumlat
+                  </button>
+                </>
+              )}
+
+              {selectedAspect && (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
+                        <span className={selectedAspect.nature === 'Zorlayıcı' ? 'text-[#DB7F45]' : 'text-[#2AA39A]'}>
+                          {selectedAspect.symbol}
+                        </span>{' '}
+                        {selectedAspect.planet1.nameTr} – {selectedAspect.planet2.nameTr} ({selectedAspect.typeTr})
+                      </h3>
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
+                        Keskinlik (Orb): {selectedAspect.orb.toFixed(2)}° · {selectedAspect.nature}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      aria-label="Kapat"
+                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
+                    {selectedAspect.nature === 'Zorlayıcı'
+                      ? `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini zorluyor; burada iç çatışma, sabırsızlık ve ani kopma riski yüksektir.`
+                      : `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini destekliyor; doğru hamlede doğal akış ve fırsat getirir.`}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={() => {
+                      playOrbChime();
+                      onAskAboutPlacement(
+                        `Haritamdaki ${selectedAspect.planet1.nameTr} ${selectedAspect.typeTr} ${selectedAspect.planet2.nameTr} (orb ${selectedAspect.orb.toFixed(1)}°) açısının hayatımdaki somut karşılığı nedir? Kısa söyle.`
+                      );
+                      clearSelection();
+                    }}
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
+                  >
+                    Bu Açıyı Müneccime’ye Sor
+                  </button>
+                </>
+              )}
+
+              {inspectedHouseInfo && selectedHouseCusp && (
+                <>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
+                        {selectedHouseCusp.house}. Ev · {HOUSE_SHORT_TITLES[selectedHouseCusp.house]}
+                      </h3>
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
+                        Kapı: {formatDegree(selectedHouseCusp.degreeInSign, selectedHouseCusp.minutes)} {selectedHouseCusp.sign.nameTr} ·{' '}
+                        {inspectedHouseInfo.band}
+                        {selectedHouseKp ? ` · KP ${selectedHouseKp.starLord}/${selectedHouseKp.subLord}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={clearSelection}
+                      aria-label="Kapat"
+                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
+                    {HOUSE_PLAIN_MEANINGS[selectedHouseCusp.house]}
+                  </p>
+
+                  {planetsInSelectedHouse.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {planetsInSelectedHouse.map((pl) => (
+                        <button
+                          key={pl.id}
+                          type="button"
+                          onClick={() => handleSelectPlanet(pl)}
+                          className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/14 border border-[#D4AF37]/30 text-[13px] font-semibold text-[#F2D680] cursor-pointer"
+                        >
+                          {pl.glyph} {pl.nameTr}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={isThinking}
+                    onClick={() => {
+                      playOrbChime();
+                      onAskAboutPlacement(
+                        `${selectedHouseCusp.house}. evim (${HOUSE_SHORT_TITLES[selectedHouseCusp.house]}) ${selectedHouseCusp.sign.nameTr} burcunda ve "${inspectedHouseInfo.band}" görünüyor. Somut olarak ne beklemeliyim?`
+                      );
+                      clearSelection();
+                    }}
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
+                  >
+                    Bu Evi Müneccime’ye Sor
+                  </button>
+                </>
+              )}
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+  );
+
   return (
-    <div className="glass-panel sm:rounded-2xl overflow-hidden flex flex-col">
+    <div ref={stageRef} className="glass-panel sm:rounded-2xl overflow-hidden flex flex-col scroll-mt-20">
       {/* Compact Header & Stage Mode Selector */}
       <div className="px-3 sm:px-4 py-3 border-b border-[#D4AF37]/16 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
@@ -446,7 +742,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 }}
                 className={`h-10 px-3.5 rounded-full text-[13px] font-semibold border cursor-pointer transition-colors ${
                   showTransitLayer
-                    ? 'bg-[#10B981]/20 text-[#6EE7B7] border-[#34D399]/50'
+                    ? 'bg-[#2AA39A]/20 text-[#7FD6CB] border-[#2AA39A]/50'
                     : 'bg-transparent text-[#7F878B] border-[#D4AF37]/15'
                 }`}
               >
@@ -494,9 +790,14 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               ))}
             </div>
           </div>
+        </div>
+      )}
 
-          {/* Interactive Real-Time Sky Time-Scrubber */}
-          <div className="flex items-center gap-2">
+      {/* Month and day of the sky, shared by the wheel and the 3D chart */}
+      {showsTime && (
+        <div className="px-3 sm:px-4 py-3 border-b border-[#D4AF37]/12 bg-[#060C12]/65 space-y-2">
+          <MonthPicker value={monthOffset} onChange={pickMonth} />
+          <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => {
@@ -504,44 +805,32 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 setIsPlayingTime((v) => !v);
               }}
               aria-label={isPlayingTime ? 'Zaman akışını durdur' : 'Zaman akışını başlat'}
-              className="w-10 h-10 rounded-full bg-[#D4AF37]/18 border border-[#D4AF37]/45 text-[#F2D680] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#D4AF37] hover:text-[#060A0E] transition-colors"
+              className="w-11 h-11 rounded-full bg-[#D4AF37]/18 border border-[#D4AF37]/45 text-[#F2D680] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#D4AF37] hover:text-[#060A0E] transition-colors"
             >
               {isPlayingTime ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
-
             <input
               type="range"
-              min={-365}
-              max={365}
+              min={1}
+              max={daysInMonth}
               step={1}
-              value={dayOffset}
-              onChange={(e) => {
-                setIsPlayingTime(false);
-                setDayOffset(Number(e.target.value));
-              }}
-              aria-label="Gökyüzü zaman kaydırıcısı"
-              className="cosmic-slider flex-1 cursor-pointer"
+              value={skyDate.getDate()}
+              onChange={(e) => pickDay(new Date(month.start.getFullYear(), month.start.getMonth(), Number(e.target.value), 12))}
+              aria-label="Ayın günü"
+              aria-valuetext={scrubbedDateLabel}
+              className="cosmic-slider flex-1 min-w-0 cursor-pointer"
             />
-
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="font-mono text-[13px] text-[#F2D680] font-semibold whitespace-nowrap">
-                {scrubbedDateLabel}
-              </span>
-              {dayOffset !== 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticTick();
-                    setIsPlayingTime(false);
-                    setDayOffset(0);
-                  }}
-                  title="Bugüne Dön"
-                  className="w-10 h-10 flex items-center justify-center text-[#6EE7B7] hover:text-[#F4EFE0] cursor-pointer" aria-label="Bugüne dön"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            <span className="text-sm text-[#F2D680] font-semibold whitespace-nowrap tabular-nums">{isToday ? 'Bugün' : scrubbedDateLabel}</span>
+            {!isToday && (
+              <button
+                type="button"
+                onClick={() => pickMonth(0)}
+                className="w-11 h-11 -mx-2 flex items-center justify-center text-[#7FD6CB] hover:text-[#F4EFE0] cursor-pointer"
+                aria-label="Bugüne dön"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
       )}
@@ -549,27 +838,47 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
       {/* Main Stage Area */}
       {stageMode === 'mirror' && !webglUnsupported ? (
         <div className="relative bg-[#05090F] flex flex-col">
-          <div className="relative aspect-square w-full max-w-[460px] mx-auto overflow-hidden">
+          <div className="relative aspect-square lg:aspect-[8/7] w-full overflow-hidden">
             <Suspense
               fallback={
-                <div className="w-full h-full flex items-center justify-center text-[13px] text-[#9AA2A5]">
-                  3D gökyüzü yükleniyor…
+                <div className="w-full h-full flex items-center justify-center text-sm text-[#B9B2A0]">
+                  3D harita yükleniyor…
                 </div>
               }
             >
-            <Celestial3DStage
-              dossier={dossier}
-              horizon={horizon}
-              activeFocus={activeFocus}
-              activeSynastry={activeSynastry}
-              selectedPlanetId={selectedPlanet?.id || null}
-              selectedHouseNum={selectedHouseNum}
-              isThinking={isThinking}
-              onSelectPlanet={handleSelectPlanet}
-              onSelectHouse={handleSelectHouse}
-              onWebGLUnsupported={() => setWebglUnsupported(true)}
-            />
+              <Celestial3DStage
+                dossier={dossier}
+                activeSynastry={activeSynastry}
+                houseTitles={HOUSE_SHORT_TITLES}
+                highlightedPlanets={highlightedPlanetIds}
+                highlightedHouses={highlightedHouses}
+                date={skyDate}
+                month={month}
+                onSelectPlanet={handleSelectPlanet}
+                onSelectHouse={handleSelectHouse}
+                onSelectSkyPlanet={(id) => {
+                  const body = scrubbedTransits.find((t) => t.id === id);
+                  if (body) handleSelectTransit(body);
+                }}
+                onWebGLUnsupported={() => setWebglUnsupported(true)}
+              />
             </Suspense>
+          </div>
+          <div className="px-3.5 py-3 space-y-2">
+            {readsPerson && touching && <p className="text-[15px] leading-relaxed text-[#E5DFD0]">{touching}</p>}
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[#D8D2C2]">
+              <span className="text-[#F8E6B4]">● Doğum haritan</span>
+              {activeSynastry ? (
+                <span className="text-[#F0B088]">● {activeSynastry.personBName}</span>
+              ) : (
+                <span className="text-[#7FD6CB]">● Seçtiğin günün gökyüzü</span>
+              )}
+              <span>Işık çizgisi: birbirine dokunan iki gezegen</span>
+            </p>
+            <p className="text-xs text-[#9AA2A5]">
+              Gezegen yüzeyleri:{' '}
+              <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noreferrer" className="underline underline-offset-2">Solar System Scope</a>, CC BY 4.0
+            </p>
           </div>
         </div>
       ) : stageMode === 'portrait' ? (
@@ -735,9 +1044,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   const fillColor = isSel
                     ? 'rgba(212, 175, 55, 0.26)'
                     : isAct
-                    ? 'rgba(16, 185, 129, 0.14)'
+                    ? 'rgba(42, 163, 154, 0.14)'
                     : isFragile
-                    ? 'rgba(251, 113, 133, 0.08)'
+                    ? 'rgba(219, 127, 69, 0.08)'
                     : 'rgba(10, 18, 26, 0.42)';
 
                   const spokeOuter = polarToCartesian(cx, cy, 204, a1);
@@ -772,7 +1081,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                         dominantBaseline="central"
                         fontSize="13"
                         fontWeight={isSel || isAct ? '700' : '500'}
-                        fill={isSel ? '#FFF4CC' : isAct ? '#F2D680' : isFragile ? '#FDA4AF' : '#C3C9D4'}
+                        fill={isSel ? '#FFF4CC' : isAct ? '#F2D680' : isFragile ? '#F0B088' : '#C3C9D4'}
                       >
                         {HOUSE_SHORT_TITLES[cusp.house]}
                       </text>
@@ -808,9 +1117,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
 
                 const strokeColor =
                   asp.nature === 'Zorlayıcı'
-                    ? '#FB7185'
+                    ? '#DB7F45'
                     : asp.nature === 'Uyumlu'
-                    ? '#34D399'
+                    ? '#2AA39A'
                     : '#F2D680';
 
                 return (
@@ -855,13 +1164,14 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 {dossier.isTimeApproximate ? dossier.sunSignTr : dossier.ascendantSignTr}
               </text>
               <text x={cx} y={cy + 16} textAnchor="middle" fontSize="12" fill="#F2D680" fontWeight="600">
-                {dayOffset === 0 ? 'bugün' : dayOffset > 0 ? `+${dayOffset}g` : `${dayOffset}g`}
+                {isToday ? 'bugün' : skyDate.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })}
               </text>
 
               {/* Outer Dynamic Time-Scrubbed Transit Planets */}
               {showTransitLayer &&
-                scrubbedTransits.map((tr) => {
-                  const pt = polarToCartesian(cx, cy, 220, lonToSvgAngle(tr.tropicalLongitude));
+                scrubbedTransits.map((tr, i) => {
+                  const pt = polarToCartesian(cx, cy, 220, lonToSvgAngle(transitMarkers[i]));
+                  const exact = polarToCartesian(cx, cy, 204, lonToSvgAngle(tr.tropicalLongitude));
                   const isSel = selectedTransit?.id === tr.id;
                   return (
                     <g
@@ -869,12 +1179,13 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       onClick={() => handleSelectTransit(tr)}
                       className="cursor-pointer"
                     >
+                      <line x1={pt.x} y1={pt.y} x2={exact.x} y2={exact.y} stroke={tr.isRetrograde ? '#DB7F45' : '#2AA39A'} strokeWidth="1" />
                       <circle
                         cx={pt.x}
                         cy={pt.y}
                         r={isSel ? 14 : 12}
                         fill={isSel ? '#065F46' : '#081716'}
-                        stroke={tr.isRetrograde ? '#FB7185' : '#34D399'}
+                        stroke={tr.isRetrograde ? '#DB7F45' : '#2AA39A'}
                         strokeWidth={isSel ? 1.7 : 1}
                       />
                       <text
@@ -883,7 +1194,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                         textAnchor="middle"
                         dominantBaseline="central"
                         fontSize="15"
-                        fill={tr.isRetrograde ? '#FDA4AF' : '#6EE7B7'}
+                        fill={tr.isRetrograde ? '#F0B088' : '#7FD6CB'}
                       >
                         {`${tr.glyph}\uFE0E`}
                       </text>
@@ -912,7 +1223,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       cy={pt.y}
                       r={isSel ? 17 : isAct ? 15 : 13.5}
                       fill={isSel ? '#D4AF37' : isAct ? '#132422' : '#0B1218'}
-                      stroke={isSel ? '#FFF4CC' : isTroubled ? '#FB7185' : '#D4AF37'}
+                      stroke={isSel ? '#FFF4CC' : isTroubled ? '#DB7F45' : '#D4AF37'}
                       strokeWidth={isSel ? 1.9 : 1.1}
                     />
                     <text
@@ -921,7 +1232,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       textAnchor="middle"
                       dominantBaseline="central"
                       fontSize={isSel ? '19' : '17'}
-                      fill={isSel ? '#060A0E' : isTroubled ? '#FDA4AF' : '#F4EFE0'}
+                      fill={isSel ? '#060A0E' : isTroubled ? '#F0B088' : '#F4EFE0'}
                     >
                       {`${planet.glyph}\uFE0E`}
                     </text>
@@ -945,10 +1256,10 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[13px] text-[#9AA2A5] py-1.5">
-            <span className="text-[#34D399]">― Uyumlu</span>
-            <span className="text-[#FB7185]">-- Zorlayıcı</span>
+            <span className="text-[#2AA39A]">― Uyumlu</span>
+            <span className="text-[#DB7F45]">-- Zorlayıcı</span>
             <span className="text-[#F2D680]">● Natal</span>
-            <span className="text-[#6EE7B7]">● Transit ({scrubbedDateLabel})</span>
+            <span className="text-[#7FD6CB]">● Transit ({scrubbedDateLabel})</span>
           </div>
         </div>
       )}
@@ -965,7 +1276,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
           <button
             type="button"
             onClick={onStopSpeaking}
-            className="h-11 px-3 rounded-lg bg-[#FB7185] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
+            className="h-11 px-3 rounded-lg bg-[#DB7F45] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
           >
             <VolumeX className="w-3.5 h-3.5" />
             <span>Sustur</span>
@@ -986,254 +1297,23 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
       </div>
 
       {/* Interactive Slide-Up Glassmorphic Bottom Sheet (Planet / House / Aspect / Transit) */}
-      <AnimatePresence>
-        {hasSheet && (
-          <>
-            {/* Backdrop (mobile only) */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={clearSelection}
-              className="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[2px]"
-            />
+      {isWide ? sheet : createPortal(sheet, document.body)}
 
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="fixed lg:static inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-auto z-50 rounded-t-3xl lg:rounded-none border-t border-[#D4AF37]/45 bg-[#081318]/95 backdrop-blur-2xl p-4 sm:p-5 space-y-3 shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
-            >
-              {/* Mobile Drag Handle */}
-              <div className="lg:hidden w-10 h-1 rounded-full bg-[#D4AF37]/40 mx-auto -mt-1 mb-1" />
-
-              {selectedPlanet && (
-                <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="font-retro text-base font-bold text-[#F4EFE0] flex items-center gap-2">
-                        <span className="text-[#F2D680]">{selectedPlanet.glyph}</span>
-                        <span>
-                          {selectedPlanet.nameTr} · {selectedPlanet.tropicalSign.nameTr}
-                        </span>
-                      </h3>
-                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
-                        {formatDegree(selectedPlanet.tropicalDegreeInSign, selectedPlanet.tropicalMinutes)} · {selectedPlanet.house}. Ev ({HOUSE_SHORT_TITLES[selectedPlanet.house]}) · {selectedPlanet.dignity}
-                        {selectedPlanet.isRetrograde ? ' · Retro ℞' : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearSelection}
-                      aria-label="Kapat"
-                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
-                    {PLANET_PLAIN_ROLE[selectedPlanet.id] || ''} Şu an hayatında en çok{' '}
-                    <strong className="text-[#F2D680]">
-                      {HOUSE_SHORT_TITLES[selectedPlanet.house]} ({selectedPlanet.house}. Ev)
-                    </strong>{' '}
-                    konularını tetikliyor.
-                  </p>
-
-                  {selectedPlanetAspects.length > 0 && (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-[#B9B2A0]">
-                      {selectedPlanetAspects.map((asp, i) => {
-                        const other = asp.planet1.id === selectedPlanet.id ? asp.planet2 : asp.planet1;
-                        return (
-                          <button
-                            key={i}
-                            type="button"
-                            onClick={() => handleSelectAspect(asp)}
-                            className="hover:text-[#F2D680] cursor-pointer underline-offset-2 hover:underline"
-                          >
-                            <span className={asp.nature === 'Zorlayıcı' ? 'text-[#FB7185]' : 'text-[#34D399]'}>
-                              {asp.symbol}
-                            </span>{' '}
-                            {other.nameTr} ({asp.orb.toFixed(1)}°)
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={isThinking}
-                    onClick={() => {
-                      playOrbChime();
-                      onAskAboutPlacement(
-                        `${formatDegree(selectedPlanet.tropicalDegreeInSign, selectedPlanet.tropicalMinutes)} ${selectedPlanet.tropicalSign.nameTr} ve ${selectedPlanet.house}. evde duran ${selectedPlanet.nameTr} (${selectedPlanet.dignity}) yerleşimim gerçek hayatımda ne getirir? Net, kısa söyle.`
-                      );
-                      clearSelection();
-                    }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer transition-colors"
-                  >
-                    Bu Yerleşimi Müneccime’ye Sor
-                  </button>
-                </>
-              )}
-
-              {selectedTransit && (
-                <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-retro text-base font-bold text-[#6EE7B7] flex items-center gap-2">
-                        <span>{selectedTransit.glyph}</span>
-                        <span>
-                          Canlı Transit · {selectedTransit.nameTr}
-                        </span>
-                      </h3>
-                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
-                        {scrubbedDateLabel} · {formatDegree(selectedTransit.degInSign, selectedTransit.min)} {selectedTransit.signTr}
-                        {selectedTransit.isRetrograde ? ' · Retro ℞' : ' · Düz Seyir'}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearSelection}
-                      aria-label="Kapat"
-                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
-                    {scrubbedDateLabel} tarihinde {selectedTransit.nameTr}, {selectedTransit.signTr} burcunda{' '}
-                    {selectedTransit.isRetrograde
-                      ? 'geri harekette olacak; bu alanda eski hesaplar ve gecikmeler öne çıkar.'
-                      : 'ileri harekette olacak; kararlar daha hızlı somutlaşır.'}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={isThinking}
-                    onClick={() => {
-                      playOrbChime();
-                      onAskAboutPlacement(
-                        `${scrubbedDateLabel} tarihindeki ${selectedTransit.nameTr} ${selectedTransit.signTr} (${selectedTransit.isRetrograde ? 'Retro' : 'Düz'}) geçişi doğum haritamı nasıl etkiler? Kısa ve net tahmin ver.`,
-                        'future'
-                      );
-                      clearSelection();
-                    }}
-                    className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-[13px] font-bold cursor-pointer"
-                  >
-                    Bu Transit Tarihini Yorumlat
-                  </button>
-                </>
-              )}
-
-              {selectedAspect && (
-                <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
-                        <span className={selectedAspect.nature === 'Zorlayıcı' ? 'text-[#FB7185]' : 'text-[#34D399]'}>
-                          {selectedAspect.symbol}
-                        </span>{' '}
-                        {selectedAspect.planet1.nameTr} – {selectedAspect.planet2.nameTr} ({selectedAspect.typeTr})
-                      </h3>
-                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
-                        Keskinlik (Orb): {selectedAspect.orb.toFixed(2)}° · {selectedAspect.nature}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearSelection}
-                      aria-label="Kapat"
-                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
-                    {selectedAspect.nature === 'Zorlayıcı'
-                      ? `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini zorluyor; burada iç çatışma, sabırsızlık ve ani kopma riski yüksektir.`
-                      : `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini destekliyor; doğru hamlede doğal akış ve fırsat getirir.`}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={isThinking}
-                    onClick={() => {
-                      playOrbChime();
-                      onAskAboutPlacement(
-                        `Haritamdaki ${selectedAspect.planet1.nameTr} ${selectedAspect.typeTr} ${selectedAspect.planet2.nameTr} (orb ${selectedAspect.orb.toFixed(1)}°) açısının hayatımdaki somut karşılığı nedir? Kısa söyle.`
-                      );
-                      clearSelection();
-                    }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
-                  >
-                    Bu Açıyı Müneccime’ye Sor
-                  </button>
-                </>
-              )}
-
-              {inspectedHouseInfo && selectedHouseCusp && (
-                <>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
-                        {selectedHouseCusp.house}. Ev · {HOUSE_SHORT_TITLES[selectedHouseCusp.house]}
-                      </h3>
-                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
-                        Kapı: {formatDegree(selectedHouseCusp.degreeInSign, selectedHouseCusp.minutes)} {selectedHouseCusp.sign.nameTr} ·{' '}
-                        {inspectedHouseInfo.band}
-                        {selectedHouseKp ? ` · KP ${selectedHouseKp.starLord}/${selectedHouseKp.subLord}` : ''}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={clearSelection}
-                      aria-label="Kapat"
-                      className="p-1 text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
-                    {HOUSE_PLAIN_MEANINGS[selectedHouseCusp.house]}
-                  </p>
-
-                  {planetsInSelectedHouse.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
-                      {planetsInSelectedHouse.map((pl) => (
-                        <button
-                          key={pl.id}
-                          type="button"
-                          onClick={() => handleSelectPlanet(pl)}
-                          className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/14 border border-[#D4AF37]/30 text-[13px] font-semibold text-[#F2D680] cursor-pointer"
-                        >
-                          {pl.glyph} {pl.nameTr}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    disabled={isThinking}
-                    onClick={() => {
-                      playOrbChime();
-                      onAskAboutPlacement(
-                        `${selectedHouseCusp.house}. evim (${HOUSE_SHORT_TITLES[selectedHouseCusp.house]}) ${selectedHouseCusp.sign.nameTr} burcunda ve "${inspectedHouseInfo.band}" görünüyor. Somut olarak ne beklemeliyim?`
-                      );
-                      clearSelection();
-                    }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
-                  >
-                    Bu Evi Müneccime’ye Sor
-                  </button>
-                </>
-              )}
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      {readsPerson && showsTime && (
+        <div className="px-4 py-6 sm:px-5 border-t border-[#D4AF37]/14">
+          <MonthCycleCard
+            month={month}
+            dossier={dossier}
+            isThinking={isThinking}
+            onAsk={(question) => onAskAboutPlacement(question, 'future')}
+            onDay={(date) => {
+              hapticTick();
+              pickDay(date);
+              stageRef.current?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth', block: 'start' });
+            }}
+          />
+        </div>
+      )}
 
       {/* Zoomed Tarot Lightbox */}
       {inspectedTableCard && (

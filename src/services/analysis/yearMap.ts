@@ -113,7 +113,7 @@ const degrees = (n: number) => `${n.toFixed(1).replace('.', ',')}°`;
 const toneOf = (c: DatedContact): number =>
   c.kind === 'hard' ? -1 : c.kind === 'soft' ? 1 : HEAVY.includes(c.transitId) ? -0.6 : 0.6;
 
-function contactBasis(c: DatedContact): string {
+export function contactBasis(c: DatedContact): string {
   const who = {
     transit: `Gökyüzündeki ${c.transitTr}`,
     progression: `İlerletilmiş ${c.transitTr}`,

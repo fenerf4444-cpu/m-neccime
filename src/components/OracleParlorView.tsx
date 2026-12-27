@@ -738,6 +738,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
             <div className="lg:col-span-7">
               <FortuneTellerStage
+                readsPerson
                 dossier={dossier}
                 mood={mood}
                 horizon={horizon}

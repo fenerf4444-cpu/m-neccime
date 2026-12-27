@@ -8,6 +8,8 @@ import {
   TimeframeForecast,
   TimeframeForecastId,
 } from '../services/timeframeForecastEngine';
+import { getMonthCycle } from '../services/analysis/monthCycles';
+import { MonthCycleCard, MonthPicker } from './MonthCycle';
 import { buildDeepSynthesis } from '../services/deepSynthesisEngine';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { buildPersonAiMemory } from '../services/lifeProfileService';
@@ -99,6 +101,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
   );
 
   const [selectedId, setSelectedId] = useState<TimeframeForecastId>('today');
+  const [monthOffset, setMonthOffset] = useState(0);
   const [savedIds, setSavedIds] = useState<Record<string, boolean>>({});
 
   // Ayna Ayna Söyle Bana state
@@ -472,6 +475,18 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               )}
             </motion.div>
           )}
+        </div>
+      </section>
+
+      {/* ==================== MONTH BY MONTH ==================== */}
+      <section className="glass-panel sm:rounded-2xl overflow-hidden px-3 sm:px-4 py-5 space-y-5">
+        <div className="px-1 space-y-1">
+          <h2 className="font-retro text-[22px] font-semibold text-[#F4EFE0] leading-tight">Ay ay döngün</h2>
+          <p className="text-[15px] text-[#B9B2A0]">Bir ay seç. O ay haritanda ne döndüğünü gör.</p>
+        </div>
+        <MonthPicker value={monthOffset} onChange={setMonthOffset} />
+        <div className="px-1">
+          <MonthCycleCard month={getMonthCycle(dossier, monthOffset)} dossier={dossier} isThinking={isThinking} onAsk={onAskOracle} />
         </div>
       </section>
 
