@@ -65,7 +65,12 @@ export const RelationshipModule: React.FC<ModuleProps> = ({ input, people, actio
         <Section key={t.id} title={t.headline}>
           <p className="text-sm text-[#B9B2A0]">{t.label}</p>
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{t.plain}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#7FD6CB]">Ne yapabilirsiniz? </strong>{t.tip}</p>
+          <ul className="space-y-1.5 text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+            {[t.evidence.find((e) => e.tone > 0), t.evidence.find((e) => e.tone < 0)].map((e) => e && (
+              <li key={e.plain}><strong className={e.tone > 0 ? 'text-[#7FD6CB]' : 'text-[#F0B088]'}>{e.tone > 0 ? 'Kolay yan: ' : 'Dikkat: '}</strong>{e.plain}</li>
+            ))}
+          </ul>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#F2D680]">Ne yapabilirsiniz? </strong>{t.tip}</p>
           <div>
             <More label="Bu yorum neye dayanıyor?">
               {t.evidence.length > 0 ? (
