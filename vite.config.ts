@@ -127,7 +127,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*'],
+          globIgnores: ['assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
@@ -154,6 +154,15 @@ export default defineConfig(() => {
               options: {
                 cacheName: 'system-pictures',
                 expiration: { maxEntries: 14 },
+              },
+            },
+            {
+              // Surfaces of the 3D chart, fetched when it is first opened.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/planet-'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'planet-surfaces',
+                expiration: { maxEntries: 20 },
               },
             },
           ],
