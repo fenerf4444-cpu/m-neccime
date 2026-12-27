@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Layers, LayoutGrid, LucideIcon, MessageCircle, Orbit, Sun } from 'lucide-react';
+import { ChartSpline, LayoutGrid, LucideIcon, MessageCircle, Orbit, Sun } from 'lucide-react';
 import iconTodayImg from '../assets/optimized/collage_sun_tarot.webp';
 import iconOracleImg from '../assets/optimized/nav_icon_oracle.webp';
 import iconChartImg from '../assets/optimized/nav_icon_chart.webp';
-import iconTarotImg from '../assets/optimized/nav_icon_tarot.webp';
+import iconTarotImg from '../assets/optimized/collage_moon_tarot.webp';
 import iconAnalysisImg from '../assets/optimized/collage_oracle_muse.webp';
 import iconTimelineImg from '../assets/optimized/nav_icon_timeline.webp';
 import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
@@ -36,10 +36,10 @@ export interface WorkspaceTabDef {
 
 export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'today', desktopLabel: 'Bugün', mobileLabel: 'Bugün', imgSrc: iconTodayImg },
+  { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg },
   { id: 'chat', desktopLabel: 'Fal Odası', mobileLabel: 'Fal', imgSrc: iconOracleImg },
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
-  { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg },
-  { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg, line: 'Yılın, ilişkin, soruların' },
+  { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg, line: 'Kart seç, cevabını gör' },
   { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg, line: 'Bugün, bu hafta, bu yıl' },
   { id: 'systems', desktopLabel: '6 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg, line: 'Altı yoldan sen' },
   { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg, line: 'Haritan kime benziyor?' },
@@ -49,8 +49,8 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
 /** Always within reach of the thumb; the rest opens from "Keşfet". */
 const MAIN_TABS: { id: WorkspaceTabId; label: string; Icon: LucideIcon }[] = [
   { id: 'today', label: 'Bugün', Icon: Sun },
+  { id: 'analysis', label: 'Analiz', Icon: ChartSpline },
   { id: 'chat', label: 'Fal', Icon: MessageCircle },
-  { id: 'tarot', label: 'Tarot', Icon: Layers },
   { id: 'stage', label: 'Harita', Icon: Orbit },
 ];
 const MORE_TABS = PRIMARY_WORKSPACE_TABS.filter((t) => !MAIN_TABS.some((m) => m.id === t.id));

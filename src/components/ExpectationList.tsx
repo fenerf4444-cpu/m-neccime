@@ -9,8 +9,8 @@ export const OutcomeButtons: React.FC<{ entry: LoggedPrediction; onMark: MarkPre
   <div className="flex gap-2" role="group" aria-label={`${entry.area} tahmini tuttu mu?`}>
     {(
       [
-        ['yes', 'Oldu', Check, '#6EE7B7'],
-        ['no', 'Olmadı', X, '#FDA4AF'],
+        ['yes', 'Oldu', Check, '#7FD6CB'],
+        ['no', 'Olmadı', X, '#F0B088'],
       ] as const
     ).map(([result, label, Icon, color]) => (
       <button
@@ -64,7 +64,7 @@ export const ExpectationList: React.FC<ExpectationListProps> = ({ events, isLoad
         const isToday = new Date(e.start).toDateString() === new Date(now).toDateString();
         const isNow = isToday && !isAllDay && !isOver && e.start <= now;
         const entry = log.find((p) => p.basis === e.basis && new Date(p.end).toDateString() === new Date(e.end).toDateString());
-        const color = e.helps ? '#6EE7B7' : '#FB7185';
+        const color = e.helps ? '#7FD6CB' : '#F0B088';
         const status = isNow ? 'Şu an' : isToday && e.id === nextId ? 'Sıradaki' : '';
         return (
           <li key={e.id} className="relative pl-6 space-y-1.5">

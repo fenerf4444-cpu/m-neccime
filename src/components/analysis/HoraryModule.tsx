@@ -40,7 +40,7 @@ export const HoraryModule: React.FC<ModuleProps> = ({ input, actions }) => {
           <Label text="Sorun">
             <input value={question} onChange={(e) => setQuestion(e.target.value)} maxLength={160} placeholder={HORARY_TOPICS.find((t) => t.id === topic)!.example} className={FIELD} />
           </Label>
-          {problem && <p role="alert" className="text-[15px] leading-relaxed text-[#FDA4AF] max-w-prose">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] leading-relaxed text-[#F0B088] max-w-prose">{problem}</p>}
           <PlacePicker label="Şu an neredesin?" value={place} onChange={setPlace} />
           <button type="submit" className={PRIMARY}>Haritayı aç</button>
           <Note>Düğmeye bastığın an ve yazdığın yer haritaya kaydolur. Cevap arşivine eklenir.</Note>

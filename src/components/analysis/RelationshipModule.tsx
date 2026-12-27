@@ -65,7 +65,7 @@ export const RelationshipModule: React.FC<ModuleProps> = ({ input, people, actio
         <Section key={t.id} title={t.headline}>
           <p className="text-sm text-[#B9B2A0]">{t.label}</p>
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{t.plain}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#6EE7B7]">Ne yapabilirsiniz? </strong>{t.tip}</p>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#7FD6CB]">Ne yapabilirsiniz? </strong>{t.tip}</p>
           <div>
             <More label="Bu yorum neye dayanıyor?">
               {t.evidence.length > 0 ? (

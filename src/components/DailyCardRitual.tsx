@@ -151,11 +151,11 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
               <p className="text-[15px] leading-[1.72] text-[#EDE7D8]">{reading.reading}</p>
               <dl className="space-y-3 text-[15px] leading-relaxed">
                 <div>
-                  <dt className="text-[13px] font-semibold text-[#6EE7B7]">Bugün yap</dt>
+                  <dt className="text-[13px] font-semibold text-[#7FD6CB]">Bugün yap</dt>
                   <dd className="text-[#E5DFD0]">{reading.doToday}</dd>
                 </div>
                 <div>
-                  <dt className="text-[13px] font-semibold text-[#FDA4AF]">Bugün yapma</dt>
+                  <dt className="text-[13px] font-semibold text-[#F0B088]">Bugün yapma</dt>
                   <dd className="text-[#E5DFD0]">{reading.avoid}</dd>
                 </div>
                 {reading.sign && (

@@ -1,13 +1,18 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { hapticTick } from '../services/hapticService';
 
+const BUTTON =
+  'h-11 px-3.5 rounded-full border border-[#D4AF37]/45 text-[#F2D680] hover:bg-[#D4AF37]/12 text-[13px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer';
+
 interface PWAInstallButtonProps {
-  compact?: boolean;
+  /** Classes of a settings-menu row; without them it is a round button of its own. */
+  menuRow?: string;
 }
 
-export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = false }) => {
+export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ menuRow }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
@@ -25,14 +30,10 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
         }}
         title="Telefona Kur"
         aria-label="Uygulamayı telefona kur"
-        className={
-          compact
-            ? 'w-11 h-11 rounded-full flex items-center justify-center bg-[#10B981]/20 text-[#6EE7B7] border border-[#34D399]/50 hover:bg-[#10B981] hover:text-[#060A0E] transition-colors shrink-0 cursor-pointer'
-            : 'h-11 px-3.5 rounded-full bg-[#10B981]/18 border border-[#34D399]/45 text-[#6EE7B7] hover:bg-[#10B981] hover:text-[#060A0E] text-[13px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer'
-        }
+        className={menuRow ?? BUTTON}
       >
-        <Download className="w-3.5 h-3.5" />
-        {!compact && <span>Telefona Kur</span>}
+        <Download className={menuRow ? 'w-5 h-5 text-[#F2D680] shrink-0' : 'w-4 h-4'} strokeWidth={1.8} />
+        <span>Telefona Kur</span>
       </button>
     );
   }
@@ -48,18 +49,16 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
           }}
           title="Ana Ekrana Ekle"
           aria-label="iPhone veya iPad ana ekrana ekle"
-          className={
-            compact
-              ? 'w-11 h-11 rounded-full flex items-center justify-center bg-[#10B981]/18 text-[#6EE7B7] border border-[#34D399]/45 transition-colors shrink-0 cursor-pointer'
-              : 'h-11 px-3.5 rounded-full bg-[#10B981]/18 border border-[#34D399]/45 text-[#6EE7B7] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer'
-          }
+          className={menuRow ?? BUTTON}
         >
-          <Download className="w-3.5 h-3.5" />
-          {!compact && <span>Ana Ekrana Ekle</span>}
+          <Download className={menuRow ? 'w-5 h-5 text-[#F2D680] shrink-0' : 'w-4 h-4'} strokeWidth={1.8} />
+          <span>Ana Ekrana Ekle</span>
         </button>
 
-        {showIOSGuide && (
+        {/* Outside the header, whose blur would otherwise trap a fixed panel. */}
+        {showIOSGuide && createPortal(
           <div
+            onPointerDown={(e) => e.stopPropagation()}
             onClick={() => setShowIOSGuide(false)}
             className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
           >
@@ -84,7 +83,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
                 <li className="flex items-center gap-2">
                   <span className="font-bold text-[#F2D680]">1.</span>
                   <span>Safari alt çubuğundaki</span>
-                  <Share className="w-3.5 h-3.5 text-[#6EE7B7] inline shrink-0" />
+                  <Share className="w-3.5 h-3.5 text-[#7FD6CB] inline shrink-0" />
                   <span><strong>Paylaş</strong> simgesine dokun.</span>
                 </li>
                 <li>
@@ -95,12 +94,13 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ compact = fa
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="w-full h-9 rounded-xl bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold cursor-pointer"
+                className="w-full h-11 rounded-xl bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold cursor-pointer"
               >
                 Tamam
               </button>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </>
     );

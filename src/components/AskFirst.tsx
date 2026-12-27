@@ -6,7 +6,7 @@ import { DecisionAnswer } from '../services/dayReadingService';
 import { hapticTick } from '../services/hapticService';
 import { FortuneDossier } from '../types';
 
-const COLOR: Record<Verdict, string> = { go: '#6EE7B7', careful: '#F2D680', wait: '#FB7185' };
+const COLOR: Record<Verdict, string> = { go: '#7FD6CB', careful: '#F2D680', wait: '#F0B088' };
 
 interface AskFirstProps {
   dossier: FortuneDossier;
@@ -113,7 +113,7 @@ export const AskFirst: React.FC<AskFirstProps> = ({ dossier, onExplain, onAsk })
               </div>
               {state.result.better && (
                 <p className="text-[15px] text-[#EDE7D8]">
-                  Daha uygun zaman: <span className="font-semibold text-[#6EE7B7]">{state.result.better}</span>
+                  Daha uygun zaman: <span className="font-semibold text-[#7FD6CB]">{state.result.better}</span>
                 </p>
               )}
               <div className="flex flex-wrap items-start gap-x-6">
