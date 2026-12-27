@@ -1,10 +1,13 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { BirthInput, FortuneDossier } from '../types';
 import {
   CelebrityTwinMatch,
+  buildTwinFacts,
   computeMagazineTwinReport,
 } from '../services/magazineTwinEngine';
-import { NotableProfileEntry } from '../data/notables';
+import { NOTABLE_FIELDS, NotableField, NotableProfileEntry } from '../data/notables';
+import { generateWesternChart } from '../services/astronomyEngine';
+import { TwinSky } from './TwinSky';
 import { playOrbChime } from '../services/ambientAudioService';
 import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
 import { Sparkles, Heart, Briefcase, Flame, ChevronRight, Share2 } from 'lucide-react';
@@ -15,9 +18,18 @@ interface MagazineTwinsViewProps {
   dossier: FortuneDossier;
   isThinking: boolean;
   onStartNotableSynastry: (notable: NotableProfileEntry) => void;
-  onAskOracle: (prompt: string) => void;
+  /** `facts` go to the AI only; the chat shows the question alone. */
+  onAskOracle: (prompt: string, facts?: string) => void;
   onShareCard?: (payload: ShareCardPayload) => void;
 }
+
+const birthLine = ({ input }: NotableProfileEntry) => {
+  const [year, month, day] = input.birthDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('tr-TR', {
+    day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC',
+  });
+  return `${date} · ${input.location.city}`;
+};
 
 export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   birthInput,
@@ -32,6 +44,44 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
     [birthInput, dossier]
   );
 
+  const [field, setField] = useState<NotableField | 'all'>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const top = report.overallTwin;
+  const topPlanets = useMemo(() => generateWesternChart(top.notable.input).planets, [top]);
+  const listed = field === 'all' ? report.allMatches.slice(0, 6) : report.byField[field];
+
+  const ask = (match: CelebrityTwinMatch) => {
+    playOrbChime();
+    onAskOracle(`${match.notable.name} ile en çok hangi yönümüz benziyor? Kısa anlat.`, buildTwinFacts(match));
+  };
+
+  const renderComparisons = (match: CelebrityTwinMatch) => (
+    <table className="w-full text-sm">
+      <thead>
+        <tr className="text-left text-xs text-[#9AA2A5]">
+          <th className="py-1.5 font-medium"><span className="sr-only">Yerleşim</span></th>
+          <th className="py-1.5 font-medium text-[#F2D680]">Sen</th>
+          <th className="py-1.5 font-medium text-[#6EE7B7]">{match.notable.name}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {match.comparisons.map((c) => (
+          <tr
+            key={c.id}
+            className={`border-t border-[#D4AF37]/12 ${c.match === 'same' ? 'font-bold text-[#F4EFE0]' : 'text-[#9AA2A5]'}`}
+          >
+            <td className="py-2 pr-2">{c.label}</td>
+            <td className="py-2 pr-2">{c.mine}</td>
+            <td className="py-2">
+              {c.theirs}
+              {c.match === 'same' && <span className="ml-1.5 text-xs text-[#6EE7B7]">aynı</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+
   const renderHighlightCard = (
     kicker: string,
     icon: React.ReactNode,
@@ -39,34 +89,26 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   ) => (
     <div className="glass-card p-4 rounded-xl flex flex-col justify-between gap-3">
       <div className="space-y-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-[#F2D680] flex items-center gap-1.5">
-            {icon}
-            <span>{kicker}</span>
-          </span>
-          <span className="font-mono text-sm font-bold text-[#6EE7B7]">
-            %{match.similarityScore}
-          </span>
-        </div>
-        <h3 className="font-retro italic text-lg font-bold text-[#F4EFE0]">
+        <span className="text-xs font-semibold text-[#F2D680] flex items-center gap-1.5">
+          {icon}
+          <span>{kicker}</span>
+        </span>
+        <h3 className="font-retro italic text-xl font-bold text-[#F4EFE0]">
           {match.notable.name}
         </h3>
-        <p className="text-xs text-[#B9B2A0] leading-relaxed">{match.magazineVerdict}</p>
+        <p className="text-xs text-[#9AA2A5]">{match.notable.shortHook}</p>
+        <p className="text-sm text-[#E5DFD0] leading-relaxed">{match.magazineVerdict}</p>
+        <p className="text-xs font-medium text-[#6EE7B7]">Ortak: {match.sharedTraits.join(' · ')}</p>
       </div>
 
       <button
         type="button"
         disabled={isThinking}
-        onClick={() => {
-          playOrbChime();
-          onAskOracle(
-            `Benim haritam neden %${match.similarityScore} oranında ${match.notable.name} ile benziyor? Ortak karanlık yanımız ve kader çizgimiz ne?`
-          );
-        }}
-        className="text-xs font-semibold text-[#F2D680] hover:text-[#6EE7B7] flex items-center gap-1 cursor-pointer pt-2 border-t border-[#D4AF37]/14 disabled:opacity-45"
+        onClick={() => ask(match)}
+        className="min-h-11 text-sm font-semibold text-[#F2D680] hover:text-[#6EE7B7] flex items-center gap-1 cursor-pointer border-t border-[#D4AF37]/14 disabled:opacity-45"
       >
-        <span>Neden Benziyoruz?</span>
-        <ChevronRight className="w-3.5 h-3.5" />
+        <span>Neden benziyoruz?</span>
+        <ChevronRight className="w-4 h-4" />
       </button>
     </div>
   );
@@ -76,114 +118,189 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
       <div className="px-3.5 sm:px-5 py-3 border-b border-[#D4AF37]/16 bg-[#071016]/70 flex items-center gap-2.5">
         <img
           src={iconCelebrityImg}
-          alt="Ünlü İkizin"
+          alt=""
           referrerPolicy="no-referrer"
           className="w-9 h-9 rounded-full border border-[#D4AF37]/60 object-cover shrink-0"
         />
         <div className="min-w-0">
-          <h2 className="font-retro italic text-base sm:text-xl font-bold text-[#F4EFE0] leading-tight truncate">
-            Ünlü Kader İkizin
+          <h2 className="font-retro italic text-lg sm:text-xl font-bold text-[#F4EFE0] leading-tight">
+            Ünlü ikizin
           </h2>
-          <p className="text-[11px] text-[#9AA2A5] truncate">
-            Gerçek doğum haritanın ünlü isimlerle eşleşmesi
+          <p className="text-xs text-[#9AA2A5]">
+            Dünyadan {report.allMatches.length} isim, gerçek doğum tarihleri
           </p>
         </div>
       </div>
 
-      <div className="p-3.5 sm:p-6 space-y-5">
-        <div className="glass-card p-4 sm:p-5 rounded-2xl border-[#D4AF37]/42 bg-gradient-to-br from-[#D4AF37]/14 via-transparent to-[#0F766E]/14 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <span className="text-[11px] font-semibold text-[#F2D680] block">
-                1 Numaralı Kader İkizin
-              </span>
-              <h3 className="font-retro italic text-2xl sm:text-3xl font-bold text-[#F4EFE0] mt-0.5">
-                {report.overallTwin.notable.name}
+      <div className="p-3.5 sm:p-6 space-y-6">
+        <div className="glass-card p-4 sm:p-6 rounded-2xl grid gap-5 md:grid-cols-2 md:gap-y-4">
+          <div className="md:col-start-2 md:self-end">
+              <span className="text-xs font-semibold text-[#F2D680] block">Sana en çok benzeyen</span>
+              <h3 className="font-retro italic text-3xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 text-balance">
+                {top.notable.name}
               </h3>
-              <p className="text-xs text-[#9AA2A5] mt-0.5">
-                {report.overallTwin.notable.eraTag}
-              </p>
+              <p className="text-sm text-[#E5DFD0] mt-1">{top.notable.shortHook}</p>
+              <p className="text-xs text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
+              {top.notable.dateNote && <p className="text-xs text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
             </div>
-            <div className="text-right">
-              <span className="font-mono text-3xl font-bold text-[#F2D680] block leading-none">
-                %{report.overallTwin.similarityScore}
-              </span>
-              <span className="text-[11px] text-[#9AA2A5]">Benzerlik</span>
-            </div>
+          <div className="space-y-2 md:col-start-1 md:row-start-1 md:row-span-2">
+            <TwinSky
+              match={top}
+              myPlanets={dossier.westernChart.planets}
+              theirPlanets={topPlanets}
+              className="w-full max-w-[20rem] mx-auto"
+            />
+            <p className="flex justify-center gap-4 text-xs text-[#B9B2A0]">
+              <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#F2D680]" />Sen</span>
+              <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#6EE7B7]" />{top.notable.name}</span>
+            </p>
           </div>
 
-          <p className="text-sm text-[#E5DFD0] leading-relaxed">
-            {report.overallTwin.magazineVerdict}
-          </p>
+          <div className="space-y-4 md:col-start-2">
+            <p className="text-base text-[#F4EFE0] leading-relaxed">{top.magazineVerdict}</p>
 
-          <div className="text-xs text-[#6EE7B7] font-medium">
-            {report.overallTwin.sharedTraits.join(' · ')}
-          </div>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              disabled={isThinking}
-              onClick={() => {
-                playOrbChime();
-                onAskOracle(
-                  `Haritam %${report.overallTwin.similarityScore} oranında ${report.overallTwin.notable.name} ile eşleşti. Bu ünlü isimle hangi huyum, aşk zaafım ve hayat sınavım tıpatıp aynı?`
-                );
-              }}
-              className="h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
-            >
-              <Sparkles className="w-4 h-4" />
-              <span>Müneccime’ye Sor</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isThinking}
-              onClick={() => {
-                playOrbChime();
-                onStartNotableSynastry(report.overallTwin.notable);
-              }}
-              className="h-10 px-4 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45"
-            >
-              <Heart className="w-4 h-4" />
-              <span>Uyumumuza Bak</span>
-            </button>
-
-            {onShareCard && (
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  onShareCard({
-                    kind: 'celebrity_twin',
-                    kicker: 'Ünlü Kader İkizim',
-                    headline: report.overallTwin.notable.name,
-                    badgeText: `%${report.overallTwin.similarityScore}`,
-                    body: report.overallTwin.magazineVerdict,
-                    footerNote: report.overallTwin.sharedTraits.slice(0, 3).join(' · '),
-                    accentColor: '#F2D680',
-                  });
-                }}
-                className="h-10 px-4 rounded-xl bg-[#0C171E] border border-[#D4AF37]/38 text-[#F2D680] hover:bg-[#D4AF37]/15 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer"
+                disabled={isThinking}
+                onClick={() => ask(top)}
+                className="h-11 px-4 flex-1 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-sm font-bold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-45"
               >
-                <Share2 className="w-4 h-4" />
-                <span>Kartı Paylaş</span>
+                <Sparkles className="w-4 h-4" />
+                <span>Neden benziyoruz?</span>
               </button>
-            )}
+              <button
+                type="button"
+                disabled={isThinking}
+                onClick={() => onStartNotableSynastry(top.notable)}
+                className="h-11 px-4 flex-1 rounded-xl bg-[#0C171E] border border-[#6EE7B7]/45 hover:bg-[#6EE7B7]/12 text-[#6EE7B7] text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer disabled:opacity-45"
+              >
+                <Heart className="w-4 h-4" />
+                <span>Uyumumuz</span>
+              </button>
+              {onShareCard && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onShareCard({
+                      kind: 'celebrity_twin',
+                      kicker: 'Ünlü ikizim',
+                      headline: top.notable.name,
+                      badgeText: `%${top.similarityScore}`,
+                      body: top.magazineVerdict,
+                      footerNote: top.sharedTraits.slice(0, 3).join(' · '),
+                      accentColor: '#F2D680',
+                    })
+                  }
+                  className="h-11 px-4 flex-1 rounded-xl bg-[#0C171E] border border-[#D4AF37]/38 text-[#F2D680] hover:bg-[#D4AF37]/15 text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4" />
+                  <span>Paylaş</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          <div className="md:col-span-2">{renderComparisons(top)}</div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           {renderHighlightCard(
-            'Aşk & Kalp İkizin',
+            'Aşkta ikizin',
             <Heart className="w-3.5 h-3.5 text-[#FB7185]" />,
             report.loveTwin
           )}
           {renderHighlightCard(
-            'Hırs & Kariyer İkizin',
+            'İşte ikizin',
             <Briefcase className="w-3.5 h-3.5 text-[#34D399]" />,
             report.ambitionTwin
           )}
         </div>
+
+        <section className="space-y-3" aria-labelledby="twin-fields">
+          <h3 id="twin-fields" className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+            Her alandaki ikizin
+          </h3>
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 sm:flex-wrap">
+            {[{ id: 'all' as const, label: 'Hepsi' }, ...NOTABLE_FIELDS].map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={field === f.id}
+                onClick={() => {
+                  setField(f.id);
+                  setOpenId(null);
+                }}
+                className={`h-11 px-4 rounded-full border text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                  field === f.id
+                    ? 'bg-[#D4AF37] border-[#D4AF37] text-[#060A0E]'
+                    : 'bg-[#0C171E] border-[#D4AF37]/25 text-[#E5DFD0]'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+
+          <ul className="divide-y divide-[#D4AF37]/12 border border-[#D4AF37]/16 rounded-xl overflow-hidden bg-[#060C12]/60">
+            {listed.map((m) => {
+              const open = openId === m.notable.id;
+              return (
+                <li key={m.notable.id}>
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    onClick={() => setOpenId(open ? null : m.notable.id)}
+                    className="w-full p-3.5 sm:px-4 flex items-center gap-3 text-left cursor-pointer"
+                  >
+                    <span className="font-mono text-base font-bold text-[#F2D680] w-12 shrink-0">
+                      %{m.similarityScore}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-retro italic text-lg font-bold text-[#F4EFE0] leading-tight">
+                        {m.notable.name}
+                      </span>
+                      <span className="block text-xs text-[#9AA2A5] mt-0.5">{m.notable.shortHook}</span>
+                    </span>
+                    <ChevronRight className={`w-4 h-4 shrink-0 text-[#D4AF37] transition-transform ${open ? 'rotate-90' : ''}`} />
+                  </button>
+                  {open && (
+                    <div className="px-3.5 sm:px-4 pb-4 space-y-3">
+                      <p className="text-sm text-[#E5DFD0] leading-relaxed">{m.magazineVerdict}</p>
+                      <p className="text-xs text-[#9AA2A5]">
+                        {birthLine(m.notable)}
+                        {m.notable.dateNote && ` · ${m.notable.dateNote}`}
+                      </p>
+                      {renderComparisons(m)}
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={isThinking}
+                          onClick={() => ask(m)}
+                          className="h-11 px-3 flex-1 rounded-xl border border-[#D4AF37]/38 text-sm font-semibold text-[#F2D680] whitespace-nowrap cursor-pointer disabled:opacity-45"
+                        >
+                          Neden benziyoruz?
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isThinking}
+                          onClick={() => onStartNotableSynastry(m.notable)}
+                          className="h-11 px-3 flex-1 rounded-xl border border-[#6EE7B7]/45 text-sm font-semibold text-[#6EE7B7] whitespace-nowrap cursor-pointer disabled:opacity-45"
+                        >
+                          Uyumumuz
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <p className="text-xs text-[#9AA2A5] leading-relaxed">
+            Yüzde, haritalarınızda aynı burca düşen yerleşimlerin payıdır. Doğum saati bilinmeyen
+            isimlerde yükselen ve kesin olmayan Ay sayılmaz. Sonucun değişmez.
+          </p>
+        </section>
 
         <div className="space-y-3">
           <div className="flex items-center gap-2">
@@ -220,47 +337,6 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                 >
                   <span>Bu Dosyayı Derinleştir</span>
                   <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <span className="text-[11px] font-semibold text-[#9AA2A5] block">
-            Tüm Benzerlik Sıralaması
-          </span>
-          <div className="divide-y divide-[#D4AF37]/12 border border-[#D4AF37]/16 rounded-xl overflow-hidden bg-[#060C12]/60">
-            {report.allMatches.map((m) => (
-              <div
-                key={m.notable.id}
-                className="p-3 sm:px-4 flex items-center justify-between gap-2.5"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-retro italic text-sm font-bold text-[#F4EFE0] truncate">
-                      {m.notable.name}
-                    </span>
-                    <span aria-hidden="true" className="text-[#5C666B]">·</span>
-                    <span className="font-mono text-xs font-bold text-[#F2D680]">
-                      %{m.similarityScore}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-[#9AA2A5] truncate mt-0.5">
-                    {m.sharedTraits[0] || m.notable.eraTag}
-                  </p>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={isThinking}
-                  onClick={() => {
-                    playOrbChime();
-                    onStartNotableSynastry(m.notable);
-                  }}
-                  className="h-8 px-3 rounded-lg bg-[#0C171E] border border-[#D4AF37]/25 hover:border-[#34D399] text-xs font-semibold text-[#F4EFE0] cursor-pointer shrink-0 disabled:opacity-45"
-                >
-                  Uyum
                 </button>
               </div>
             ))}
