@@ -82,9 +82,9 @@ export interface HoraryReport {
 }
 
 const HEADLINE: Record<HoraryLean, { headline: string; plain: string }> = {
-  for: { headline: 'Rüzgâr arkanda', plain: 'Yol açık görünüyor. Son sözü senin adımın söyler.' },
+  for: { headline: 'Olumlu görünüyor', plain: 'Yol açık görünüyor. Son sözü senin adımın söyler.' },
   mixed: { headline: 'Henüz net değil', plain: 'Yol henüz net değil. Eksik bir bilgi var. Önce onu öğren.' },
-  against: { headline: 'Rüzgâr şimdilik karşında', plain: 'Bu hâliyle zor. Kesin hayır değil. Yolu ya da zamanı değiştir.' },
+  against: { headline: 'Şimdilik zor görünüyor', plain: 'Bu hâliyle zor. Kesin hayır değil. Yolu ya da zamanı değiştir.' },
 };
 
 const classicalOf = (chart: WesternChartResult, id: Classical): PlanetPosition => chart.planets.find((p) => p.id === id)!;

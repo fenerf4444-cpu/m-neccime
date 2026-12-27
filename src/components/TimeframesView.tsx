@@ -262,7 +262,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
             </div>
 
             <div className="text-[11px] font-semibold text-[#6EE7B7] shrink-0">
-              {deepSynthesis.temporalPulls.today.netMomentum > 0 ? 'Bugün rüzgâr arkanda' : deepSynthesis.temporalPulls.today.netMomentum < 0 ? 'Bugün rüzgâr karşında' : 'Bugün denge günü'}
+              {deepSynthesis.temporalPulls.today.netMomentum > 0 ? 'Bugün işin kolay' : deepSynthesis.temporalPulls.today.netMomentum < 0 ? 'Bugün yavaş git' : 'Bugün sakin bir gün'}
             </div>
           </div>
 

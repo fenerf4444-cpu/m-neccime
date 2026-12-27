@@ -66,7 +66,7 @@ const RULES: CycleRule[] = [
   saturn('s7', 0, [86, 91], 'Üçüncü Satürn dönüşü', 'Uzun yolun bilgeliği sende.', 'Bir öğüdünü yazılı bırak.'),
   ...[1, 2, 3, 4, 5, 6, 7].map<CycleRule>((n) => ({
     planet: 'jupiter', id: `j${n}`, angle: 0, ages: [n * 11.86 - 1.2, n * 11.86 + 1.2],
-    title: 'Jüpiter dönüşü', plain: 'On iki yılda bir açılan büyük kapı.',
+    title: 'Jüpiter dönüşü', plain: 'On iki yılda bir gelen büyük fırsat.',
     advice: 'Tek hedef seç. Ona yüklen.',
   })),
 ];
