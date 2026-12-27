@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildReadingFocus } from '../src/services/readingBriefEngine';
-import { getPlanetLongitude, calculateJulianDay } from '../src/services/astronomyEngine';
+import { calculateJulianDay, generateWesternChart, getPlanetLongitude } from '../src/services/astronomyEngine';
 import { drawDailyCard, getDailyCard } from '../src/services/dailyCardService';
 import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { buildLocalReading } from '../src/services/localReadingEngine';
+import { NOTABLE_FIELDS, NOTABLE_PROFILES } from '../src/data/notables';
 import { PRESET_LOCATIONS } from '../src/services/locationService';
 import { readQuestion } from '../src/services/localQuestionEngine';
 import { computeMagazineTwinReport } from '../src/services/magazineTwinEngine';
@@ -205,6 +206,53 @@ it('ranks look-alikes by placements that really match', () => {
   for (const m of report.allMatches) {
     expect(m.similarityScore).toBeGreaterThanOrEqual(0);
     expect(m.similarityScore).toBeLessThanOrEqual(100);
-    if (m.sharedTraits.length === 0) expect(m.magazineVerdict).toContain('aynı burçta gezegenin yok');
+    if (m.sharedTraits.length === 0) expect(m.magazineVerdict).toContain('Aynı burçta gezegeniniz yok');
+  }
+});
+
+describe('look-alikes', () => {
+  it('stay the same for the same birth data', () => {
+    const ids = () => computeMagazineTwinReport(people[7], dossiers[7]).allMatches.map((m) => m.notable.id);
+    expect(ids()).toEqual(ids());
+  });
+
+  it('name three different people and somebody from every field', () => {
+    for (const [i, dossier] of dossiers.entries()) {
+      const r = computeMagazineTwinReport(people[i], dossier);
+      expect(new Set([r.overallTwin, r.loveTwin, r.ambitionTwin].map((m) => m.notable.id)).size).toBe(3);
+      for (const { id } of NOTABLE_FIELDS) expect(r.byField[id]).toHaveLength(3);
+    }
+  });
+
+  it('are not the same few people for everybody', () => {
+    const tops = dossiers.map((d, i) => computeMagazineTwinReport(people[i], d).overallTwin.notable.id);
+    expect(distinct(tops)).toBeGreaterThan(20);
+  });
+
+  it('never compares an ascendant that is not known', () => {
+    const { allMatches } = computeMagazineTwinReport(people[3], dossiers[3]);
+    for (const m of allMatches) {
+      expect(m.comparisons.some((c) => c.id === 'ascendant')).toBe(!m.notable.input.timeUnknown);
+    }
+  });
+});
+
+it('keeps every notable date a real day with its own id', () => {
+  expect(distinct(NOTABLE_PROFILES.map((n) => n.id))).toBe(NOTABLE_PROFILES.length);
+  for (const { input } of NOTABLE_PROFILES) {
+    expect(new Date(`${input.birthDate}T00:00:00Z`).toISOString().slice(0, 10)).toBe(input.birthDate);
+    expect(input.birthDate > '1801').toBe(true);
+  }
+});
+
+it('finds each notable themself on top, with the placements of their full chart', { timeout: 30000 }, () => {
+  for (const notable of NOTABLE_PROFILES) {
+    const planets = generateWesternChart(notable.input).planets;
+    const { allMatches } = computeMagazineTwinReport(notable.input, buildFortuneDossier(notable.input));
+    expect(allMatches[0].similarityScore).toBe(100);
+    for (const c of allMatches.find((m) => m.notable === notable)!.comparisons) {
+      const planet = planets.find((p) => p.id === c.id);
+      if (planet) expect(c.theirs).toBe(planet.tropicalSign.nameTr);
+    }
   }
 });

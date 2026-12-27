@@ -896,9 +896,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             isThinking={isThinking}
             onStartNotableSynastry={handleStartNotableSynastry}
             onShareCard={onShareCard}
-            onAskOracle={(prompt) => {
+            onAskOracle={(prompt, facts) => {
               onChangeTab('chat');
-              onSendPrompt(prompt, 'overview');
+              onSendPrompt(prompt, 'overview', undefined, undefined, facts);
             }}
           />
         </Suspense>

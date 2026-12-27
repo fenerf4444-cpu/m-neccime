@@ -1,19 +1,35 @@
-import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
-import { BirthInput, FortuneDossier, PlanetPosition } from '../types';
-import { generateWesternChart } from './astronomyEngine';
+import { NOTABLE_FIELDS, NOTABLE_PROFILES, NotableField, NotableProfileEntry } from '../data/notables';
+import { BirthInput, FortuneDossier, PlanetId, PlanetPosition, WesternChartResult, ZodiacSignInfo } from '../types';
+import {
+  ZODIAC_SIGNS,
+  calculateAscendantAndMC,
+  calculateJulianDay,
+  getLST,
+  getObliquity,
+  getPlanetLongitude,
+} from './astronomyEngine';
 import { buildNumerologyDossier } from './numerologyEngine';
+import { getBirthUtcOffset } from './timezoneService';
+
+type ComparedBody = 'moon' | 'sun' | 'venus' | 'mars' | 'saturn' | 'mercury';
+export type TwinBodyId = ComparedBody | 'ascendant' | 'lifePath';
+
+export interface TwinComparison {
+  id: TwinBodyId;
+  label: string;
+  mine: string;
+  theirs: string;
+  match: 'same' | 'element' | 'none';
+}
 
 export interface CelebrityTwinMatch {
   notable: NotableProfileEntry;
   similarityScore: number; // 0..100 weighted share of matching placements
+  /** Every placement that can be compared for certain, the heaviest first. */
+  comparisons: TwinComparison[];
   sharedTraits: string[];
+  /** The strongest thing in common, said in two short sentences. */
   magazineVerdict: string;
-  sharedSun: boolean;
-  sharedMoon: boolean;
-  sharedVenus: boolean;
-  sharedMars: boolean;
-  sharedSaturn: boolean;
-  sharedLifePath: boolean;
 }
 
 export interface MagazineFeatureCard {
@@ -30,110 +46,170 @@ export interface MagazineTwinReport {
   loveTwin: CelebrityTwinMatch;
   ambitionTwin: CelebrityTwinMatch;
   allMatches: CelebrityTwinMatch[];
+  /** The closest three of every field. */
+  byField: Record<NotableField, CelebrityTwinMatch[]>;
   magazineCards: MagazineFeatureCard[];
 }
 
-function findSign(chart: ReturnType<typeof generateWesternChart>, id: string) {
+function findSign(chart: WesternChartResult, id: PlanetId) {
   return chart.planets.find((p) => p.id === id)!;
 }
+
+const WEIGHTS: [ComparedBody, number][] = [
+  ['moon', 19], ['sun', 18], ['venus', 14], ['mars', 12], ['saturn', 10], ['mercury', 8],
+];
+const LIFE_PATH_WEIGHT = 12;
+const ASCENDANT_WEIGHT = 10;
+
+interface Placements {
+  /** Without a birth time, a body that changes sign that day is left out. In practice mostly the Moon. */
+  signs: Partial<Record<ComparedBody, ZodiacSignInfo>>;
+  ascendant?: ZodiacSignInfo;
+}
+
+const signAt = (longitude: number) => ZODIAC_SIGNS[Math.floor(longitude / 30) % 12];
+
+/** Only what the comparison needs; a full chart for everybody would hold up a phone. */
+function readPlacements(input: BirthInput, timeUnknown: boolean): Placements {
+  const [year, month, day] = input.birthDate.split('-').map(Number);
+  const jdAt = (birthTime: string) => {
+    const [hour, minute] = birthTime.split(':').map(Number);
+    return calculateJulianDay(year, month, day, hour - getBirthUtcOffset({ ...input, birthTime }), minute);
+  };
+  const moments = (timeUnknown ? ['00:00', '23:59'] : [input.birthTime]).map(jdAt);
+  const signs: Placements['signs'] = {};
+  for (const [id] of WEIGHTS) {
+    const [first, last = first] = moments.map((jd) => signAt(getPlanetLongitude(id, jd)));
+    if (first === last) signs[id] = first;
+  }
+  if (timeUnknown) return { signs };
+  const [jd] = moments;
+  const { latitude, longitude } = input.location;
+  const { asc } = calculateAscendantAndMC(getLST(jd, longitude), latitude, getObliquity(jd));
+  return { signs, ascendant: signAt(asc) };
+}
+
+let notablePlacements: (Placements & { notable: NotableProfileEntry; lifePath: number })[] | null = null;
+
+/** The list never changes while the app runs, so its placements are worked out once. */
+function getNotablePlacements() {
+  notablePlacements ??= NOTABLE_PROFILES.map((notable) => ({
+    ...readPlacements(notable.input, Boolean(notable.input.timeUnknown)),
+    notable,
+    lifePath: buildNumerologyDossier(notable.name, notable.input.birthDate).numbers.lifePath,
+  }));
+  return notablePlacements;
+}
+
+/** What having this placement in common means. */
+const SHARED_MEANING: Record<TwinBodyId, string> = {
+  moon: 'Aynı şeye kırılır, aynı şeyle sakinleşirsiniz.',
+  sun: 'Hayata aynı yerden tutunuyorsunuz.',
+  venus: 'Aynı şeye âşık olursunuz.',
+  mars: 'Aynı şekilde kızar, aynı şekilde savaşırsınız.',
+  saturn: 'Hayat ikinizi de aynı yerden sınıyor.',
+  mercury: 'Kafanız aynı şekilde çalışıyor.',
+  lifePath: 'Doğum tarihleriniz aynı sayıya çıkıyor.',
+  ascendant: 'İlk bakışta aynı izlenimi bırakıyorsunuz.',
+};
+
+const verdictFor = (shared?: TwinComparison) =>
+  shared
+    ? `İkinizde de ${shared.label} ${shared.mine}. ${SHARED_MEANING[shared.id]}`
+    : 'Aynı burçta gezegeniniz yok. Yakınlığınız aynı elementten geliyor.';
 
 export function computeMagazineTwinReport(
   userInput: BirthInput,
   dossier: FortuneDossier
 ): MagazineTwinReport {
   const userChart = dossier.westernChart;
-  const userSun = findSign(userChart, 'sun');
   const userMoon = findSign(userChart, 'moon');
   const userVenus = findSign(userChart, 'venus');
   const userMars = findSign(userChart, 'mars');
   const userSaturn = findSign(userChart, 'saturn');
-  const userMerc = findSign(userChart, 'mercury');
+  const user = readPlacements(userInput, Boolean(dossier.isTimeApproximate));
+  const userLifePath = dossier.numerology.numbers.lifePath;
 
-  const matches: CelebrityTwinMatch[] = NOTABLE_PROFILES.map((notable) => {
-    const nChart = generateWesternChart(notable.input);
-    const nNum = buildNumerologyDossier(notable.name, notable.input.birthDate);
-
-    const nSun = findSign(nChart, 'sun');
-    const nMoon = findSign(nChart, 'moon');
-    const nVenus = findSign(nChart, 'venus');
-    const nMars = findSign(nChart, 'mars');
-    const nSaturn = findSign(nChart, 'saturn');
-    const nMerc = findSign(nChart, 'mercury');
-
-    // Share of the comparable placements that really match; unknown birth times are left out.
+  const matches = getNotablePlacements().map(({ notable, signs, ascendant, lifePath }) => {
+    // Share of the comparable placements that really match; whatever is not certain is left out.
     let score = 0;
     let possible = 0;
-    const sharedTraits: string[] = [];
-    const compare = (weight: number, isMatch: boolean, isNear: boolean, label: string) => {
+    const comparisons: TwinComparison[] = [];
+    const compare = (
+      weight: number,
+      row: Omit<TwinComparison, 'match'>,
+      isSame: boolean,
+      isSameElement: boolean
+    ) => {
       possible += weight;
-      if (isMatch) sharedTraits.push(label);
-      score += isMatch ? weight : isNear ? weight * 0.45 : 0;
+      score += isSame ? weight : isSameElement ? weight * 0.45 : 0;
+      comparisons.push({ ...row, match: isSame ? 'same' : isSameElement ? 'element' : 'none' });
     };
-    const compareSign = (a: PlanetPosition, b: PlanetPosition, weight: number) => {
-      const isMatch = a.tropicalSign.id === b.tropicalSign.id;
+
+    for (const [id, weight] of WEIGHTS) {
+      const mine = user.signs[id];
+      const theirs = signs[id];
+      if (!mine || !theirs) continue;
       compare(
         weight,
-        isMatch,
-        a.tropicalSign.element === b.tropicalSign.element,
-        `${a.nameTr} ikinizde de ${a.tropicalSign.nameTr}`
+        { id, label: findSign(userChart, id).nameTr, mine: mine.nameTr, theirs: theirs.nameTr },
+        mine.id === theirs.id,
+        mine.element === theirs.element
       );
-      return isMatch;
-    };
-    const bothTimesKnown = !dossier.isTimeApproximate && !notable.input.timeUnknown;
-
-    const sharedSun = compareSign(userSun, nSun, 18);
-    const sharedMoon = bothTimesKnown && compareSign(userMoon, nMoon, 19);
-    const sharedVenus = compareSign(userVenus, nVenus, 14);
-    const sharedMars = compareSign(userMars, nMars, 12);
-    const sharedSaturn = compareSign(userSaturn, nSaturn, 10);
-    compareSign(userMerc, nMerc, 8);
-    const lifePath = dossier.numerology.numbers.lifePath;
-    const sharedLifePath = nNum.numbers.lifePath === lifePath;
-    compare(12, sharedLifePath, false, `Yaşam yolu sayınız aynı: ${lifePath}`);
-    if (bothTimesKnown) {
+    }
+    compare(
+      LIFE_PATH_WEIGHT,
+      { id: 'lifePath', label: 'Yaşam yolu', mine: String(userLifePath), theirs: String(lifePath) },
+      userLifePath === lifePath,
+      false
+    );
+    if (user.ascendant && ascendant) {
+      const [mine, theirs] = [user.ascendant, ascendant];
       compare(
-        10,
-        nChart.ascendant.sign.id === userChart.ascendant.sign.id,
-        nChart.ascendant.sign.element === userChart.ascendant.sign.element,
-        `Yükselen ikinizde de ${userChart.ascendant.sign.nameTr}`
+        ASCENDANT_WEIGHT,
+        { id: 'ascendant', label: 'Yükselen', mine: mine.nameTr, theirs: theirs.nameTr },
+        mine.id === theirs.id,
+        mine.element === theirs.element
       );
     }
 
-    const magazineVerdict =
-      sharedTraits.length > 0
-        ? `${notable.name} ile ortak noktaların: ${sharedTraits.join(', ')}.`
-        : `${notable.name} ile aynı burçta gezegenin yok; benzerlik yalnızca aynı elementteki yerleşimlerden geliyor.`;
-
+    const shared = comparisons.filter((c) => c.match === 'same');
     return {
-      notable,
-      similarityScore: Math.round((score / possible) * 100),
-      sharedTraits: sharedTraits.slice(0, 4),
-      magazineVerdict,
-      sharedSun,
-      sharedMoon,
-      sharedVenus,
-      sharedMars,
-      sharedSaturn,
-      sharedLifePath,
+      share: score / possible,
+      match: {
+        notable,
+        similarityScore: Math.round((score / possible) * 100),
+        comparisons,
+        sharedTraits: shared.map((c) => `${c.label} ${c.mine}`),
+        magazineVerdict: verdictFor(shared[0]),
+      } satisfies CelebrityTwinMatch,
     };
   });
 
-  const sortedOverall = [...matches].sort((a, b) => b.similarityScore - a.similarityScore);
-  const overallTwin = sortedOverall[0];
+  // Equal scores keep the order of the list, so one person always gets the same answer.
+  const ranked = matches.sort((a, b) => b.share - a.share).map((m) => m.match);
+  const overallTwin = ranked[0];
 
-  const loveTwin =
-    [...matches].sort((a, b) => {
-      const aLove = (a.sharedVenus ? 30 : 0) + (a.sharedMoon ? 20 : 0) + (a.sharedMars ? 15 : 0) + a.similarityScore * 0.25;
-      const bLove = (b.sharedVenus ? 30 : 0) + (b.sharedMoon ? 20 : 0) + (b.sharedMars ? 15 : 0) + b.similarityScore * 0.25;
-      return bLove - aLove;
-    })[0] || overallTwin;
+  /** The person who shares the most of what this side of life rests on. */
+  const twinFor = (bodies: ComparedBody[], taken: CelebrityTwinMatch[]): CelebrityTwinMatch => {
+    const common = (m: CelebrityTwinMatch) =>
+      m.comparisons.filter((c) => c.match === 'same' && bodies.some((id) => id === c.id));
+    const weigh = (m: CelebrityTwinMatch) =>
+      common(m).reduce((sum, c) => sum + WEIGHTS.find(([id]) => id === c.id)![1], 0);
+    const best = ranked
+      .filter((m) => !taken.includes(m))
+      .reduce((top, m) => (weigh(m) > weigh(top) ? m : top));
+    return { ...best, magazineVerdict: verdictFor(common(best)[0] ?? best.comparisons.find((c) => c.match === 'same')) };
+  };
+  const loveTwin = twinFor(['venus', 'moon'], [overallTwin]);
+  const ambitionTwin = twinFor(
+    ['sun', 'mars', 'saturn'],
+    ranked.filter((m) => [overallTwin, loveTwin].some((t) => t.notable === m.notable))
+  );
 
-  const ambitionTwin =
-    [...matches].sort((a, b) => {
-      const aAmb = (a.sharedSaturn ? 28 : 0) + (a.sharedSun ? 20 : 0) + (a.sharedLifePath ? 18 : 0) + a.similarityScore * 0.25;
-      const bAmb = (b.sharedSaturn ? 28 : 0) + (b.sharedSun ? 20 : 0) + (b.sharedLifePath ? 18 : 0) + b.similarityScore * 0.25;
-      return bAmb - aAmb;
-    })[0] || overallTwin;
+  const byField = Object.fromEntries(
+    NOTABLE_FIELDS.map(({ id }) => [id, ranked.filter((m) => m.notable.field === id).slice(0, 3)])
+  ) as Record<NotableField, CelebrityTwinMatch[]>;
 
   // Build plain-Turkish Magazine Feature Cards from real chart placements
   const hardCount = userChart.aspects.filter((a) => a.nature === 'Zorlayıcı').length;
@@ -229,16 +305,25 @@ export function computeMagazineTwinReport(
     },
   ];
 
-  // Suppress unused variable lint if userInput needed for future extensions
-  void userInput;
-
   return {
     overallTwin,
     loveTwin,
     ambitionTwin,
-    allMatches: sortedOverall,
+    allMatches: ranked,
+    byField,
     magazineCards,
   };
+}
+
+/** What the AI may rest a comparison on. The chat does not show it. */
+export function buildTwinFacts(match: CelebrityTwinMatch): string {
+  const { notable, comparisons, similarityScore } = match;
+  const said = { same: 'aynı', element: 'aynı element', none: 'farklı' };
+  return [
+    `Kullanıcının haritası ${notable.name} ile karşılaştırıldı (${notable.shortHook}; doğum ${notable.input.birthDate}, ${notable.input.location.city}). Benzerlik %${similarityScore}.`,
+    ...comparisons.map((c) => `${c.label}: kullanıcı ${c.mine}, ${notable.name} ${c.theirs} (${said[c.match]}).`),
+    'Yalnızca bu yerleşimlere dayan. Ünlünün özel hayatı hakkında bilgi uydurma, olumsuz iddiada bulunma.',
+  ].join('\n');
 }
 
 function userUserCareerHook(dossier: FortuneDossier): string {
