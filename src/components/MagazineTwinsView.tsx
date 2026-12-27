@@ -5,7 +5,9 @@ import {
   buildTwinFacts,
   computeMagazineTwinReport,
 } from '../services/magazineTwinEngine';
-import { NOTABLE_FIELDS, NotableField, NotableProfileEntry } from '../data/notables';
+import { NOTABLE_FIELDS, NOTABLE_PROFILES, NotableField, NotableProfileEntry } from '../data/notables';
+import { NOTABLE_PHOTOS } from '../data/notablePhotos';
+import { NotablePortrait, PhotoCredit } from './NotablePortrait';
 import { generateWesternChart } from '../services/astronomyEngine';
 import { TwinSky } from './TwinSky';
 import { playOrbChime } from '../services/ambientAudioService';
@@ -93,10 +95,15 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
           {icon}
           <span>{kicker}</span>
         </span>
-        <h3 className="font-retro text-xl font-bold text-[#F4EFE0]">
-          {match.notable.name}
-        </h3>
-        <p className="text-[13px] text-[#9AA2A5]">{match.notable.shortHook}</p>
+        <div className="flex items-center gap-3 py-1">
+          <NotablePortrait notable={match.notable} className="w-16 h-16 text-xl" />
+          <div className="min-w-0">
+            <h3 className="font-retro text-xl font-bold text-[#F4EFE0] leading-tight">
+              {match.notable.name}
+            </h3>
+            <p className="text-[13px] text-[#9AA2A5] mt-0.5">{match.notable.shortHook}</p>
+          </div>
+        </div>
         <p className="text-sm text-[#E5DFD0] leading-relaxed">{match.magazineVerdict}</p>
         <p className="text-[13px] font-medium text-[#6EE7B7]">Ortak: {match.sharedTraits.join(' · ')}</p>
       </div>
@@ -134,15 +141,18 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
 
       <div className="p-3.5 sm:p-6 space-y-6">
         <div className="glass-card p-4 sm:p-6 rounded-2xl grid gap-5 md:grid-cols-2 md:gap-y-4">
-          <div className="md:col-start-2 md:self-end">
+          <div className="md:col-start-2 md:self-end flex items-center gap-4">
+            <NotablePortrait notable={top.notable} className="w-20 h-20 min-[360px]:w-28 min-[360px]:h-28 sm:w-32 sm:h-32 text-4xl" />
+            <div className="min-w-0">
               <span className="text-[13px] font-semibold text-[#F2D680] block">Sana en çok benzeyen</span>
-              <h3 className="font-retro text-3xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 text-balance">
+              <h3 className="font-retro text-2xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 leading-tight text-balance">
                 {top.notable.name}
               </h3>
               <p className="text-sm text-[#E5DFD0] mt-1">{top.notable.shortHook}</p>
               <p className="text-[13px] text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
               {top.notable.dateNote && <p className="text-[13px] text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
             </div>
+          </div>
           <div className="space-y-2 md:col-start-1 md:row-start-1 md:row-span-2">
             <TwinSky
               match={top}
@@ -201,7 +211,10 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             </div>
           </div>
 
-          <div className="md:col-span-2">{renderComparisons(top)}</div>
+          <div className="md:col-span-2 space-y-3">
+            {renderComparisons(top)}
+            <p className="text-xs text-[#9AA2A5]"><PhotoCredit notable={top.notable} /></p>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -253,14 +266,15 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                     onClick={() => setOpenId(open ? null : m.notable.id)}
                     className="w-full p-3.5 sm:px-4 flex items-center gap-3 text-left cursor-pointer"
                   >
-                    <span className="font-mono text-base font-bold text-[#F2D680] w-12 shrink-0">
-                      %{m.similarityScore}
-                    </span>
+                    <NotablePortrait notable={m.notable} className="w-12 h-12 text-base" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-retro text-lg font-bold text-[#F4EFE0] leading-tight">
                         {m.notable.name}
                       </span>
                       <span className="block text-[13px] text-[#9AA2A5] mt-0.5">{m.notable.shortHook}</span>
+                    </span>
+                    <span className="font-mono text-base font-bold text-[#F2D680] shrink-0">
+                      %{m.similarityScore}
                     </span>
                     <ChevronRight className={`w-4 h-4 shrink-0 text-[#D4AF37] transition-transform ${open ? 'rotate-90' : ''}`} />
                   </button>
@@ -300,6 +314,17 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             Yüzde, haritalarınızda aynı burca düşen yerleşimlerin payıdır. Doğum saati bilinmeyen
             isimlerde yükselen ve kesin olmayan Ay sayılmaz. Sonucun değişmez.
           </p>
+          <details className="text-[13px] text-[#9AA2A5]">
+            <summary className="min-h-11 flex items-center cursor-pointer font-semibold text-[#F2D680]">
+              Fotoğraf kaynakları
+            </summary>
+            <p className="pb-2">Fotoğraflar Wikimedia Commons'tan alındı, kırpıldı ve küçültüldü.</p>
+            <ul className="space-y-1.5">
+              {NOTABLE_PROFILES.filter((n) => NOTABLE_PHOTOS[n.id]).map((n) => (
+                <li key={n.id}><PhotoCredit notable={n} named /></li>
+              ))}
+            </ul>
+          </details>
         </section>
 
         <div className="space-y-3">

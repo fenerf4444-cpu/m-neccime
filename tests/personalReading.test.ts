@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildReadingFocus } from '../src/services/readingBriefEngine';
 import { calculateJulianDay, generateWesternChart, getPlanetLongitude } from '../src/services/astronomyEngine';
@@ -5,6 +6,7 @@ import { drawDailyCard, getDailyCard } from '../src/services/dailyCardService';
 import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { buildLocalReading } from '../src/services/localReadingEngine';
+import { NOTABLE_PHOTOS } from '../src/data/notablePhotos';
 import { NOTABLE_FIELDS, NOTABLE_PROFILES } from '../src/data/notables';
 import { PRESET_LOCATIONS } from '../src/services/locationService';
 import { readQuestion } from '../src/services/localQuestionEngine';
@@ -254,5 +256,17 @@ it('finds each notable themself on top, with the placements of their full chart'
       const planet = planets.find((p) => p.id === c.id);
       if (planet) expect(c.theirs).toBe(planet.tropicalSign.nameTr);
     }
+  }
+});
+
+it('credits every photo of a notable and ships its file', () => {
+  const files = readdirSync('public/unluler').map((f) => f.replace('.webp', '')).sort();
+  expect(Object.keys(NOTABLE_PHOTOS).sort()).toEqual(files);
+  const ids = new Set(NOTABLE_PROFILES.map((n) => n.id));
+  for (const [id, photo] of Object.entries(NOTABLE_PHOTOS)) {
+    expect(ids.has(id)).toBe(true);
+    expect(photo.author).not.toBe('');
+    expect(photo.source).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
+    if (photo.license.startsWith('CC BY')) expect(photo.licenseUrl).toMatch(/^https:/);
   }
 });
