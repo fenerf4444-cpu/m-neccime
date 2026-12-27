@@ -2,6 +2,7 @@ import type { LocationCoordinates, PlanetId, PlanetPosition, WesternChartResult,
 import { buildChartAt, getDignity, getPlanetLongitude } from '../astronomyEngine';
 import { redirectFor } from '../decisionEngine';
 import type { SkyPlanet } from '../personalSignalEngine';
+import { formatMomentAt } from '../timezoneService';
 import { rulerIdOf } from './lifeAreas';
 import { DAY_MS, findCrossing, jdOf, separation, signedArc } from './skyContacts';
 
@@ -303,12 +304,11 @@ export function castHorary(params: {
 
   const score = testimonies.reduce((n, t) => n + t.lean, 0);
   const lean: HoraryLean = score >= 1.2 ? 'for' : score <= -1.2 ? 'against' : 'mixed';
-  const timeZone = location.timeZoneId;
   return {
     question: question.trim(),
     topicLabel: topic.label,
     askedAtUtc: askedAt.toISOString(),
-    askedAtLocal: askedAt.toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short', timeZone }),
+    askedAtLocal: formatMomentAt(askedAt, location),
     place: location.city,
     chart,
     asker: { planetTr: NAMES[askerId], signTr: asker.tropicalSign.nameTr, house: asker.house },

@@ -160,6 +160,15 @@ describe('question chart', () => {
   });
 });
 
+it('shows the question time on the clock of the chosen place', () => {
+  const askedAt = new Date('2026-07-01T07:00:00Z');
+  const ask = (location: BirthInput['location']) =>
+    castHorary({ question: 'Bu iş olur mu?', topic: 'work', askedAt, location }).askedAtLocal;
+  const { timeZoneId: _, ...place } = SAMPLE_INPUT.location;
+  expect(ask({ ...place, country: 'Japonya' })).toContain('16:00');
+  expect(ask({ ...place, country: 'Bilinmeyen', timezone: -5 })).toContain('02:00');
+});
+
 describe('child chart', () => {
   it('speaks to the parent without labels, forecasts or diagnoses', () => {
     for (let i = 0; i < 40; i++) {
@@ -174,6 +183,12 @@ describe('child chart', () => {
     const reports = Array.from({ length: 6 }, (_, i) => buildChildReport({ ...NO_TIME, birthDate: `2018-03-1${i}` }, NOW));
     expect(reports.some((r) => r.notes.some((n) => n.includes('Ay burcu kesin değil')))).toBe(true);
     expect(reports.some((r) => r.notes.length === 1)).toBe(true);
+    for (const r of reports) {
+      const both = r.notes.length === 2;
+      for (const s of r.sections.filter((x) => x.id === 'feeling' || x.id === 'limits')) {
+        expect(s.text.startsWith('İki olasılık var.')).toBe(both);
+      }
+    }
   });
 });
 

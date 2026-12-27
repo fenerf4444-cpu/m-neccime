@@ -4,6 +4,7 @@ import type { LocationCoordinates } from '../../types';
 import { TECHNIQUE_NAMES, buildYearMap, describeYearForAi, getYearMap, type AreaTheme } from '../../services/analysis/yearMap';
 import { areaOf } from '../../services/analysis/lifeAreas';
 import { HOUSE_AREA, formatDayTr } from '../../services/personalSignalEngine';
+import { formatMomentAt } from '../../services/timezoneService';
 import { Facts, More, Section } from '../ReadingParts';
 import { YearStrip } from './AnalysisCharts';
 import { AskRow, GoOn, Lead, ModuleProps, Note, PlacePicker, Reflect, RemindButton, ShareButton, useDraft } from './shared';
@@ -110,7 +111,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
       {coming && (
         <Section title="Doğum günü haritan">
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">
-            Güneş {coming.date.toLocaleString('tr-TR', { dateStyle: 'long', timeStyle: 'short', timeZone: returnPlace.timeZoneId })} anında doğduğun dereceye döner.
+            Güneş {formatMomentAt(coming.date, returnPlace)} anında doğduğun dereceye döner.
             Yeni yaşında öne çıkan alan: <strong className="text-[#FFF8E3]">{HOUSE_AREA[coming.sunHouse]}</strong>.
             {coming.angular.length > 0 && ` Haritanın köşesinde ${[...new Set(coming.angular.map((a) => a.nameTr))].join(', ')} var, bu yüzden yıl boyunca sesi yüksek çıkar.`}
           </p>

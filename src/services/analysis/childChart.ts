@@ -99,6 +99,13 @@ export function ageOn(birthDate: string, now: Date): number {
   return now.getFullYear() - y - (before ? 1 : 0);
 }
 
+/** Both readings side by side, for a day on which the Moon changed sign. */
+const eitherOf = (a: [string, string, string], b: [string, string, string]): [string, string, string] => [
+  `İki olasılık var. ${a[0]} Ya da: ${b[0]}`,
+  `${a[1]} ${b[1]}`,
+  `${a[2]} ${b[2]}`,
+];
+
 export function buildChildReport(input: BirthInput, now = new Date()): ChildReport {
   const chart = generateWesternChart(input);
   const planet = (id: PlanetId) => chart.planets.find((p) => p.id === id)!;
@@ -109,6 +116,7 @@ export function buildChildReport(input: BirthInput, now = new Date()): ChildRepo
   let moonSign = planet('moon').tropicalSign;
   let moonBasis = `Ay ${moonSign.nameTr} burcunda`;
   let feeling = FEELING[moonSign.id];
+  let limits = LIMITS[moonSign.element];
   if (timeUnknown) {
     // The placeholder is noon, so half a day to either side covers the whole birthday.
     const at = (days: number) =>
@@ -123,8 +131,8 @@ export function buildChildReport(input: BirthInput, now = new Date()): ChildRepo
     if (early.id !== late.id) {
       moonSign = early;
       moonBasis = `Ay o gün ${early.nameTr} burcundan ${late.nameTr} burcuna geçti`;
-      const [a, b] = [FEELING[early.id], FEELING[late.id]];
-      feeling = [`İki olasılık var. ${a[0]} Ya da: ${b[0]}`, `${a[1]} ${b[1]}`, a[2]];
+      feeling = eitherOf(FEELING[early.id], FEELING[late.id]);
+      limits = eitherOf(LIMITS[early.element], LIMITS[late.element]);
       notes.push('Doğum saati bilinmediği için Ay burcu kesin değil. Hangisi tanıdık geliyorsa onu dikkate al.');
     }
     notes.push('Doğum saati bilinmediği için yükselen burç ve evler kullanılmadı.');
@@ -142,7 +150,7 @@ export function buildChildReport(input: BirthInput, now = new Date()): ChildRepo
     section('learning', 'Nasıl öğrenir', [...learning, 'Hızını kardeşiyle ya da arkadaşıyla kıyaslama.'], basisOf('mercury')),
     section('friends', 'Arkadaşlık', byElement('venus', FRIENDS), basisOf('venus')),
     section('energy', 'Enerjisi ve hareketi', byElement('mars', ENERGY), basisOf('mars')),
-    section('limits', 'Kural ve sınır', byElement('moon', LIMITS), moonBasis),
+    section('limits', 'Kural ve sınır', limits, moonBasis),
     section('joy', 'Onu neşelendiren', byElement('sun', JOY), basisOf('sun')),
   ];
   if (!timeUnknown) {
