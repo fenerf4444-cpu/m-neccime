@@ -20,6 +20,8 @@ interface Point {
 
 export interface BondEvidence {
   text: string;
+  /** The same contact in everyday words. */
+  plain: string;
   aspectTr: string;
   orb: number;
   tone: number;
@@ -151,6 +153,21 @@ const TEXT: Record<BondId, { label: string } & Record<BondTone, { headline: stri
   },
 };
 
+const SIDE: Record<string, string> = {
+  sun: 'özgüveni', moon: 'duyguları', mercury: 'konuşma biçimi', venus: 'sevgi dili', mars: 'isteği ve öfkesi', jupiter: 'iyimserliği',
+  saturn: 'sorumluluk duygusu', uranus: 'özgürlük ihtiyacı', neptune: 'hayalleri', pluto: 'kontrol isteği', rahu: 'gitmek istediği yön',
+  asc: 'duruşu', mc: 'hedefleri',
+};
+
+/** "Ayşe’nin", "Can’ın": the ending follows the last vowel, and a final vowel takes an n. */
+export function possessive(name: string): string {
+  if (name === 'O') return 'Onun';
+  const lower = name.toLocaleLowerCase('tr-TR');
+  const vowel = lower.match(/[aıoueiöü](?=[^aıoueiöü]*$)/)?.[0] ?? 'e';
+  const ending = 'aı'.includes(vowel) ? 'ın' : 'ei'.includes(vowel) ? 'in' : 'ou'.includes(vowel) ? 'un' : 'ün';
+  return `${name}’${/[aıoueiöü]$/.test(lower) ? 'n' : ''}${ending}`;
+}
+
 const firstName = (name: string, fallback: string) => name.trim().split(/\s+/)[0] || fallback;
 
 function pointsOf(chart: WesternChartResult, timeUnknown: boolean): Point[] {
@@ -208,6 +225,9 @@ export function buildRelationship(a: BirthInput, b: BirthInput): RelationshipRep
       const weight = aspect.weight * (1 - orb / aspect.orb) * axis;
       const entry = (relevance: number, itsTone = tone): BondEvidence => ({
         text: `${nameA} ${pa.nameTr} ile ${nameB} ${pb.nameTr}`,
+        plain: `${possessive(nameA)} ${SIDE[pa.id]} ile ${possessive(nameB)} ${SIDE[pb.id]} ${
+          itsTone > 0 ? 'birbirine iyi geliyor' : aspect.angle === 0 ? 'aynı yerde buluşuyor, yoğunluğu yüksek' : 'zaman zaman çekişiyor'
+        }.`,
         aspectTr: aspect.nameTr,
         orb,
         tone: itsTone,

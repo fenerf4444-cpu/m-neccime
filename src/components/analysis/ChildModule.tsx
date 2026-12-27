@@ -45,6 +45,19 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
         <strong className="text-[#FFF8E3]">Kısaca: </strong>{report.summary}
       </Lead>
       {report.notes.map((n) => <Note key={n}>{n}</Note>)}
+      {report.traits.length > 0 && (
+        <Section title="Onu farklı kılan">
+          <ul className="space-y-4">
+            {report.traits.map((t) => (
+              <li key={t.basis} className="space-y-1">
+                <p className="font-retro text-lg leading-snug text-[#FFF8E3] max-w-prose">{t.text}</p>
+                <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{t.tip}</p>
+                <p className="text-[13px] text-[#9AA2A5]">{t.basis}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {report.sections.map((s) => (
         <Section key={s.id} title={s.title}>
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{s.text}</p>
@@ -53,7 +66,7 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
           <p className="text-[13px] text-[#9AA2A5]">{s.basis}</p>
         </Section>
       ))}
-      <Section title="Yaşına uygun üç soru">
+      <Section title={report.talkTitle}>
         <ul className="space-y-2 font-retro text-lg leading-snug text-[#F4EFE0]">{report.talk.map((t) => <li key={t}>“{t}”</li>)}</ul>
       </Section>
       <Reflect question="Bugün onu düzeltmeden, sadece dinlediğin bir an oldu mu?" />
