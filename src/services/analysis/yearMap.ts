@@ -2,13 +2,12 @@ import type { BirthInput, FortuneDossier, WesternChartResult } from '../../types
 import { ZODIAC_SIGNS, buildChartAt, getHouseForLongitude } from '../astronomyEngine';
 import { findEclipseContacts } from '../eclipseEngine';
 import {
-  describeWindowAdvice,
-  describeWindowClause,
   formatDayTr,
   getNatalPoints,
   windowWeight,
   type SkyPlanet,
 } from '../personalSignalEngine';
+import { punchOf, type Punch } from './punch';
 import { AreaId, AreaTone, LIFE_AREAS, areaOf, areaOfHouse, areasOfPoint, rulerIdOf } from './lifeAreas';
 import {
   DAY_MS,
@@ -58,7 +57,8 @@ export interface AreaTheme {
   tone: AreaTone;
   headline: string;
   plain: string;
-  story: string;
+  /** The turning points, soonest first: what it is about, what happens, what to do. */
+  moments: (Punch & { date: Date; helps: boolean })[];
   balance: string;
   advice: string;
   question: string;
@@ -77,7 +77,10 @@ export interface YearMonth {
   tone: AreaTone | 'quiet';
   area?: AreaId;
   text: string;
-  events: { date: Date; text: string; basis: string; area: AreaId; tone: number }[];
+  /** Summed weight of the month's dates, for the bars. */
+  support: number;
+  effort: number;
+  events: (Punch & { date: Date; basis: string; area: AreaId; tone: number; weight: number })[];
 }
 
 export interface SolarReturnReport {
@@ -106,7 +109,6 @@ const HEAVY = ['mars', 'saturn', 'uranus', 'neptune', 'pluto'];
 const TECHNIQUE_WEIGHT = { transit: 1, progression: 1.2, solarArc: 1.2 };
 
 const degrees = (n: number) => `${n.toFixed(1).replace('.', ',')}°`;
-const capitalize = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
 
 const toneOf = (c: DatedContact): number =>
   c.kind === 'hard' ? -1 : c.kind === 'soft' ? 1 : HEAVY.includes(c.transitId) ? -0.6 : 0.6;
@@ -241,13 +243,6 @@ function buildTheme(id: AreaId, evidence: YearEvidence[], now: Date, told: Set<Y
     ...techniques.map((t) => about.find(({ e }) => e.technique === t)!.e),
     ...about.map(({ e }) => e),
   ];
-  const sentence = (e: YearEvidence) => {
-    const date = e.dates[0];
-    const soon = date.getTime() - now.getTime() < 20 * DAY_MS;
-    const main = mainArea(e);
-    const where = main === id ? '' : ` Bunu en çok ${area.label.toLocaleLowerCase('tr-TR')} konusunda hissedersin.`;
-    return `${formatDayTr(date, true)} civarında ${describeWindowClause(e.contact!, soon ? 'now' : 'future')}.${where}`;
-  };
   const agreeing = techniques.map((t) => TECHNIQUE_NAMES[t].name.toLocaleLowerCase('tr-TR'));
 
   return {
@@ -256,16 +251,15 @@ function buildTheme(id: AreaId, evidence: YearEvidence[], now: Date, told: Set<Y
     tone,
     headline: area.headline[tone],
     plain: area.plain[tone],
-    story: lead
-      ? [capitalize(sentence(lead)), other ? capitalize(sentence(other)) : ''].filter(Boolean).join(' ')
-      : 'Bu yıl bu alanda günü belli bir dönüm noktası çıkmıyor; konu yıl boyunca arka planda sürüyor.',
+    moments: [lead, other]
+      .filter((e): e is YearEvidence => Boolean(e))
+      .map((e) => ({ date: e.dates[0], ...punchOf(e.contact!), helps: e.tone > 0 }))
+      .sort((x, y) => x.date.getTime() - y.date.getTime()),
     balance:
       techniques.length >= 2
-        ? `${techniques.length} ayrı hesap bu konuda buluşuyor: ${agreeing.join(', ')}. ${
-            other ? 'Aralarında destekleyen de var zorlayan da, ikisini birlikte düşün.' : 'Yine de bu bir eğilim, kesin olay değil.'
-          }`
-        : 'Bunu yalnız tek bir hesap söylüyor. Küçük bir not olarak al, büyük karar için dayanak yapma.',
-    advice: lead ? describeWindowAdvice(lead.contact!) : 'Bu alanda acele etmeden, kendi temponla ilerle.',
+        ? `${techniques.length} ayrı hesap aynı konuyu gösteriyor: ${agreeing.join(', ')}. Bu bir eğilim, kesin olay değil.`
+        : 'Bunu tek bir hesap söylüyor. Küçük bir not olarak al.',
+    advice: lead ? punchOf(lead.contact!).act : 'Acele etme. Kendi temponla git.',
     question: area.question,
     // Agreement between techniques counts for more than many aspects of the same kind.
     score: about.slice(0, 6).reduce((n, x) => n + x.share, 0) * (1 + 0.25 * (techniques.length - 1)),
@@ -285,6 +279,12 @@ const mainArea = (e: YearEvidence): AreaId =>
 /** A month that is nearly over is left out, so the map always shows twelve useful months. */
 const firstMonth = (now: Date): number => now.getMonth() + (now.getDate() > 20 ? 1 : 0);
 
+const NAMED = {
+  profection: { topic: 'Yeni yaşın', what: 'Yeni bir konu öne çıkıyor.', act: 'Bu yaş için tek dilek yaz.' },
+  solarReturn: { topic: 'Doğum günün', what: 'Yılın yenileniyor.', act: 'Nerede ve kiminle olacağını seç.' },
+  eclipse: { topic: 'Tutulma', what: 'Bir konu hızlanıyor.', act: 'O gün acele karar verme.' },
+};
+
 function buildMonths(evidence: YearEvidence[], from: Date): YearMonth[] {
   return Array.from({ length: 12 }, (_, i) => {
     const month = firstMonth(from) + i;
@@ -296,7 +296,7 @@ function buildMonths(evidence: YearEvidence[], from: Date): YearMonth[] {
           .filter((d) => d >= start && d < end && (!e.contact || e.contact.exact.length > 0))
           .map((date) => ({
             date,
-            text: e.contact ? `${capitalize(describeWindowClause(e.contact, 'future'))}.` : e.basis,
+            ...(e.contact ? punchOf(e.contact) : NAMED[e.technique as keyof typeof NAMED]),
             basis: e.basis,
             area: mainArea(e),
             tone: e.tone,
@@ -306,13 +306,14 @@ function buildMonths(evidence: YearEvidence[], from: Date): YearMonth[] {
       .sort((a, b) => a.date.getTime() - b.date.getTime());
     const label = start.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
     if (events.length === 0) {
-      return { start, label, tone: 'quiet' as const, events, text: 'Güçlü bir tam açı yok. Başladığın işleri toparlamak için sakin bir ay.' };
+      return { start, label, tone: 'quiet' as const, events, support: 0, effort: 0, text: 'Sakin bir ay. Yarım kalanı bitir.' };
     }
     const lead = [...events].sort((a, b) => b.weight - a.weight)[0];
     const sum = events.reduce((n, e) => n + e.tone * e.weight, 0);
     const size = events.reduce((n, e) => n + Math.abs(e.tone) * e.weight, 0);
     const tone: AreaTone = sum / size > 0.2 ? 'open' : sum / size < -0.2 ? 'tense' : 'mixed';
-    return { start, label, tone, area: lead.area, events, text: areaOf(lead.area).plain[tone] };
+    const share = (sign: number) => events.reduce((n, e) => n + (Math.sign(e.tone) === sign ? Math.abs(e.tone) * e.weight : 0), 0);
+    return { start, label, tone, area: lead.area, events, support: share(1), effort: share(-1), text: areaOf(lead.area).plain[tone] };
   });
 }
 
@@ -425,6 +426,31 @@ export function buildYearMap(input: BirthInput, dossier: FortuneDossier, options
     evidence,
     solarReturns,
     profections,
+  };
+}
+
+export interface YearHighlights {
+  easiest?: YearMonth;
+  hardest?: YearMonth;
+  /** The nearest date, and the strongest helping and demanding ones of the year. */
+  next?: YearMonth['events'][number];
+  chance?: YearMonth['events'][number];
+  care?: YearMonth['events'][number];
+}
+
+/** What a person should take from the twelve-month chart at one glance. */
+export function yearHighlights(map: YearMap): YearHighlights {
+  const lean = (m: YearMonth) => m.support - m.effort;
+  const sorted = [...map.months].sort((a, b) => lean(b) - lean(a));
+  const events = map.months.flatMap((m) => m.events);
+  const strongest = (sign: number) =>
+    events.filter((e) => Math.sign(e.tone) === sign).sort((a, b) => b.weight * Math.abs(b.tone) - a.weight * Math.abs(a.tone))[0];
+  return {
+    easiest: lean(sorted[0]) > 0 ? sorted[0] : undefined,
+    hardest: lean(sorted[11]) < 0 ? sorted[11] : undefined,
+    next: events[0],
+    chance: strongest(1),
+    care: strongest(-1),
   };
 }
 

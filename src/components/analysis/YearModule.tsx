@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { LocationCoordinates } from '../../types';
-import { TECHNIQUE_NAMES, buildYearMap, describeYearForAi, getYearMap, type AreaTheme } from '../../services/analysis/yearMap';
+import { TECHNIQUE_NAMES, buildYearMap, describeYearForAi, getYearMap, yearHighlights, type AreaTheme } from '../../services/analysis/yearMap';
 import { areaOf } from '../../services/analysis/lifeAreas';
 import { HOUSE_AREA, formatDayTr } from '../../services/personalSignalEngine';
 import { formatMomentAt } from '../../services/timezoneService';
 import { Facts, More, Section } from '../ReadingParts';
 import { YearStrip } from './AnalysisCharts';
-import { AskRow, GoOn, Lead, ModuleProps, Note, PlacePicker, Reflect, RemindButton, ShareButton, useDraft } from './shared';
+import { AskRow, GoOn, Lead, ModuleProps, Moments, Note, PlacePicker, Reflect, RemindButton, ShareButton, Takeaway, useDraft } from './shared';
 
 const ASK: Record<AreaTheme['id'], string> = {
   love: 'Bu yıl ilişkimde beni en çok ne bekliyor, neye dikkat etmeliyim?',
@@ -35,6 +35,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
   const themes = map.themes.slice(0, 4);
   const top = themes[0];
   const shown = map.months[month];
+  const highlights = yearHighlights(map);
   const coming = map.solarReturns.find((r) => r.date >= map.from) ?? map.solarReturns.at(-1);
   const polar = input.houseSystem === 'placidus' && Math.abs(input.location.latitude) >= 66.5;
 
@@ -61,6 +62,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
       {polar && <Note>Doğum yerin kutup bölgesine yakın. Bu enlemde Placidus evleri güvenilir hesaplanamadığı için evler Porphyry yöntemiyle bulundu.</Note>}
 
       <Section title="Ay ay yılın">
+        <p className="text-base leading-[1.7] text-[#EDE7D8]"><Takeaway easiest={highlights.easiest} hardest={highlights.hardest} /></p>
         <YearStrip map={map} selected={month} onSelect={setMonth} />
         <div aria-live="polite" className="space-y-3">
           <h4 className="font-retro text-xl font-semibold text-[#FFF8E3]">{shown.label}</h4>
@@ -69,8 +71,8 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
             <ul className="divide-y divide-[#D4AF37]/16">
               {shown.events.slice(0, 4).map((e) => (
                 <li key={`${e.basis}|${e.date.getTime()}`} className="py-3 space-y-1">
-                  <p className="text-sm font-semibold text-[#F2D680]">{formatDayTr(e.date)} · {areaOf(e.area).label}</p>
-                  <p className="text-[15px] leading-relaxed text-[#E5DFD0]">{e.text}</p>
+                  <p className="text-sm font-semibold text-[#F2D680]">{formatDayTr(e.date)} · {e.topic}</p>
+                  <p className="text-[15px] leading-relaxed text-[#E5DFD0]"><strong className="text-[#FFF8E3]">{e.what}</strong> {e.act}</p>
                 </li>
               ))}
             </ul>
@@ -82,8 +84,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
         <Section key={t.id} title={t.headline}>
           <p className="text-sm text-[#B9B2A0]">{t.label} · dayanak: {t.strength}</p>
           {i > 0 && <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{t.plain}</p>}
-          <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{t.story}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#6EE7B7]">Ne yapabilirsin? </strong>{t.advice}</p>
+          <Moments items={t.moments} />
           <div className="flex flex-wrap gap-2.5">
             {t.nextDate && (
               <RemindButton onClick={() => actions.onRemind({ title: `Analiz · ${t.label}`, text: `${t.headline}. ${t.advice}`, date: t.nextDate! })} />
@@ -113,7 +114,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">
             Güneş {formatMomentAt(coming.date, returnPlace)} anında doğduğun dereceye döner.
             Yeni yaşında öne çıkan alan: <strong className="text-[#FFF8E3]">{HOUSE_AREA[coming.sunHouse]}</strong>.
-            {coming.angular.length > 0 && ` Haritanın köşesinde ${[...new Set(coming.angular.map((a) => a.nameTr))].join(', ')} var, bu yüzden yıl boyunca sesi yüksek çıkar.`}
+            {coming.angular.length > 0 && ` Bu yaşta ${[...new Set(coming.angular.map((a) => a.nameTr))].join(', ')} öne çıkıyor.`}
           </p>
           <PlacePicker label="Doğum gününü nerede geçireceksin?" value={returnPlace} onChange={setReturnPlace} />
           <Note>Bu harita {coming.place} için hesaplandı. Yer değişirse evler de değişir.</Note>
@@ -135,7 +136,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
         </More>
         <More label="Hangi yöntemler kullanıldı?">
           <Facts items={Object.values(TECHNIQUE_NAMES).map((t) => ({ term: t.name, text: `${t.plain}.` }))} />
-          <p>Bir konu, birbirinden bağımsız hesaplar aynı yere baktığında öne alınır. Astroloji semboliktir, bilimsel kesinlik taşımaz.</p>
+          <p>Ayrı hesaplar aynı konuyu gösterirse o konu öne çıkar. Astroloji semboliktir, bilimsel kesinlik taşımaz.</p>
         </More>
       </div>
       <button type="button" onClick={onPrint} className="min-h-11 inline-flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer">

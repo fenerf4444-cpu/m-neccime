@@ -297,7 +297,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
       y += 44 * scale;
       if (draw) {
         ctx.font = `600 ${Math.round(27 * scale)}px ${SANS}`;
-        for (const [label, side, color] of [['emek isteyen', -1, EFFORT], ['kolaylaştıran', 1, SUPPORT]] as const) {
+        for (const [label, side, color] of [['dikkat', -1, EFFORT], ['kolay', 1, SUPPORT]] as const) {
           const center = middle + side * reach * 0.5;
           const half = ctx.measureText(label).width / 2;
           ctx.fillStyle = color;

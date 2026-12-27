@@ -229,9 +229,9 @@ export function rectify(input: BirthInput, range: { from: string; to: string }, 
   const enough = events.length >= 5 && events.filter((e) => e.precision === 'day').length >= 3;
   const reliability = chance <= 0.05 && enough && runnerUp < 0.85 ? 'yüksek' : chance <= 0.2 && events.length >= 4 ? 'orta' : 'düşük';
   const message = {
-    düşük: 'Bu olaylar saatleri birbirinden ayırmaya yetmiyor. Günü bilinen birkaç olay daha ekle.',
-    orta: 'Bazı saatler öne çıkıyor, ama rastlantı payı var. Resmî kayıtla ya da ailenle karşılaştır.',
-    yüksek: 'Olaylar bu saat aralığını rastgele tarihlerden belirgin biçimde daha iyi destekliyor. Yine de kanıt değildir.',
+    düşük: 'Bu olaylar yetmedi. Gününü bildiğin birkaç olay daha ekle.',
+    orta: 'Bazı saatler öne çıkıyor. Ama şans da olabilir. Ailene sor.',
+    yüksek: 'Olayların bu saate iyi uyuyor. Yine de kanıt değil. Kayıtla karşılaştır.',
   }[reliability];
 
   return {

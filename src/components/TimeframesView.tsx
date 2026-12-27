@@ -262,8 +262,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
             </div>
 
             <div className="text-[11px] font-semibold text-[#6EE7B7] shrink-0">
-              Bugün ivme: {deepSynthesis.temporalPulls.today.netMomentum >= 0 ? '+' : ''}
-              {deepSynthesis.temporalPulls.today.netMomentum}
+              {deepSynthesis.temporalPulls.today.netMomentum > 0 ? 'Bugün rüzgâr arkanda' : deepSynthesis.temporalPulls.today.netMomentum < 0 ? 'Bugün rüzgâr karşında' : 'Bugün denge günü'}
             </div>
           </div>
 
@@ -347,7 +346,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               {/* Action row */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#F2D680]">
-                  Aynanın Net Kararı
+                  Kısaca
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {onShareCard && (
@@ -410,7 +409,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               <div className="glass-card p-4 rounded-xl border-[#FB7185]/40 bg-[#FB7185]/8 space-y-1">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#FDA4AF]">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>Yüzüne Vurduğu Gerçek</span>
+                  <span>Bunu fark et</span>
                 </div>
                 <p className="text-sm text-[#F4EFE0] leading-relaxed">
                   {mirrorResult.bluntTruth}
@@ -565,7 +564,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
           <div className="glass-card p-4 rounded-xl border-[#D4AF37]/38 space-y-3 bg-gradient-to-br from-[#D4AF37]/10 to-transparent">
             <div className="space-y-1">
               <span className="text-[11px] font-semibold text-[#F2D680] block">
-                Takip Edilecek Somut Tahmin
+                Bunu takip et
               </span>
               <p className="text-sm font-medium text-[#F4EFE0] leading-relaxed">
                 “{activeForecast.trackablePrediction}”
@@ -625,7 +624,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
 
           <div className="space-y-2">
             <span className="text-[11px] font-semibold text-[#9AA2A5] block">
-              Tüm Zaman Pencereleri
+              Önündeki tarihler
             </span>
             <div className="divide-y divide-[#D4AF37]/12 border border-[#D4AF37]/16 rounded-xl overflow-hidden bg-[#060C12]/60">
               {forecasts.map((item) => (

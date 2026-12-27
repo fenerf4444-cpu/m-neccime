@@ -31,11 +31,11 @@ function factFor(tab: WorkspaceTabId, input: BirthInput, dossier: FortuneDossier
   }
   if (tab === 'archive') {
     const month = map.months[0];
-    return { title: `${month.label}${month.area ? `: ${areaOf(month.area).label}` : ''}`, text: `${month.text} Eski cevaplarını buna göre yeniden oku.`, module: 'year' };
+    return { title: `${month.label}${month.area ? `: ${areaOf(month.area).label}` : ''}`, text: `${month.text} Eski cevaplarını şimdi bir daha oku.`, module: 'year' };
   }
   if (tab === 'today' || tab === 'reminders') {
     const next = map.months.flatMap((m) => m.events)[0];
-    return next ? { title: `Sıradaki önemli tarihin: ${formatDayTr(next.date)}`, text: next.text, module: 'year' } : null;
+    return next ? { title: `${formatDayTr(next.date)}: ${next.what}`, text: `${next.topic}. ${next.act}`, module: 'year' } : null;
   }
   return { title: `Yılının ana konusu: ${top.label.toLocaleLowerCase('tr-TR')}`, text: top.plain, module: 'year' };
 }

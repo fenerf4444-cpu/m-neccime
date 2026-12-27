@@ -126,7 +126,7 @@ export const TimeModule: React.FC<ModuleProps> = ({ input, actions }) => {
       {uncertain}
       <Section title="Saatlere göre uyum">
         <TimeCurve curve={r.curve} marks={r.candidates} />
-        <Note>Aynı arama uydurma tarihlerle 60 kez yapıldı. {Math.round(r.chance * 60)} tanesi senin olayların kadar iyi uydu. Bu sayı ne kadar küçükse sonuç o kadar anlamlıdır.</Note>
+        <Note>Şans payı {r.chance <= 0.05 ? 'düşük' : r.chance <= 0.2 ? 'orta' : 'yüksek'}. Rastgele tarihlerle 60 kontrol yaptık, {Math.round(r.chance * 60)} tanesi de bu kadar uydu.</Note>
       </Section>
       <Section title="Olası saatler">
         <ol className="divide-y divide-[#D4AF37]/16">

@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import type { YearMap } from '../../services/analysis/yearMap';
-import { areaOf } from '../../services/analysis/lifeAreas';
 
 /** Marks only; words next to them always use the text colours. Checked for colour blindness. */
 export const SUPPORT = '#199e70';
 export const EFFORT = '#e66767';
 
-export const Legend: React.FC<{ support?: string; effort?: string }> = ({ support = 'Kolaylaştıran', effort = 'Emek isteyen' }) => (
+export const Legend: React.FC<{ support?: string; effort?: string }> = ({ support = 'Yeşil: kolay', effort = 'Kırmızı: dikkat' }) => (
   <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-[#D8D2C2]">
     <span className="inline-flex items-center gap-2"><span className="w-3 h-3 rounded-sm" style={{ background: SUPPORT }} />{support}</span>
     <span className="inline-flex items-center gap-2"><span className="w-3 h-3 rounded-sm" style={{ background: EFFORT }} />{effort}</span>
@@ -17,15 +16,13 @@ const TONE_WORD = { open: 'rahat', mixed: 'karışık', tense: 'dikkat isteyen',
 
 /** Twelve months; bars go up for what helps and down for what asks for effort. */
 export const YearStrip: React.FC<{ map: YearMap; selected: number; onSelect: (i: number) => void }> = ({ map, selected, onSelect }) => {
-  const size = (i: number, sign: number) =>
-    map.months[i].events.reduce((n, e) => n + (Math.sign(e.tone) === sign ? Math.abs(e.tone) : 0), 0);
-  const top = Math.max(1, ...map.months.flatMap((_, i) => [size(i, 1), size(i, -1)]));
-  const bar = (n: number) => (n === 0 ? 0 : 6 + (n / top) * 44);
+  const top = Math.max(0.01, ...map.months.flatMap((m) => [m.support, m.effort]));
+  const bar = (n: number) => (n === 0 ? 0 : 5 + (n / top) * 44);
   return (
     <figure className="space-y-4">
       <div role="group" aria-label="Aylara göre yol haritası" className="grid grid-cols-12 gap-0.5">
         {map.months.map((m, i) => {
-          const [up, down] = [size(i, 1), size(i, -1)];
+          const [up, down] = [m.support, m.effort];
           return (
             <button
               key={m.label}
@@ -83,7 +80,7 @@ export const BalanceBars: React.FC<{ rows: BalanceRow[] }> = ({ rows }) => {
       </ul>
       <figcaption className="space-y-1.5">
         <Legend />
-        <p className="text-[13px] text-[#9AA2A5]">Çubuklar haritadaki göstergelerin ağırlığıdır, olasılık ya da uyum yüzdesi değildir.</p>
+        <p className="text-[13px] text-[#9AA2A5]">Çubuk uzadıkça konu güçlenir. Bu bir yüzde değildir.</p>
       </figcaption>
     </figure>
   );
@@ -130,11 +127,9 @@ export const TimeCurve: React.FC<{
       </svg>
       <figcaption aria-live="polite" className="text-sm text-[#B9B2A0]">
         {point
-          ? `${clock(point.minutes)}: olaylara uyumu ${point.relative > 0.75 ? 'yüksek' : point.relative > 0.4 ? 'orta' : 'düşük'}`
-          : 'Yüksek noktalar, verdiğin olaylara daha iyi uyan saatlerdir.'}
+          ? `${clock(point.minutes)}: ${point.relative > 0.75 ? 'iyi uyuyor' : point.relative > 0.4 ? 'biraz uyuyor' : 'uymuyor'}`
+          : 'Tepe ne kadar yüksekse, saat o kadar uygun.'}
       </figcaption>
     </figure>
   );
 };
-
-export const areaLabel = (id: Parameters<typeof areaOf>[0]) => areaOf(id).label;

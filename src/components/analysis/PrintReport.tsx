@@ -40,7 +40,8 @@ export const PrintReport: React.FC<{ input: BirthInput; dossier: FortuneDossier;
       {map.themes.slice(0, 4).map((t) => (
         <section key={t.id}>
           <h2>{t.label}: {t.headline}</h2>
-          <p>{t.plain} {t.story}</p>
+          <p>{t.plain}</p>
+          {t.moments.map((m) => <p key={m.date.getTime()}><strong>{formatDayTr(m.date, true)}, {m.topic}:</strong> {m.what} {m.act}</p>)}
           <p><strong>Ne yapabilirsin?</strong> {t.advice}</p>
           <p><strong>Kendine sor:</strong> {t.question}</p>
           <p className="small"><strong>Dayanak ({t.strength}):</strong> {t.evidence.slice(0, 5).map((e) => `${TECHNIQUE_NAMES[e.technique].name}: ${e.basis}`).join(' · ')}</p>

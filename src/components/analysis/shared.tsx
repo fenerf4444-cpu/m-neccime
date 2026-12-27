@@ -10,6 +10,7 @@ import {
   searchLocations,
 } from '../../services/locationService';
 import type { ShareCardPayload } from '../../services/shareCardGenerator';
+import type { AreaTheme, YearMonth } from '../../services/analysis/yearMap';
 import type { WorkspaceTabId } from '../BottomNavBar';
 import { FIELD } from '../ReadingParts';
 
@@ -68,6 +69,33 @@ export const Reflect: React.FC<{ question: string }> = ({ question }) => (
     <p className="text-sm font-semibold text-[var(--accent)]">Kendine sor</p>
     <p className="font-retro text-[19px] leading-snug text-[#F4EFE0] max-w-prose">{question}</p>
   </div>
+);
+
+/** The chart in one breath, so it can be skipped or trusted before it is studied. */
+export const Takeaway: React.FC<{ easiest?: YearMonth; hardest?: YearMonth }> = ({ easiest, hardest }) => {
+  const month = (m: YearMonth) => <strong className="text-[#FFF8E3]">{m.start.toLocaleDateString('tr-TR', { month: 'long' })}</strong>;
+  return (
+    <>
+      {easiest && <>En rahat ayın {month(easiest)}. </>}
+      {hardest && <>En çok dikkat isteyen ayın {month(hardest)}. </>}
+      Bir aya dokun, gününü gör.
+    </>
+  );
+};
+
+export const Moments: React.FC<{ items: AreaTheme['moments'] }> = ({ items }) => (
+  <ul className="space-y-4">
+    {items.map((m) => (
+      <li key={`${m.topic}|${m.date.getTime()}`} className="grid grid-cols-[4.5rem_1fr] gap-3">
+        <span className="pt-1 text-sm font-semibold text-[#F2D680]">{m.date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}</span>
+        <span>
+          <span className="block text-[13px] text-[#B9B2A0]">{m.topic}</span>
+          <span className="block font-retro text-lg leading-snug font-semibold text-[#FFF8E3]">{m.what}</span>
+          <span className="block text-[15px] leading-relaxed text-[#E5DFD0]">{m.act}</span>
+        </span>
+      </li>
+    ))}
+  </ul>
 );
 
 /** One finished question that carries the calculated facts into the chat. */

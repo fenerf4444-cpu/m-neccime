@@ -13,7 +13,7 @@ import { buildLifeCycles } from '../src/services/analysis/lifeCycles';
 import { type LifeEvent, rectify } from '../src/services/analysis/rectification';
 import { buildRelationship, circularMidpoint, describeRelationshipForAi } from '../src/services/analysis/relationship';
 import { DAY_MS, findContacts, findSolarReturn, jdOf, longitudeOf, msOf, progressedJd, separation, transitMovers } from '../src/services/analysis/skyContacts';
-import { buildYearMap } from '../src/services/analysis/yearMap';
+import { buildYearMap, yearHighlights } from '../src/services/analysis/yearMap';
 
 const NOW = new Date('2026-12-27T12:00:00Z');
 const PARTNER: BirthInput = { ...SAMPLE_INPUT, name: 'Can Deneme', birthDate: '1992-11-03', birthTime: '08:10' };
@@ -95,6 +95,19 @@ describe('year map', () => {
     expect(away.solarReturns[0].date).toEqual(map.solarReturns[0].date);
     expect(away.solarReturns[0].chart.ascendant.tropicalLongitude).not.toBeCloseTo(map.solarReturns[0].chart.ascendant.tropicalLongitude, 0);
     expect(away.solarReturns[0].place).toBe('New York');
+  });
+
+  it('says every date in short plain words, taken from the calculated contact', () => {
+    for (const e of map.months.flatMap((m) => m.events)) {
+      for (const line of [e.what, e.act]) expect(line.split(' ').length, line).toBeLessThanOrEqual(8);
+      expect(`${e.topic} ${e.what} ${e.act}`).not.toMatch(/transit|kare|üçgen|kavuşum|\bev\b/i);
+      expect(e.basis).toMatch(/\d{4}/);
+    }
+    const { easiest, hardest, next } = yearHighlights(map);
+    const lean = map.months.map((m) => m.support - m.effort);
+    expect(easiest && easiest.support - easiest.effort).toBe(Math.max(...lean));
+    expect(hardest && hardest.support - hardest.effort).toBe(Math.min(...lean));
+    expect(next!.date.getTime()).toBeGreaterThanOrEqual(NOW.getTime());
   });
 
   it('reaches the AI for a question on the same subject', () => {

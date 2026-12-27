@@ -5,7 +5,7 @@ import { Facts, More, PRIMARY, Section } from '../ReadingParts';
 import { BalanceBars } from './AnalysisCharts';
 import { AskRow, Chips, GoOn, Lead, ModuleProps, Note, PersonDraft, PersonFields, Reflect, ShareButton, emptyPerson, toBirthInput, useDraft } from './shared';
 
-const WORD: Record<BondTone, string> = { easy: 'kolay akıyor', mixed: 'iki yanı da var', effort: 'emek istiyor', faint: 'belirgin değil' };
+const WORD: Record<BondTone, string> = { easy: 'kolay', mixed: 'inişli çıkışlı', effort: 'emek ister', faint: 'sessiz' };
 const QUESTION = 'İlişkimizde en güçlü yanımız ne ve en çok hangi konuda emek vermeliyiz?';
 
 export const RelationshipModule: React.FC<ModuleProps> = ({ input, people, actions }) => {
@@ -56,7 +56,7 @@ export const RelationshipModule: React.FC<ModuleProps> = ({ input, people, actio
     <article className="space-y-11">
       <Lead kicker={`${report.nameA} ve ${report.nameB}`} title={report.headline}>
         <strong className="text-[#FFF8E3]">Kısaca: </strong>
-        En kolay konunuz {strongest.label.toLocaleLowerCase('tr-TR')}. {hardest.id !== strongest.id && `En çok emek isteyen konu ${hardest.label.toLocaleLowerCase('tr-TR')}.`} İkisi de aynı ilişkinin parçası.
+        En güçlü yanınız {strongest.label.toLocaleLowerCase('tr-TR')}. {hardest.id !== strongest.id && `En çok emek isteyen yanınız ${hardest.label.toLocaleLowerCase('tr-TR')}.`}
       </Lead>
       {report.notes.map((n) => <Note key={n}>{n}</Note>)}
       <BalanceBars rows={report.themes.map((t) => ({ label: t.label, word: t.id === 'friction' ? { easy: 'düşük', mixed: 'orta', effort: 'yüksek', faint: 'düşük' }[t.tone] : WORD[t.tone], support: t.support, effort: t.effort }))} />
