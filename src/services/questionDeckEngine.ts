@@ -218,7 +218,9 @@ export function buildPersonalizedQuestionDeck(
       prompt: `${
         numerology.missingTraits[0]
           ? `İsmimde eksik olan sayı ${numerology.missingNumbers[0]}: ${numerology.missingTraits[0]}`
-          : 'İsmimde eksik sayı yok; harf dengeme bak.'
+          : numerology.isNameWhole
+            ? 'İsmimde eksik sayı yok; harf dengeme bak.'
+            : 'Adım ve soyadım tam yazılı değil, bu yüzden eksik sayım henüz belli değil. Elindeki harflere göre konuş, eksik sayı söyleme.'
       } Bu, ilişkide ve parada bana nasıl yansıyor? Nasıl dengelerim?`,
     },
     {

@@ -7,6 +7,7 @@ import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { checkNamePart, isEarlierName, readName, tidyName } from '../src/services/nameService';
 import { buildNumerologyDossier } from '../src/services/numerologyEngine';
 import { loadSavedProfiles, saveBirthProfile } from '../src/services/profileStorage';
+import { buildPersonalizedQuestionDeck } from '../src/services/questionDeckEngine';
 import { describeSystemsForAi } from '../src/services/systemFacts';
 import { SAMPLE_INPUT } from './fixtures/person';
 
@@ -104,6 +105,16 @@ describe('the rest of the app', () => {
     expect(facts).toContain('isim sayıları yok');
     expect(facts).toContain('Ebced: kişi adını yazmadığı');
     expect(facts).not.toContain('null');
+  });
+
+  it('does not claim a complete name when the surname is unknown', () => {
+    const ask = (over: Partial<BirthInput>) =>
+      buildPersonalizedQuestionDeck(buildFortuneDossier({ ...SAMPLE_INPUT, ...over })).find((q) => q.id === 'num_name_blindspot')!.prompt;
+    for (const name of ['Misafir', 'Ayşe']) {
+      expect(ask({ name })).toContain('henüz belli değil');
+      expect(ask({ name })).not.toContain('eksik sayı yok');
+    }
+    expect(ask({ name: 'Ayşe Kaya' })).toContain('eksik olan sayı');
   });
 });
 

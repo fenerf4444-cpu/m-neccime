@@ -46,6 +46,8 @@ export interface NumerologyDossier {
   maturityStory: string;
   birthDayGiftStory: string;
   karmicDebts: string[];
+  /** False while the name or the surname is unknown; an empty `missingNumbers` then proves nothing. */
+  isNameWhole: boolean;
   missingNumbers: number[];
   /** One line for each missing number, in the same order. */
   missingTraits: string[];
@@ -574,6 +576,7 @@ export function buildNumerologyDossier(
     maturityStory,
     birthDayGiftStory,
     karmicDebts,
+    isNameWhole,
     missingNumbers,
     missingTraits,
     activePinnacleStory,
