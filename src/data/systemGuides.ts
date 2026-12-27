@@ -1,7 +1,7 @@
 import type { ZodiacSignId } from '../types';
 import type { HdCenterId, HumanDesignDossier } from '../services/humanDesignEngine';
 
-export type SystemId = 'western' | 'numerology' | 'hd' | 'enneagram' | 'ebced' | 'iching';
+export type SystemId = 'western' | 'numerology' | 'hd' | 'enneagram' | 'ebced' | 'iching' | 'vedic' | 'chinese' | 'maya' | 'nucum';
 
 export interface SystemGuide {
   id: SystemId;
@@ -21,6 +21,38 @@ export const SYSTEM_GUIDES: SystemGuide[] = [
     origin: 'Kökleri Babil gök kayıtlarına uzanır, bugünkü biçimini yaklaşık iki bin yıl önce Helenistik dönemde aldı.',
     method: 'Doğduğun an ve yer için Güneş, Ay ve gezegenlerin yeri hesaplanır. Burçlar karakteri, evler hayatın alanlarını, açılar ise bunların birbirini nasıl etkilediğini anlatır.',
     limit: 'Yükselen burç yaklaşık iki saatte bir değişir. Doğum saatin yanlışsa evler ve yükselen de yanlış çıkar.',
+  },
+  {
+    id: 'vedic',
+    name: 'Hint Astrolojisi',
+    answers: 'Hangi gezegenin dönemindesin ve bu ne zaman bitiyor?',
+    origin: 'Hindistan’ın yaşayan geleneğidir, adı Jyotish, yani ışık bilgisidir. Güneş’ten çok Ay’a bakar.',
+    method: 'Gökyüzü burçlara göre değil, arkadaki yıldızlara göre ölçülür. Ay’ın doğduğun andaki yıldızı bulunur; bu yıldız 120 yıllık dönem sırasını başlatır.',
+    limit: 'Burçların başlangıcı için birkaç ayrı ölçü vardır, en yaygını Lahiri’dir. Ölçü değişirse dönem tarihleri de kayar.',
+  },
+  {
+    id: 'chinese',
+    name: 'Çin Astrolojisi',
+    answers: 'Hangi unsursun ve bu yıl sana nasıl davranıyor?',
+    origin: 'BaZi, yani “sekiz işaret”, bugünkü biçimini Çin’de Tang ve Song dönemlerinde aldı. Hayvan burcu bunun sekizde biridir.',
+    method: 'Doğum yılın, ayın, günün ve saatin birer çift işarete çevrilir. Günün işareti seni, ötekiler çevreni anlatır.',
+    limit: 'Yılın ve günün ne zaman başladığı konusunda ekoller ayrılır. Şubat başında ya da gece yarısına yakın doğanlarda sonuç değişebilir.',
+  },
+  {
+    id: 'maya',
+    name: 'Maya Takvimi',
+    answers: 'Hangi günün işaretini taşıyorsun, bugün ne işe yarar?',
+    origin: '260 günlük kutsal sayım en az iki bin yıldır kullanılır. Guatemala’daki K’iche’ Mayaları bugün de bu sayımı tutar.',
+    method: 'On üç sayı ile yirmi gün işareti birlikte döner. Gezegene bakmaz, yalnız günleri sayar. Bu yüzden doğum saati gerekmez.',
+    limit: 'Günlerin anlamı köyden köye değişir. Buradaki anlamlar Smithsonian’ın K’iche’ kaynaklı listesinden sadeleştirildi.',
+  },
+  {
+    id: 'nucum',
+    name: 'Müneccim Geleneği',
+    answers: 'Ömrünün hangi dönemindesin ve bugün hangi saat uygun?',
+    origin: 'Osmanlı sarayında müneccimbaşı takvim hazırlar, önemli işler için uygun saati seçerdi. Bilgisi Ebû Ma’şer ve Bîrûnî’ye dayanır.',
+    method: 'Üç hesap birleşir: ömrü gezegenlere paylaştıran firdaria, Ay’ın 28 menzili ve günün gezegen saatleri.',
+    limit: 'Menziller her kaynakta aynı işe uygun görülmez. Saatler doğduğun şehre göredir; başka yerdeysen birkaç dakika ile birkaç saat oynar.',
   },
   {
     id: 'numerology',

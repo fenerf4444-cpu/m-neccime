@@ -2,11 +2,13 @@ import {
   AspectData,
   BirthInput,
   HouseCusp,
+  LocationCoordinates,
   PlanetPosition,
   WesternChartResult,
   ZodiacSignInfo,
 } from '../types';
 import { ZODIAC_SIGNS, normalizeDegrees } from './astronomyEngine';
+import { DAY_LORDS, isDayBirth, planetaryHours } from './schools/nucumEngine';
 
 export interface AspectPatternSummary {
   type: 'Stellium' | 'T-Kare' | 'Büyük Üçgen' | 'Büyük Kare' | 'Yod' | 'Uçurtma' | 'Mistik Dikdörtgen';
@@ -390,8 +392,8 @@ export function buildHellenisticProfile(
   const moon = chart.planets.find((p) => p.id === 'moon')!;
   const ascLon = chart.ascendant.tropicalLongitude;
 
-  // Sect: Day chart if natal Sun is above the horizon (houses 7..12)
-  const isDayChart = sun.house >= 7 && sun.house <= 12;
+  // Sect: the Sun above the horizon. House numbers would mislead here in whole sign charts.
+  const isDayChart = isDayBirth(chart);
   const sect: HellenisticProfile['sect'] = isDayChart ? 'Gündüz Haritası' : 'Gece Haritası';
 
   // Chart Ruler (Stellium utils/chart_ruler.py)
@@ -496,7 +498,17 @@ export function buildHellenisticProfile(
   };
 }
 
-export function computeLiveMysticSky(todayTransits: PlanetPosition[]): LiveMysticSky {
+const PLANETARY_HOUR: Record<(typeof DAY_LORDS)[number], { lord: string; theme: string }> = {
+  saturn: { lord: 'Satürn', theme: 'Sınır koyma, ayıklama ve ağır karar' },
+  jupiter: { lord: 'Jüpiter', theme: 'Genişleme, fırsat ve itibar adımı' },
+  mars: { lord: 'Mars', theme: 'Cesaret, rekabet ve keskin çıkış' },
+  sun: { lord: 'Güneş', theme: 'Görünürlük, otorite ve net duruş' },
+  venus: { lord: 'Venüs', theme: 'Çekim, barışma ve zevk kapısı' },
+  mercury: { lord: 'Merkür', theme: 'Sözleşme, haber ve zeka hamlesi' },
+  moon: { lord: 'Ay', theme: 'Sezgi, rüya ve kalp okuması' },
+};
+
+export function computeLiveMysticSky(todayTransits: PlanetPosition[], location: LocationCoordinates, now = new Date()): LiveMysticSky {
   const sun = todayTransits.find((p) => p.id === 'sun');
   const moon = todayTransits.find((p) => p.id === 'moon');
 
@@ -516,21 +528,9 @@ export function computeLiveMysticSky(todayTransits: PlanetPosition[]): LiveMysti
   }
   const illumination = Math.round(((1 - Math.cos(ratio * Math.PI * 2)) / 2) * 100);
 
-  // Chaldean Planetary Hour Order starting from Day Ruler at sunrise (~06:00)
-  const CHALDEAN_ORDER = [
-    { lord: 'Satürn', theme: 'Sınır koyma, ayıklama ve ağır karar' },
-    { lord: 'Jüpiter', theme: 'Genişleme, fırsat ve itibar adımı' },
-    { lord: 'Mars', theme: 'Cesaret, rekabet ve keskin çıkış' },
-    { lord: 'Güneş', theme: 'Görünürlük, otorite ve net duruş' },
-    { lord: 'Venüs', theme: 'Çekim, barışma ve zevk kapısı' },
-    { lord: 'Merkür', theme: 'Sözleşme, haber ve zeka hamlesi' },
-    { lord: 'Ay', theme: 'Sezgi, rüya ve kalp okuması' },
-  ];
-  const DAY_START_IDX = [3, 6, 2, 5, 1, 4, 0]; // Sun=3, Mon=6, Tue=2, Wed=5, Thu=1, Fri=4, Sat=0
-  const now = new Date();
-  const dayRulerOffset = DAY_START_IDX[now.getDay()] ?? 3;
-  const hoursSinceSunrise = (now.getHours() - 6 + 24) % 24;
-  const hourLord = CHALDEAN_ORDER[(dayRulerOffset + hoursSinceSunrise) % 7];
+  // Without sunrise or sunset (polar places) the lord of the day stands in.
+  const hour = planetaryHours(now, location)?.find((h) => h.start <= now && now < h.end);
+  const hourLord = PLANETARY_HOUR[hour?.lord ?? DAY_LORDS[now.getDay()]];
 
   return {
     moonPhaseRatio: ratio,

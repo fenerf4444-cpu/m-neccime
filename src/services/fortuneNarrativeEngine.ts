@@ -471,7 +471,7 @@ export function buildFortuneDossier(
     western,
     hellenisticProfile.sect === 'Gündüz Haritası'
   );
-  const liveSky = computeLiveMysticSky(weatherToday.dailyTransits);
+  const liveSky = computeLiveMysticSky(weatherToday.dailyTransits, input.location, now);
 
   const humanDesign = buildHumanDesignDossier(input);
   const ebced = calculateEbced(input.name || 'Misafir');

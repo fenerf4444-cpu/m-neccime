@@ -198,7 +198,7 @@ export function buildPersonalizedQuestionDeck(
     {
       id: 'systems_cross_check',
       category: 'systems',
-      label: 'Altı sistem hangi konuda birleşiyor?',
+      label: 'Sistemler hangi konuda birleşiyor?',
       horizon: 'future',
       isPersonalized: true,
       prompt: 'Batı astrolojisi, numeroloji, Human Design, Enneagram ve ebced verilerimin birlikte gösterdiği tek güçlü yanı ve tek riski söyle.',

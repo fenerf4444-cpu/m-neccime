@@ -872,7 +872,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </Suspense>
       )}
 
-      {/* TAB 4: 6 Sistem */}
+      {/* TAB 4: 10 Sistem */}
       {activeTab === 'systems' && (
         <Suspense fallback={<TabLoadingFallback />}>
           <SystemsHubView
@@ -1446,7 +1446,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               {isThinking && !messages.some((m) => m.isStreaming) && (
                 <div className="glass-card rounded-xl px-3.5 py-3 flex items-center gap-2.5 text-[13px] font-medium text-[#F2D680]">
                   <Sparkles className="w-4 h-4 shrink-0" />
-                  <span>6 sistem ve arşiv hafızası çapraz okunuyor...</span>
+                  <span>Haritan ve geçmiş konuşmaların okunuyor...</span>
                 </div>
               )}
 

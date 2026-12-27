@@ -1,12 +1,13 @@
-import type { FortuneDossier } from '../types';
+import type { BirthInput, FortuneDossier } from '../types';
 import { HD_CENTER_NAMES_TR } from './humanDesignEngine';
+import { SCHOOL_IDS, type SchoolId, readSchools } from './schools/schoolReadings';
 
 /**
  * The results of the systems outside astrology, for the AI. They are only sent when a question
  * names the system, so ordinary readings stay about the chart.
  */
 
-const ALL = /(altı|6) sistem/;
+const ALL = /(^|\s)(altı|on|6|10|bütün|tüm) sistem/;
 
 const FACTS: { words: RegExp; describe: (d: FortuneDossier) => string }[] = [
   {
@@ -37,13 +38,24 @@ const FACTS: { words: RegExp; describe: (d: FortuneDossier) => string }[] = [
   },
 ];
 
-export function describeSystemsForAi(dossier: FortuneDossier, question: string): string {
+/** The person may use the name of the tradition or of one of its parts. */
+const SCHOOL_WORDS: Record<SchoolId, RegExp> = {
+  vedic: /(^|\s)(hint |vedik|vedic|nakşatra|nakshatra|sade sati|daşa|dasha)/,
+  chinese: /(^|\s)(çin |bazi|dört sütun)/,
+  maya: /(^|\s)(maya |mayalar|tzolk)/,
+  nucum: /müneccim geleneğ|firdari|menzil|eşref saat|gezegen saat/,
+};
+
+export function describeSystemsForAi(dossier: FortuneDossier, question: string, input: BirthInput): string {
   const text = question.toLocaleLowerCase('tr-TR').replace(/desıgn/g, 'design');
   const asked = FACTS.filter((f) => ALL.test(text) || f.words.test(text));
-  if (asked.length === 0) return '';
-  return `SORULAN SİSTEMLERİN HESAPLANMIŞ SONUCU (kişi bunları ekranında görüyor; ilk paragrafta sonucu adıyla an ve cevabı ona dayandır, haritayı ikinci sırada kullan):\n${asked
-    .map((f) => f.describe(dossier))
-    .join('\n')}`;
+  const schools = SCHOOL_IDS.filter((id) => ALL.test(text) || SCHOOL_WORDS[id].test(text));
+  if (asked.length === 0 && schools.length === 0) return '';
+  const readings = schools.length > 0 ? readSchools(input, dossier) : null;
+  return `SORULAN SİSTEMLERİN HESAPLANMIŞ SONUCU (kişi bunları ekranında görüyor; ilk paragrafta sonucu adıyla an ve cevabı ona dayandır, haritayı ikinci sırada kullan):\n${[
+    ...asked.map((f) => f.describe(dossier)),
+    ...schools.map((id) => `- ${readings![id].ai}`),
+  ].join('\n')}`;
 }
 
 /** A cast answers with a point of view. The coins must not sign a contract for anyone. */
