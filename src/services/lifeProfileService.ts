@@ -202,7 +202,7 @@ export interface LifeProfile {
 /** Stands before a question that is asked again after the person told something about themself. */
 export const ASK_AGAIN = 'Buna göre yeniden bak:';
 
-const LIFE_KEY = 'muneccime_life_profile_v1';
+export const LIFE_KEY = 'muneccime_life_profile_v1';
 const DAY_MS = 86400000;
 const MAX_ANSWERS = 40;
 const SKIP_DAYS = 30;

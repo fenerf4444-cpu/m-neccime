@@ -171,6 +171,7 @@ interface OracleParlorViewProps {
   onResetSession: () => void;
   onRetryLast: () => void;
   onEnneagramUpdated?: () => void;
+  onEditBirth: () => void;
   /** Saved people, offered as the second chart of a relationship analysis. */
   people: SavedBirthProfile[];
   onRememberReading: (question: string, answer: string, basis: string) => void;
@@ -226,6 +227,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onResetSession,
   onRetryLast,
   onEnneagramUpdated,
+  onEditBirth,
   people,
   onRememberReading,
 }) => {
@@ -627,8 +629,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           <span>HD: {dossier.isTimeApproximate ? 'Belirsiz' : dossier.humanDesign.energyType}</span>
           <span>·</span>
           <span>Tip {dossier.enneagram.type}w{dossier.enneagram.wing}</span>
-          <span>·</span>
-          <span className="font-mono">Ebced {dossier.ebced.kebirTotal}</span>
+          {dossier.ebced.letters.length > 0 && (
+            <>
+              <span>·</span>
+              <span className="font-mono">Ebced {dossier.ebced.kebirTotal}</span>
+            </>
+          )}
         </div>
       </section>
 
@@ -738,6 +744,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
             <div className="lg:col-span-7">
               <FortuneTellerStage
+                readsPerson
                 dossier={dossier}
                 mood={mood}
                 horizon={horizon}
@@ -881,6 +888,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             pulse={todayProps.pulse}
             isThinking={isThinking}
             onEnneagramUpdated={() => onEnneagramUpdated?.()}
+            onEditBirth={onEditBirth}
             onAskOracle={(prompt, facts) => {
               onChangeTab('chat');
               onSendPrompt(prompt, 'overview', undefined, undefined, facts);

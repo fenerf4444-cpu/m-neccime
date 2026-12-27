@@ -240,12 +240,14 @@ export function readCross(dossier: FortuneDossier): CrossReading {
       pace: NUMBER_PACE[numerology.numbers.lifePath],
       reason: `Yaşam yolu sayın ${numerology.numbers.lifePath}`,
     },
-    { id: 'ebced', pace: ELEMENT_PACE[ebced.dominantElement], reason: `İsminde ${ebced.dominantElement} ağır basıyor` },
   ];
   const left = [
     'I Ching, kişiliğine değil o anki soruna cevap verir.',
     'Hint, Çin, Maya ve müneccim gelenekleri tempo değil dönem anlatır, bu yüzden oy vermez.',
   ];
+  if (ebced.letters.length > 0) {
+    votes.push({ id: 'ebced', pace: ELEMENT_PACE[ebced.dominantElement], reason: `Adında ${ebced.dominantElement} ağır basıyor` });
+  } else left.push('Ebced, adın yazılmadığı için sayılmadı.');
   if (dossier.isTimeApproximate) left.push('Human Design, doğum saatin bilinmediği için sayılmadı.');
   else votes.splice(2, 0, { id: 'hd', pace: DESIGN_PACE[humanDesign.energyType], reason: `Tipin ${humanDesign.energyType}` });
   // The estimate is made from the same chart, so counting it would let the chart vote twice.
@@ -286,10 +288,10 @@ export function explainHumanDesign(dossier: FortuneDossier): string[] {
 
 export function explainEbced(e: EbcedResult): string[] {
   return [
-    `${e.letters.map((l) => l.value).join(' + ') || 1} = ${e.kebirTotal}`,
+    `${e.letters.map((l) => l.value).join(' + ')} = ${e.kebirTotal}`,
     `${e.kebirTotal} sayısının 12’ye bölümünden kalan ${e.kebirTotal % 12}${e.kebirTotal % 12 === 0 ? ', yani 12' : ''}: ${e.signTr}.`,
     `9’a bölümünden kalan ${e.kebirTotal % 9}${e.kebirTotal % 9 === 0 ? ', yani 9' : ''}: kök sayın ${e.rootMod9}.`,
-    `Harflerin unsurları: ${Object.entries(e.elementCounts).map(([k, n]) => `${k} ${n}`).join(', ')}.`,
+    `Harflerin unsurları: ${Object.entries(e.elementCounts).map(([k, n]) => `${k} ${n}`).join(', ')}. Eşitlikte harflerinin değeri büyük olan öne geçer.`,
   ];
 }
 

@@ -384,13 +384,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
         </Rise>
 
         <Rise className="space-y-5">
-          <Title>İsminin sayısı</Title>
-          <dl className="grid grid-cols-3 divide-x divide-[#D4AF37]/20 text-center">
+          <Title>{numbers.expression === null ? 'Sayıların' : 'İsminin sayısı'}</Title>
+          <dl className="grid grid-flow-col auto-cols-fr divide-x divide-[#D4AF37]/20 text-center">
             {[
               ['İsim', numbers.expression],
               ['Yaşam yolu', numbers.lifePath],
               ['Bugün', numbers.personalDay],
-            ].map(([label, value]) => (
+            ].filter(([, value]) => value !== null).map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse gap-1">
                 <dt className="text-[13px] text-[#B9B2A0]">{label}</dt>
                 <dd className="font-retro text-[44px] leading-none font-semibold text-[var(--accent)]">{value}</dd>
@@ -398,7 +398,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             ))}
           </dl>
           <p className="text-base leading-[1.72] text-[#EDE7D8] max-w-prose">
-            {reading?.nameLine || dossier.numerology.nameExpressionStory}
+            {reading?.nameLine || dossier.numerology.nameExpressionStory || dossier.numerology.personalDayStory}
           </p>
         </Rise>
 

@@ -1,5 +1,7 @@
 import { BirthInput, SavedBirthProfile, SavedTarotReading } from '../types';
 import { PROFILES_KEY, SEED_PROFILE_IDS, TAROT_JOURNAL_KEY, accountKey } from './accountStorage';
+import { moveRecordsToCompletedName } from './nameChangeService';
+import { isEarlierName } from './nameService';
 
 /** Starting state of the form. Nothing is read from it until the person fills it in. */
 export const EMPTY_BIRTH_INPUT: BirthInput = {
@@ -54,9 +56,14 @@ export function saveBirthProfile(
 ): SavedBirthProfile[] {
   const profiles = loadSavedProfiles();
   const cleanName = input.name.trim() || 'İsimsiz Harita';
-  const existingIdx = profiles.findIndex(
+  const sameName = profiles.findIndex(
     (p) => p.input.name.toLowerCase() === cleanName.toLowerCase()
   );
+  // A completed name is still the same person, so the chart is renamed instead of doubled.
+  const existingIdx =
+    sameName >= 0
+      ? sameName
+      : profiles.findIndex((p) => p.input.birthDate === input.birthDate && isEarlierName(p.input.name, input));
 
   const entry: SavedBirthProfile = {
     id: existingIdx >= 0 ? profiles[existingIdx].id : `prof_${Date.now()}`,
@@ -75,6 +82,7 @@ export function saveBirthProfile(
   } catch {
     // Ignore storage quota errors
   }
+  moveRecordsToCompletedName(entry.input, next);
   return next;
 }
 

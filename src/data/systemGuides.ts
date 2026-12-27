@@ -59,8 +59,8 @@ export const SYSTEM_GUIDES: SystemGuide[] = [
     name: 'Numeroloji',
     answers: 'Hangi dönemdesin, neye başlamalı ve neyi bitirmelisin?',
     origin: 'Sayılara anlam verme geleneği Pisagor’a bağlanır. Bugün kullanılan harf tablosu 20. yüzyılın başında yaygınlaştı.',
-    method: 'Doğum tarihin ve isminin harfleri sayıya çevrilir, tek haneye inene kadar toplanır. 11, 22 ve 33 ana sayı sayılır ve yaşam yolunda olduğu gibi bırakılır.',
-    limit: 'İsim sayısı, yazdığın isme göre değişir. Kimlikteki tam adını kullanman en tutarlı sonucu verir.',
+    method: 'Doğum tarihin ve isminin harfleri sayıya çevrilir, tek haneye inene kadar toplanır. Adının her kelimesi ayrı hesaplanır, sonra toplanır. 11, 22 ve 33 ana sayıdır, olduğu gibi bırakılır.',
+    limit: 'İsim sayısı, yazdığın isme göre değişir. Yöntem doğumda verilen tam adı esas alır; soyadın sonradan değiştiyse bugünkü adın ayrıca hesaplanır.',
   },
   {
     id: 'hd',
@@ -83,8 +83,8 @@ export const SYSTEM_GUIDES: SystemGuide[] = [
     name: 'Ebced',
     answers: 'İsmin hangi sayıyı ve hangi unsuru taşıyor?',
     origin: 'Arap harflerinin sayı değerine dayanır. Osmanlı şairleri önemli olayların yılını bu hesapla dizelere gizlerdi; buna tarih düşürme denir.',
-    method: 'İsmindeki her harf Arap alfabesindeki karşılığının değerini alır ve toplanır. Toplamın 12’ye bölümünden kalan burcu, 9’a bölümünden kalan kök sayıyı verir.',
-    limit: 'Latin harfleriyle yazılan bir ismin Arapça yazımı kesin değildir. Burada her harf için en yakın karşılık alınır, eski yazımla sonuç farklı çıkabilir.',
+    method: 'Öz adındaki her harf Arap alfabesindeki karşılığının değerini alır ve toplanır. Toplamın 12’ye bölümünden kalan burcu, 9’a bölümünden kalan kök sayıyı verir.',
+    limit: 'Soyadın katılmaz, çünkü bu gelenek soyadından eskidir. Latin harfleriyle yazılan bir ismin Arapça yazımı kesin değildir. Burada her harf için en yakın karşılık alınır, eski yazımla sonuç farklı çıkabilir.',
   },
   {
     id: 'iching',

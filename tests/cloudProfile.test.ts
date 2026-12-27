@@ -32,7 +32,7 @@ describe('cloud profile payload', () => {
       timeUnknown: true,
       location: { timeZoneId: 'Europe/London' },
     });
-    const legacy = buildProfilePayload('u', london, false);
+    const legacy = buildProfilePayload('u', london, 'legacy');
     expect(legacy).not.toHaveProperty('timeUnknown');
     expect(legacy.location).not.toHaveProperty('timeZoneId');
   });
