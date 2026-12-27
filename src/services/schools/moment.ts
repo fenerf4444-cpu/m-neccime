@@ -30,6 +30,13 @@ export function startOfLocalDay({ y, m, d }: { y: number; m: number; d: number }
   return Date.UTC(y, m - 1, d) - Number(offset) * 3600000;
 }
 
+/** The moment the calendar turns next at a place. */
+export function nextLocalMidnight(now: Date, location: LocationCoordinates): Date {
+  const { y, m, d } = localClock(now, location);
+  const next = new Date(Date.UTC(y, m - 1, d + 1));
+  return new Date(startOfLocalDay({ y: next.getUTCFullYear(), m: next.getUTCMonth() + 1, d: next.getUTCDate() }, location));
+}
+
 /** Julian Day Number of a calendar date, the running count that every day cycle rests on. */
 export const dayNumber = (y: number, m: number, d: number): number => Math.round(calculateJulianDay(y, m, d, 12));
 

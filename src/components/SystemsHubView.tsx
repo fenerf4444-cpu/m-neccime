@@ -28,7 +28,7 @@ import {
 } from '../services/systemInsightEngine';
 import { formatDayTr } from '../services/personalSignalEngine';
 import { SCHOOL_IDS, type SchoolId, buildSchoolReports, readRulersNow, readSchools } from '../services/schools/schoolReadings';
-import { birthMs } from '../services/schools/moment';
+import { birthMs, nextLocalMidnight } from '../services/schools/moment';
 import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
@@ -114,12 +114,29 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const cross = useMemo(() => readCross(dossier), [dossier]);
   const wordResult = useMemo(() => (word.trim() ? calculateEbced(word) : null), [word]);
   const eb = wordResult ?? dossier.ebced;
-  const { now, reports, schools, rulers } = useMemo(() => {
-    const at = new Date();
-    const built = buildSchoolReports(birthInput, dossier, at);
-    return { now: at, reports: built, schools: readSchools(birthInput, dossier, at, built), rulers: readRulersNow(built, dossier, birthInput, at) };
-  }, [birthInput, dossier]);
+  const [now, setNow] = useState(() => new Date());
+  const { reports, schools, rulers } = useMemo(() => {
+    const built = buildSchoolReports(birthInput, dossier, now);
+    return { reports: built, schools: readSchools(birthInput, dossier, now, built), rulers: readRulersNow(built, dossier, birthInput, now) };
+  }, [birthInput, dossier, now]);
   const today = subTab === 'overview' ? null : isSchool(subTab) ? schools[subTab].today : readSystemToday(subTab, dossier, pulse);
+
+  // A page left open must not keep naming an hour or a station of the Moon that has passed.
+  useEffect(() => {
+    const { hourNow, todayMansion } = reports.nucum;
+    const ends = [hourNow?.end, todayMansion.end, reports.jyotish.tara?.end, nextLocalMidnight(now, birthInput.location)];
+    const until = Math.min(...ends.filter((d) => d !== undefined).map(Number));
+    const refresh = () => {
+      const current = new Date();
+      if (!document.hidden && current.getTime() >= until) setNow(current);
+    };
+    const timer = setInterval(refresh, 30000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [now, reports, birthInput.location]);
 
   useEffect(() => {
     const tabs = tabsRef.current;

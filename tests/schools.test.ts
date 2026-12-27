@@ -6,7 +6,7 @@ import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { animalBond, buildBazi, dayAndHour, hanzi, relationOf, seasonPillars } from '../src/services/schools/baziEngine';
 import { buildJyotish } from '../src/services/schools/jyotishReport';
 import { mayaDateOf } from '../src/services/schools/mayaEngine';
-import { dayNumber } from '../src/services/schools/moment';
+import { dayNumber, nextLocalMidnight } from '../src/services/schools/moment';
 import { buildNucum, firdaria, isDayBirth, mansionOf, planetaryHours, subPeriods } from '../src/services/schools/nucumEngine';
 import { readSchools } from '../src/services/schools/schoolReadings';
 import FOUR_PILLARS from './fixtures/four-pillars.json';
@@ -60,6 +60,11 @@ describe('Maya count', () => {
     expect(at(2012, 12, 21)).toBe('13.0.0.0.0 4 Ajaw 3 K’ank’in');
     expect(at(2000, 1, 1)).toBe('12.19.6.15.2 11 Ik’ 10 K’ank’in');
   });
+});
+
+it('turns the calendar at midnight of the place, year end included', () => {
+  expect(nextLocalMidnight(new Date('2026-12-31T20:00:00Z'), SAMPLE_INPUT.location).toISOString()).toBe('2026-12-31T21:00:00.000Z');
+  expect(nextLocalMidnight(new Date('2026-12-31T21:00:00Z'), SAMPLE_INPUT.location).toISOString()).toBe('2027-01-01T21:00:00.000Z');
 });
 
 describe('Müneccim tradition', () => {
