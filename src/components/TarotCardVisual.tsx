@@ -163,7 +163,7 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
               );
             })}
             <circle cx="60" cy="100" r="32" fill="none" stroke="#D4AF37" strokeOpacity="0.58" strokeWidth="0.9" />
-            <circle cx="60" cy="100" r="22" fill="none" stroke="#34D399" strokeOpacity="0.52" strokeWidth="1" />
+            <circle cx="60" cy="100" r="22" fill="none" stroke="#2AA39A" strokeOpacity="0.52" strokeWidth="1" />
 
             {/* Mystic Gold Eye Center */}
             <path

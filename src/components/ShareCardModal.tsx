@@ -199,7 +199,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 type="button"
                 disabled={!blob || loading}
                 onClick={handleDownload}
-                className="h-12 rounded-full bg-[#0D1E1C] border border-[#34D399]/40 text-[#6EE7B7] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
+                className="h-12 rounded-full bg-[#0D1E1C] border border-[#2AA39A]/40 text-[#7FD6CB] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>İndir</span>
@@ -209,7 +209,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 onClick={handleCopyText}
                 className="h-12 rounded-full bg-[#0C171E] border border-[#D4AF37]/25 text-[#F4EFE0] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                {copied ? <Check className="w-3.5 h-3.5 text-[#6EE7B7]" /> : <Copy className="w-3.5 h-3.5" />}
+                {copied ? <Check className="w-3.5 h-3.5 text-[#7FD6CB]" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copied ? 'Kopyalandı' : 'Metin'}</span>
               </button>
             </div>

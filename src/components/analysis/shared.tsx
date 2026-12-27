@@ -273,7 +273,7 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({ label, value, onChange
           ))}
         </ul>
       )}
-      {error && <p role="alert" className="mt-2 text-sm text-[#FDA4AF]">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-[#F0B088]">{error}</p>}
     </div>
   );
 };
