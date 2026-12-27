@@ -55,6 +55,8 @@ function signalLine(s: PersonalSignal): string {
   if (!w) return `- [${s.id}] ${s.basis}`;
   const parts = [
     `${s.basis}, ${KIND_NOTE[w.kind]}`,
+    // A meeting of planets has no direction of its own; without one the model warned of good days.
+    `yön: ${w.kind === 'soft' || (w.kind === 'conj' && w.transitId === 'jupiter') ? 'lehine' : 'dikkat ister'}`,
     `etkin olduğu dönem ${formatDayTr(w.start, true)} – ${formatDayTr(w.end, true)}`,
     s.earlierPeak ? `önceki geçişi ${formatDayTr(s.earlierPeak, true)}` : '',
     w.natalHouse ? `yaşam alanı: ${HOUSE_AREA[w.natalHouse]}` : '',

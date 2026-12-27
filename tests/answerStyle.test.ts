@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOracleTaskPrompt } from '../server/apiApp';
+import { buildOracleTaskPrompt, softenCertainty } from '../server/apiApp';
 import { buildDailyPulse } from '../src/services/dailyPulseEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { readQuestion } from '../src/services/localQuestionEngine';
@@ -45,4 +45,15 @@ describe('ready questions', () => {
     for (const id of ['wl_status_weapon', 'wl_change_job', 'wl_hidden_ally', 'wl_own_business']) expect(topic(id), id).toBe('career');
     expect(topic('wl_money_leak')).toBe('money');
   });
+});
+
+it('turns the certain ending of a forecast into a possibility', () => {
+  expect(softenCertainty('Baskı azalacaktır. Haber gelecektir, bu gerçektir.')).toBe('Baskı azalabilir. Haber gelebilir, bu gerçektir.');
+});
+
+it('tells the AI which way every dated contact leans, as the Analiz tab does', () => {
+  const lines = dossier.promptDossierText.split('\n').filter((l) => l.includes('etkin olduğu dönem'));
+  expect(lines.length).toBeGreaterThan(3);
+  for (const line of lines) expect(line).toMatch(/yön: (lehine|dikkat ister)/);
+  for (const line of lines.filter((l) => l.includes('destekleyici'))) expect(line).toContain('yön: lehine');
 });
