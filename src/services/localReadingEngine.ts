@@ -28,7 +28,7 @@ type LocalReading = Pick<
   'text' | 'horizon' | 'activeFocus' | 'suggestedReplies' | 'drawnCards' | 'basis'
 >;
 
-const FOLLOW_UPS = ['Geçmişimden ne biliyorsun?', 'Aşkta beni ne bekliyor?', 'İş ve parada ne var?'];
+const FOLLOW_UPS = ['Bu hafta beni ne bekliyor?', 'Aşkta neye dikkat etmeliyim?', 'İş için ne zaman adım atmalıyım?'];
 
 function chaptersFor(dossier: FortuneDossier, horizon?: OracleTimeHorizon): AstrologicalChapterFact[] {
   switch (horizon) {

@@ -26,10 +26,10 @@ export interface QuestionCategoryMeta {
 
 export const QUESTION_CATEGORIES: QuestionCategoryMeta[] = [
   { id: 'chart_hooks', title: 'Sana Özel' },
-  { id: 'systems', title: 'HD · Mizaç · Ebced' },
+  { id: 'systems', title: 'Kişiliğin' },
   { id: 'numerology', title: 'İsim & Sayı' },
-  { id: 'shadow', title: 'Geçmiş' },
-  { id: 'timing', title: 'Gelecek' },
+  { id: 'shadow', title: 'Kör noktan' },
+  { id: 'timing', title: 'Zamanlama' },
   { id: 'love_karma', title: 'Aşk' },
   { id: 'wealth', title: 'Para & İş' },
 ];
@@ -74,10 +74,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: `pat_${topPattern.type}`,
       category: 'chart_hooks',
-      label: 'Hayatımda tekrar eden düğüm ne?',
+      label: 'Hayatımda hep ne tekrar ediyor?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Haritamdaki "${topPattern.label}" (${topPattern.planetsTr.join(', ')}) kalıbı geçmişimden bugüne hangi olayı sürekli tekrarlatıyor? Astroloji terimi kullanmadan, sadece gerçek hayatımdan örnek vererek açıkla.`,
+      prompt: `Haritamdaki "${topPattern.label}" (${topPattern.planetsTr.join(', ')}) kalıbı günlük hayatta hangi davranışımı tekrarlatıyor? Bu döngüyü ne kırar?`,
     });
   }
 
@@ -87,10 +87,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: `star_${topStar.starName}`,
       category: 'chart_hooks',
-      label: 'Büyük şansım ve büyük riskim ne?',
+      label: 'Beni öne çıkaran gücüm ne?',
       horizon: 'karma',
       isPersonalized: true,
-      prompt: `Haritamda ${topStar.planetTr} ile kavuşan ${topStar.starName} (${topStar.nature}) etkisinin gerçek hayatımda beni nasıl yükselteceğini ve nerede yakacağını günlük dille anlat.`,
+      prompt: `Haritamda ${topStar.planetTr} ile kavuşan ${topStar.starName} (${topStar.nature}) hangi gücümü öne çıkarıyor? Bu güç ne zaman bana karşı çalışır?`,
     });
   }
 
@@ -100,10 +100,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: `mid_${topMidpoint.midpointPairKey}`,
       category: 'chart_hooks',
-      label: 'İnsanlardan sakladığım kırılmam?',
+      label: 'Kimseye göstermediğim yanım ne?',
       horizon: topMidpoint.midpointPairKey.includes('venus') || topMidpoint.midpointPairKey.includes('sun_moon') ? 'love' : 'overview',
       isPersonalized: true,
-      prompt: `Haritamda ${topMidpoint.midpointPairTr} noktamı ${topMidpoint.hitAspectTr} ile tetikleyen ${topMidpoint.hitPlanetTr} hayatımda ve geçmişimde hangi gizli kırılmayı yaşatmış olabilir? Hiç astroloji terimi saymadan direkt söyle.`,
+      prompt: `${topMidpoint.midpointPairTr} noktasına ${topMidpoint.hitAspectTr} yapan ${topMidpoint.hitPlanetTr} hangi hassas yanımı anlatıyor? Bunu hangi davranışımla saklıyorum?`,
     });
   }
 
@@ -112,10 +112,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: 'prog_moon_hook',
       category: 'chart_hooks',
-      label: 'Bu ara içimde değişen şey ne?',
+      label: 'Şu an hangi sayfa kapanıyor?',
       horizon: 'future',
       isPersonalized: true,
-      prompt: `İkincil progresyon saatim "${stellium.progressions.progressedMoonPhase}" evresinde ve Progresif Ay ${stellium.progressions.progressedMoonSignTr} burcunda ilerliyor. Şu an hayatımda hangi sayfa kapanıyor ve önümüzdeki haftalarda ne değişecek? Sade günlük Türkçe ile söyle.`,
+      prompt: `İlerletilmiş Ay evrem "${stellium.progressions.progressedMoonPhase}", burcu ${stellium.progressions.progressedMoonSignTr}. Hayatımda hangi konu kapanıyor, yerine ne açılıyor?`,
     });
   }
 
@@ -134,10 +134,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: `weak_${weakOrRetro.id}`,
       category: 'chart_hooks',
-      label: 'Karar alırken nerede yanılıyorum?',
+      label: 'Hangi kararda kendimi yanıltıyorum?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Doğum haritamdaki ${weakOrRetro.tropicalSign.nameTr} ${weakOrRetro.nameTr} (${weakOrRetro.isRetrograde ? 'geri harekette' : weakOrRetro.dignity}) yerleşimi beni gerçek hayatta hangi kararda körleştirip pişman ediyor?`,
+      prompt: `${weakOrRetro.tropicalSign.nameTr} burcundaki ${weakOrRetro.nameTr} (${weakOrRetro.isRetrograde ? 'geri harekette' : weakOrRetro.dignity}) hangi tür kararda beni yanıltıyor? Bunu nasıl fark ederim?`,
     });
   }
 
@@ -147,10 +147,10 @@ export function buildPersonalizedQuestionDeck(
     dynamicHooks.push({
       id: `fragile_h_${fragile.house}`,
       category: 'chart_hooks',
-      label: `${fragile.domainTitle.replace(' Alanı', '')} neden zor akıyor?`,
+      label: `${fragile.domainTitle.replace(' Alanı', '')}: neden zorlanıyorum?`,
       horizon: 'karma',
       isPersonalized: true,
-      prompt: `Haritamda en kırılgan çıkan "${fragile.domainTitle}" alanında neden çok emek verip karşılığını geç alıyorum? Geçmişte bunun yüzünden ne yaşadım ve bundan sonra nasıl düzelir?`,
+      prompt: `Haritamda en çok emek isteyen konu "${fragile.domainTitle}". Neden burada zorlanıyorum ve işi ne kolaylaştırır?`,
     });
   }
 
@@ -158,14 +158,12 @@ export function buildPersonalizedQuestionDeck(
   dynamicHooks.push({
     id: 'past_proof_hook',
     category: 'chart_hooks',
-    label: 'Geçmişimden ne biliyorsun?',
+    label: 'Geçen yılım nasıldı, bil bakalım',
     horizon: 'past',
     isPersonalized: true,
-    prompt: `Doğum haritama, son 12 aydaki transit tarihlerine${
-      timeKnown
-        ? ` ve ${karmicProfile.southNodeHouseTitle} / ${karmicProfile.saturnHouseTitle} sınavlarıma`
-        : ''
-    } bakarak geçmişte öne çıkan 2 dönemi tarihiyle söyle. Sonra da yakın gelecekten net tarihli tahmin ver.`,
+    prompt: `Son 12 ayda haritama dokunan en güçlü 2 dönemi tarihiyle söyle${
+      timeKnown ? ` (${karmicProfile.southNodeHouseTitle} ve ${karmicProfile.saturnHouseTitle} konularını da hesaba kat)` : ''
+    }. Her birinde ne yaşamış olabileceğimi tek cümleyle yaz. Sonra önümdeki ilk önemli tarihi ver.`,
   });
 
   // 6 SYSTEMS: HUMAN DESIGN, ENNEAGRAM & EBCED
@@ -173,34 +171,34 @@ export function buildPersonalizedQuestionDeck(
     {
       id: 'hd_decision_rule',
       category: 'systems',
-      label: 'Nasıl karar alırsam yanılmam?',
+      label: 'Doğru kararı nasıl veririm?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Human Design (${dossier.humanDesign.energyType} ${dossier.humanDesign.profile}, Otorite: ${dossier.humanDesign.innerAuthorityTr}) ve doğum haritama göre bugüne kadar kararlarımda nerede hata yaptım? Kısa, net kurallarla söyle.`,
+      prompt: `Human Design tipim ${dossier.humanDesign.energyType} ${dossier.humanDesign.profile}, karar yolum ${dossier.humanDesign.innerAuthorityTr}. Bana uyan tek karar kuralını ve en sık yaptığım karar hatasını söyle.`,
     },
     {
       id: 'ennea_core_fear',
       category: 'systems',
-      label: 'Beni gizlice yöneten korkum ne?',
+      label: 'Beni gizlice ne yönetiyor?',
       horizon: 'karma',
       isPersonalized: true,
-      prompt: `Enneagram mizaç yapım (Tip ${dossier.enneagram.type}w${dossier.enneagram.wing}) ve haritamın sert açılarıyla birleştir: temel korkum yüzünden geçmişte neyi kaybettim, bugün neyi bozuyorum? Felsefe yapmadan kısa söyle.`,
+      prompt: `Enneagram tipim ${dossier.enneagram.type}w${dossier.enneagram.wing}. Temel korkum haritamdaki hangi özellikle birleşiyor? Günlük hayatta hangi davranışımda ortaya çıkıyor?`,
     },
     {
       id: 'ebced_name_truth',
       category: 'systems',
-      label: 'İsmimin Ebced enerjisi ne diyor?',
+      label: 'İsmim bana uyuyor mu?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Adımın Ebced hesabı (${dossier.ebced.kebirTotal}, baskın unsur ${dossier.ebced.dominantElement}, burç ${dossier.ebced.signTr}) ile doğum haritam çakışıyor mu yoksa beni ikiye mi bölüyor? Kısa ve net söyle.`,
+      prompt: `Adımın ebced sayısı ${dossier.ebced.kebirTotal}, unsuru ${dossier.ebced.dominantElement}, burcu ${dossier.ebced.signTr}. İsmim haritamla nerede uyuşuyor, nerede çelişiyor?`,
     },
     {
       id: 'systems_cross_check',
       category: 'systems',
-      label: '6 sistemin ortak uyarısı ne?',
+      label: 'Altı sistem hangi konuda birleşiyor?',
       horizon: 'future',
       isPersonalized: true,
-      prompt: 'Batı Astrolojisi, Numeroloji, Human Design, Enneagram ve Ebced verilerimin HEPSİNİN aynı anda işaret ettiği tek büyük risk ve tek büyük fırsatı 3 kısa cümlede söyle.',
+      prompt: 'Batı astrolojisi, numeroloji, Human Design, Enneagram ve ebced verilerimin birlikte gösterdiği tek güçlü yanı ve tek riski söyle.',
     },
   ];
 
@@ -209,47 +207,47 @@ export function buildPersonalizedQuestionDeck(
     {
       id: 'num_name_blindspot',
       category: 'numerology',
-      label: 'İsmimdeki eksik harf şifrem ne?',
+      label: 'İsmimde hangi sayı eksik?',
       horizon: 'overview',
       isPersonalized: true,
-      prompt: `Tam adımı Pisagor numerolojisiyle analiz et: ${
+      prompt: `${
         numerology.missingTraits[0]
-          ? `ismimdeki eksik titreşim (${numerology.missingTraits[0]})`
-          : 'ismimdeki harf dengesi'
-      } benim aşkta ve parada hangi kör noktamı yaratıyor?`,
+          ? `İsmimde eksik olan sayı: ${numerology.missingTraits[0]}.`
+          : 'İsmimde eksik sayı yok; harf dengeme bak.'
+      } Bu, ilişkide ve parada bana nasıl yansıyor? Nasıl dengelerim?`,
     },
     {
       id: 'num_pinnacle_exam',
       category: 'numerology',
-      label: 'Şu anki hayat evrem ne istiyor?',
+      label: 'Bu yaşım benden ne istiyor?',
       horizon: 'future',
       isPersonalized: true,
-      prompt: `Numeroloji zirve ve sınav dönemlerime bak (${numerology.activePinnacleStory} | ${numerology.activeChallengeStory}): bu yaş evremde neyi yanlış yaparsam bedel öderim, neyi yaparsam zirveye çıkarım?`,
+      prompt: `Numeroloji dönemim: ${numerology.activePinnacleStory} | ${numerology.activeChallengeStory}. Bu yaşta en çok neye emek vermeliyim, neyi bırakmalıyım?`,
     },
     {
       id: 'num_outer_vs_inner',
       category: 'numerology',
-      label: 'Dışarıya nasıl görünüyorum, içim ne istiyor?',
+      label: 'İnsanlar beni nasıl görüyor?',
       horizon: 'overview',
-      prompt: 'İsmimdeki sesli ve sessiz harflere göre insanların beni dışarıdan nasıl gördüğüyle kalbimin aslında ne arzuladığı arasındaki çelişkiyi yüzüme söyle.',
+      prompt: 'İsmimin sesli ve sessiz harflerinden çıkan sayılara göre dışarıdan nasıl görünüyorum, içimde ne istiyorum? İkisi nerede çelişiyor?',
     },
     {
       id: 'num_karmic_debt',
       category: 'numerology',
-      label: numerology.karmicDebts.length > 0 ? 'İsmim & tarihimdeki karmik borç ne?' : 'Olgunluk çağım beni nereye taşır?',
+      label: numerology.karmicDebts.length > 0 ? 'Hangi dersi tekrar tekrar alıyorum?' : 'İleride nasıl biri olacağım?',
       horizon: 'karma',
       isPersonalized: true,
       prompt:
         numerology.karmicDebts.length > 0
-          ? `Numerolojimde çıkan karmik borç (${numerology.karmicDebts[0]}) hayatımda beni nereden sınıyor ve bu kilidi nasıl kırarım?`
-          : `Doğum günüm ve olgunluk çizgime (${numerology.maturityStory}) göre ilerleyen yıllarda hayatım hangi yöne evrilecek?`,
+          ? `Numerolojimde çıkan karmik borç (${numerology.karmicDebts[0]}) beni hangi konuda sınıyor? Bu dersi ne kolaylaştırır?`
+          : `Doğum günüm ve olgunluk çizgime (${numerology.maturityStory}) göre ilerleyen yıllarda hangi yanım öne çıkabilir?`,
     },
     {
       id: 'num_today_month',
       category: 'numerology',
-      label: 'Bugünkü & bu ayki sayı enerjim ne?',
+      label: 'Bugünün sayısı bana ne diyor?',
       horizon: 'today',
-      prompt: `Bugünkü kişisel numeroloji günüm (${numerology.personalDayTag}) ve bu ayki temam (${numerology.personalMonthTag}) bana bugün neye dikkat etmemi ve neyi yapmamamı söylüyor?`,
+      prompt: `Bugünkü kişisel günüm ${numerology.personalDayTag}, bu ayım ${numerology.personalMonthTag}. Bugün neyi yapmam, neyi ertelemem iyi olur?`,
     },
   ];
 
@@ -261,148 +259,148 @@ export function buildPersonalizedQuestionDeck(
       category: 'shadow',
       label: 'Kendimi hangi konuda kandırıyorum?',
       horizon: 'overview',
-      prompt: 'Haritamdaki zor açılara ve isim analizime bak: kendime söylediğim en büyük yalan ve göz göre göre yaptığım hata ne? Sade günlük dille yüzüme söyle.',
+      prompt: 'Haritama ve ismime göre kendime en sık söylediğim bahane ne? Gerçek ne?',
     },
     {
       id: 'sh_dark_side',
       category: 'shadow',
-      label: 'İnsanlar benden neden çekiniyor?',
+      label: 'İlk bakışta neden yanlış anlaşılıyorum?',
       horizon: 'overview',
-      prompt: 'İnsanların arkamdan benim için söylediği gerçek şey ne? Bende onları uzaklaştıran veya ürküten yan hangisi?',
+      prompt: 'Hangi huyum insanlarda yanlış izlenim bırakıyor olabilir? Bunu nasıl düzeltirim?',
     },
     {
       id: 'sh_sabotage',
       category: 'shadow',
-      label: 'Tam olacakken neden bozuluyor?',
+      label: 'Tam olacakken neden bozuyorum?',
       horizon: 'overview',
-      prompt: 'Tam yükselme veya mutlu olma eşiğindeyken kendi ayağıma nasıl çelme takıyorum? Bu alışkanlık geçmişte neyi kaybettirdi?',
+      prompt: 'İşler yoluna girerken kendi ayağıma nasıl çelme takıyorum? Bunu durduracak tek alışkanlık ne?',
     },
     {
       id: 'sh_enemies',
       category: 'shadow',
-      label: 'Çevremde ikiyüzlü biri var mı?',
+      label: 'Kime güvenirken dikkat etmeliyim?',
       horizon: 'today',
-      prompt: 'Şu ara yüzüme gülüp arkamdan konuşan ya da ayağımı kaydırmak isteyen biri görünüyor mu? Hangi çevreden dikkat etmeliyim?',
+      prompt: 'Haritama göre güven konusunda nerede yanılıyorum? Hangi davranış benim için uyarı işareti olmalı? Belirli bir kişiyi suçlama.',
     },
     {
       id: 'sh_childhood_scar',
       category: 'shadow',
-      label: 'Çocukluktan kalan hangi korku yönetiyor?',
+      label: 'Çocukluktan bana ne kaldı?',
       horizon: 'past',
-      prompt: 'Aile evim ve geçmiş izlerime bakarak bugün yetişkin halimde verdiğim kararları hala gizlice yöneten eski korkumu söyle.',
+      prompt: 'Haritamdaki aile ve geçmiş göstergelerine göre çocukluktan taşıdığım hangi alışkanlık bugünkü kararlarımı etkiliyor olabilir?',
     },
 
     // TIMING
     {
       id: 'tm_this_week',
       category: 'timing',
-      label: 'Bu hafta başıma ne gelecek?',
+      label: 'Bu hafta beni ne bekliyor?',
       horizon: 'today',
-      prompt: `Bugün ve önümüzdeki 7 gün içinde ${
-        timeKnown ? `(${hellenisticProfile.profection.profectedHouseTitle} döngümle birlikte) ` : ''
-      }aşk, para veya iş tarafında beni bekleyen en somut gelişme ve tehlike ne?`,
+      prompt: `Önümüzdeki 7 günde en güzel gün ve en dikkatli olmam gereken gün hangisi?${
+        timeKnown ? ` Bu yaş dönemim: ${hellenisticProfile.profection.profectedHouseTitle}.` : ''
+      } Her birinde ne gündeme gelebilir?`,
     },
     {
       id: 'tm_this_month',
       category: 'timing',
-      label: 'Bu ay bitmeden ne değişir?',
+      label: 'Bu ay hangi gün önemli?',
       horizon: 'future',
-      prompt: 'Bu ay bitmeden önümüzdeki 30 gün içinde netleşecek olan konu ne? İyi veya kötü tarih aralığı vererek söyle.',
+      prompt: 'Önümüzdeki 30 gün içinde haritama dokunan en önemli tarih hangisi? O gün ne gündeme gelebilir, nasıl hazırlanırım?',
     },
     {
       id: 'tm_this_year',
       category: 'timing',
-      label: 'Bu yılın büyük olayı ne?',
+      label: 'Bu yılın dönüm noktası ne zaman?',
       horizon: 'future',
-      prompt: 'Önümüzdeki 1 yıl boyunca hayatımda en büyük kırılma ve en büyük şans kapısı hangi alanda açılacak? Hiç süslemeden söyle.',
+      prompt: 'Önümüzdeki 12 ayda en büyük fırsat ve en çok dikkat isteyen dönem hangileri? İkisini de tarihiyle söyle.',
     },
     {
       id: 'tm_past_root',
       category: 'timing',
-      label: 'Geçen yıl beni ne o kadar yordu?',
+      label: 'Geçen yıl beni ne yordu?',
       horizon: 'past',
-      prompt: 'Geçen yıl yaşadığım sarsıntının veya yorgunluğun asıl sebebi neydi? O dönemden kalan etki tamamen bitti mi yoksa hala sürüyor mu?',
+      prompt: 'Son 12 ayda beni en çok zorlamış olabilecek etki neydi? Bitti mi, sürüyor mu?',
     },
     {
       id: 'tm_compare_archive',
       category: 'timing',
-      label: 'Önceki konuşmamızdan beri ne değişti?',
+      label: 'Son konuşmamızdan beri ne değişti?',
       horizon: 'today',
-      prompt: 'Önceki okumalarımızdaki tespitlerle bugünkü güncel gökyüzü ve numeroloji günümü karşılaştır: değişen ne, yaklaşan ne?',
+      prompt: 'Önceki okumalarımla bugünü karşılaştır. Hangi etki bitti, hangisi yaklaşıyor?',
     },
 
     // LOVE & KARMA
     {
       id: 'lk_repeat_mistake',
       category: 'love_karma',
-      label: 'Neden hep yanlış kişiye çekiliyorum?',
+      label: 'Aşkta neden hep aynı tipi seçiyorum?',
       horizon: 'love',
-      prompt: 'Aşk hayatımda neden hep benzer hatalı tiplere çekiliyorum? Geçmiş ilişkilerimde aynı duvara çarpma sebebim ne?',
+      prompt: 'Haritama göre bana çekici gelen insan tipi ne? Bu seçim beni nerede yoruyor, bana gerçekten iyi gelen tip kim?',
     },
     {
       id: 'lk_marriage_truth',
       category: 'love_karma',
-      label: 'İlişkimde sonumuz hayır mı ayrılık mı?',
+      label: 'İlişkimi ne ayakta tutar?',
       horizon: 'love',
-      prompt: 'Uzun vadeli ilişki ve evlilik şansıma dürüstçe bak: kalıcı huzur mu görünüyor yoksa güvensizlik ve kopuş riski mi ağır basıyor?',
+      prompt: 'Haritama göre uzun ilişkide en güçlü yanım ve en zayıf yanım ne? İlişkim olup olmadığını bilmiyorsan ikisine de uygun yaz.',
     },
     {
       id: 'lk_ex_or_new',
       category: 'love_karma',
-      label: 'Eskiden biri döner mi, yeni biri mi?',
+      label: 'Aşkta eski defter mi, yeni sayfa mı?',
       horizon: 'love',
-      prompt: 'Kalbimde yer etmiş eski bir bağ tamamen kapandı mı yoksa kapıyı çalma ihtimali var mı? Yeni bir aşk ne zaman görünüyor?',
+      prompt: 'Aşkta geçmişe mi takılıyorum, yeniye mi hazırım? Haritama göre aşkın öne çıktığı en yakın dönem ne zaman?',
     },
     {
       id: 'lk_life_exam',
       category: 'love_karma',
-      label: 'Hayatta en ağır sınavım ne zaman biter?',
+      label: 'En ağır yüküm ne zaman hafifler?',
       horizon: 'karma',
-      prompt: `Hayatımda (${timeKnown ? karmicProfile.saturnHouseTitle : `${karmicProfile.saturnSignTr} Satürn’üm`} ve geçmişten getirdiğim alışkanlıklar yüzünden) beni sürekli aynı yerden sınayan ağır yük ne zaman hafifleyecek?`,
+      prompt: `${timeKnown ? karmicProfile.saturnHouseTitle : `${karmicProfile.saturnSignTr} Satürn’üm`} beni hangi konuda sınıyor? Bu yük ne zaman hafifleyebilir, onu ne kolaylaştırır?`,
     },
     {
       id: 'lk_jealousy_control',
       category: 'love_karma',
-      label: 'Sevdiğim insanı ne yaparak boğuyorum?',
+      label: 'Sevgimi nasıl daha iyi gösteririm?',
       horizon: 'love',
-      prompt: 'İlişkide iyi niyetle yaptığımı sandığım ama aslında karşı tarafı benden soğutan gizli davranışım ne?',
+      prompt: 'İyi niyetle yapıp karşımdakini yorduğum davranış ne olabilir? Yerine ne koyabilirim?',
     },
 
     // WEALTH & POWER
     {
       id: 'wl_money_leak',
       category: 'wealth',
-      label: 'Param neden elimde kalmıyor?',
+      label: 'Param neden elimde durmuyor?',
       horizon: 'career',
-      prompt: 'Para ve kazanç durumuma dürüstçe bak: bende para neden kaçıyor veya gecikiyor, cebimi doldurmak için neyi kesmem lazım?',
+      prompt: 'Haritama göre para konusundaki en zayıf alışkanlığım ne? Bu hafta değiştirebileceğim tek şey ne?',
     },
     {
       id: 'wl_own_business',
       category: 'wealth',
-      label: 'Kendi işim mi, maaşlı düzen mi?',
+      label: 'Kendi işim mi, maaş mı?',
       horizon: 'career',
-      prompt: 'Kendi işimi kursam mı kazanırım yoksa bir kurumun altında/ortaklıkta mı güvendeyim? Haritamın gerçek cevabı ne?',
+      prompt: 'Haritam kendi işimi kurmaya mı, düzenli bir işte ilerlemeye mi daha yatkın? Nedenini söyle.',
     },
     {
       id: 'wl_status_weapon',
       category: 'wealth',
-      label: 'Beni zengin edecek gerçek yeteneğim ne?',
+      label: 'İş hayatımda en güçlü yeteneğim ne?',
       horizon: 'career',
-      prompt: 'İnsanların önüne geçip ciddi para ve itibar kazanacağım asıl alan hangisi? Şu an yanlış alanda oyalanıyorsam açıkça söyle.',
+      prompt: 'İşte en çok fark yaratan yeteneğim ne? Onu bu ay nerede gösterebilirim?',
     },
     {
       id: 'wl_change_job',
       category: 'wealth',
-      label: 'İş veya şehir değiştirsem pişman olur muyum?',
+      label: 'İş değiştirmek için doğru zaman mı?',
       horizon: 'future',
-      prompt: 'Şu dönemdeki gökyüzü ve kişisel döngüm radikal bir iş, ev veya şehir değişikliğine izin veriyor mu yoksa beni pişman mı eder?',
+      prompt: 'Şu anki etkiler iş, ev ya da şehir değişikliğini destekliyor mu? Destekleyen en yakın dönem ne zaman?',
     },
     {
       id: 'wl_hidden_ally',
       category: 'wealth',
-      label: 'Kariyerimde kimden destek, kimden zarar gelir?',
+      label: 'İş hayatımda bana kim iyi gelir?',
       horizon: 'career',
-      prompt: 'İş ve para çevremde bana gerçekten fayda getirecek insan tipiyle arkamdan iş çevirebilecek insan tipini ayır.',
+      prompt: 'İşte hangi insan tipiyle güçlenirim, hangisiyle yorulurum? Belirli bir kişiyi suçlama.',
     },
   ];
 
@@ -425,7 +423,7 @@ export function buildPersonalizedQuestionDeck(
         freshItems.push({
           ...fallback,
           id: `${fallback.id}_revisit`,
-          label: `Güncel veriyle tekrar bak: ${fallback.label}`,
+          label: `Yeniden sor: ${fallback.label}`,
           prompt: `Önceki kayıttan bu yana bugünkü güncel gökyüzü ve numeroloji verimle şu soruyu yeniden karşılaştır: ${fallback.prompt}`,
         });
       }
