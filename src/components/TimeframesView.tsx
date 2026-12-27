@@ -261,7 +261,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               </div>
             </div>
 
-            <div className="text-[13px] font-semibold text-[#6EE7B7] shrink-0">
+            <div className="text-[13px] font-semibold text-[#7FD6CB] shrink-0">
               {deepSynthesis.temporalPulls.today.netMomentum > 0 ? 'Bugün işin kolay' : deepSynthesis.temporalPulls.today.netMomentum < 0 ? 'Bugün yavaş git' : 'Bugün sakin bir gün'}
             </div>
           </div>
@@ -318,7 +318,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
           </form>
 
           {mirrorError && (
-            <div className="p-3 rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/12 text-[13px] text-[#FDA4AF]">
+            <div className="p-3 rounded-xl border border-[#F0B088]/45 bg-[#F0B088]/12 text-[13px] text-[#F0B088]">
               {mirrorError}
             </div>
           )}
@@ -375,7 +375,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                     disabled={mirrorSaved}
                     className={`h-11 px-3 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer border ${
                       mirrorSaved
-                        ? 'bg-[#10B981]/20 border-[#34D399]/40 text-[#6EE7B7]'
+                        ? 'bg-[#1F8A82]/20 border-[#2AA39A]/40 text-[#7FD6CB]'
                         : 'bg-[#0A151B] border-[#D4AF37]/28 text-[#F2D680] hover:bg-[#D4AF37]/12'
                     }`}
                   >
@@ -388,7 +388,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                       onClick={handleSpeakMirror}
                       className="h-11 px-3 rounded-lg text-[13px] font-semibold bg-[#0A151B] border border-[#D4AF37]/28 text-[#F4EFE0] hover:text-[#F2D680] flex items-center gap-1.5 cursor-pointer"
                     >
-                      {isSpeaking ? <VolumeX className="w-3.5 h-3.5 text-[#FB7185]" /> : <Volume2 className="w-3.5 h-3.5" />}
+                      {isSpeaking ? <VolumeX className="w-3.5 h-3.5 text-[#F0B088]" /> : <Volume2 className="w-3.5 h-3.5" />}
                       <span>{isSpeaking ? 'Sustur' : 'Dinle'}</span>
                     </button>
                   )}
@@ -406,8 +406,8 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               </div>
 
               {/* Blunt Truth */}
-              <div className="glass-card p-4 rounded-xl border-[#FB7185]/40 bg-[#FB7185]/8 space-y-1">
-                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#FDA4AF]">
+              <div className="glass-card p-4 rounded-xl border-[#F0B088]/40 bg-[#F0B088]/8 space-y-1">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#F0B088]">
                   <AlertTriangle className="w-3.5 h-3.5" />
                   <span>Bunu fark et</span>
                 </div>
@@ -434,15 +434,15 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                 </div>
 
                 {/* Beneficial Quality Advice */}
-                <div className="glass-card p-4 rounded-xl border-[#34D399]/35 bg-[#10B981]/8 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#6EE7B7]">
+                <div className="glass-card p-4 rounded-xl border-[#2AA39A]/35 bg-[#1F8A82]/8 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#7FD6CB]">
                     <Sparkles className="w-3.5 h-3.5" />
                     <span>Sana İyi Gelecek Kaliteli Öneriler</span>
                   </div>
                   <ul className="space-y-2 text-[13px] sm:text-sm text-[#EDE7D8]">
                     {mirrorResult.beneficialAdvice.map((adv, idx) => (
                       <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                        <span className="w-4 h-4 rounded-full bg-[#10B981]/25 text-[#6EE7B7] text-[13px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-4 h-4 rounded-full bg-[#1F8A82]/25 text-[#7FD6CB] text-[13px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <span>{adv}</span>
@@ -531,7 +531,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] font-semibold">
               <span className="text-[#F2D680]">{activeForecast.dateRangeLabel}</span>
               <span aria-hidden="true" className="text-[#5C666B]">·</span>
-              <span className="text-[#6EE7B7] capitalize">{activeForecast.energyTone} Dönem</span>
+              <span className="text-[#7FD6CB] capitalize">{activeForecast.energyTone} Dönem</span>
             </div>
             <h3 className="font-retro text-lg sm:text-xl font-bold text-[#F4EFE0]">
               {activeForecast.headline}
@@ -542,8 +542,8 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div className="glass-card p-4 rounded-xl border-[#34D399]/28 space-y-1.5">
-              <span className="text-[13px] font-semibold text-[#6EE7B7] block">
+            <div className="glass-card p-4 rounded-xl border-[#2AA39A]/28 space-y-1.5">
+              <span className="text-[13px] font-semibold text-[#7FD6CB] block">
                 Önünün Açıldığı Yer
               </span>
               <p className="text-[13px] sm:text-sm text-[#E5DFD0] leading-relaxed">
@@ -551,8 +551,8 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
               </p>
             </div>
 
-            <div className="glass-card p-4 rounded-xl border-[#FB7185]/30 space-y-1.5">
-              <span className="text-[13px] font-semibold text-[#FDA4AF] block">
+            <div className="glass-card p-4 rounded-xl border-[#F0B088]/30 space-y-1.5">
+              <span className="text-[13px] font-semibold text-[#F0B088] block">
                 Dikkat Etmen Gereken Tuzak
               </span>
               <p className="text-[13px] sm:text-sm text-[#E5DFD0] leading-relaxed">
@@ -589,7 +589,7 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
                 disabled={Boolean(savedIds[activeForecast.id])}
                 className={`h-11 px-4 rounded-xl text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer ${
                   savedIds[activeForecast.id]
-                    ? 'bg-[#10B981] text-[#060A0E]'
+                    ? 'bg-[#1F8A82] text-[#060A0E]'
                     : 'bg-[#0C171E] border border-[#D4AF37]/35 text-[#F2D680] hover:bg-[#D4AF37]/15'
                 }`}
               >

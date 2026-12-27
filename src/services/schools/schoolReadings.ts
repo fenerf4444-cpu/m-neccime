@@ -43,8 +43,8 @@ export interface SchoolReports {
   nucum: ReturnType<typeof buildNucum>;
 }
 
-const GOOD = '#6EE7B7';
-const HARD = '#FDA4AF';
+const GOOD = '#7FD6CB';
+const HARD = '#F0B088';
 
 const capital = (s: string) => s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
 const either = (names: string[]) => names.join(' ya da ');

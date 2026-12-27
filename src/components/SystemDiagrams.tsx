@@ -1,6 +1,8 @@
 import React from 'react';
 import type { EnneagramDossier } from '../services/enneagramEngine';
+import type { CrossReading } from '../services/systemInsightEngine';
 import { HD_CENTER_NAMES_TR, HD_CHANNELS, HdCenterId, HumanDesignDossier } from '../services/humanDesignEngine';
+import { EFFORT, SUPPORT } from './analysis/AnalysisCharts';
 
 /** Drawings of the person's own result. Every filled shape and line comes from the calculation. */
 
@@ -33,32 +35,51 @@ export const BodyGraph: React.FC<{ hd: HumanDesignDossier; className?: string }>
       viewBox="0 0 240 340"
       role="img"
       aria-label={`Human Design çizimin. Tanımlı merkezler: ${names || 'yok'}`}
-      className={className}
+      className={`overflow-visible ${className ?? ''}`}
     >
+      <defs>
+        <radialGradient id="hd-glow">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="hd-fill" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor="#FFF8E3" />
+          <stop offset="55%" stopColor="var(--accent)" />
+        </linearGradient>
+      </defs>
+      {/* The seated body the centres belong to. */}
+      <path
+        d="M120 2c22 0 33 15 33 34 0 20-9 32-14 40-2 14 4 22 20 27 34 10 52 24 60 60 8 38 14 74 14 104 0 32-34 66-113 66S7 299 7 267c0-30 6-66 14-104 8-36 26-50 60-60 16-5 22-13 20-27-5-8-14-20-14-40C87 17 98 2 120 2Z"
+        fill="#1A2747" fillOpacity="0.5" stroke="#F4EFE0" strokeOpacity="0.14"
+      />
       {[...pairs.values()]
         .sort((a, b) => Number(a.active) - Number(b.active))
         .map(({ centers: [a, b], active }) => (
           <line
             key={`${a}-${b}`}
             x1={CENTER_AT[a][0]} y1={CENTER_AT[a][1]} x2={CENTER_AT[b][0]} y2={CENTER_AT[b][1]}
-            stroke={active ? 'var(--accent)' : '#D4AF37'}
-            strokeOpacity={active ? 1 : 0.2}
-            strokeWidth={active ? 4 : 1.2}
+            stroke={active ? 'var(--accent)' : '#F4EFE0'}
+            strokeOpacity={active ? 1 : 0.18}
+            strokeWidth={active ? 5 : 1.4}
+            strokeLinecap="round"
           />
         ))}
       {(Object.keys(CENTER_AT) as HdCenterId[]).map((id) => {
         const defined = hd.definedCenters.includes(id);
         return (
-          <polygon
-            key={id}
-            points={CENTER_SHAPE[id]}
-            transform={`translate(${CENTER_AT[id].join(' ')})`}
-            fill={defined ? 'var(--accent)' : '#0A1319'}
-            stroke={defined ? 'var(--accent)' : '#D4AF37'}
-            strokeOpacity={defined ? 1 : 0.55}
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
+          <g key={id} transform={`translate(${CENTER_AT[id].join(' ')})`}>
+            {defined && <circle r="38" fill="url(#hd-glow)" />}
+            <polygon
+              points={CENTER_SHAPE[id]}
+              fill={defined ? 'url(#hd-fill)' : '#0C1426'}
+              stroke={defined ? 'url(#hd-fill)' : '#D8D2C2'}
+              strokeOpacity={defined ? 1 : 0.5}
+              strokeWidth="5"
+              strokeLinejoin="round"
+              paintOrder="stroke"
+            />
+            {!defined && <polygon points={CENTER_SHAPE[id]} fill="#0C1426" />}
+          </g>
         );
       })}
     </svg>
@@ -79,35 +100,56 @@ export const EnneagramFigure: React.FC<{ enneagram: EnneagramDossier; className?
     const [a, b] = [pointAt(from, 98), pointAt(to, 98)];
     return <line key={`${from}-${to}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} {...props} />;
   };
+  /** From the person's own type to where it goes, with the head just short of the circle. */
+  const arrow = (to: number, color: string) => {
+    const [a, b] = [pointAt(type, 98), pointAt(to, 98)];
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const [ux, uy] = [(b.x - a.x) / length, (b.y - a.y) / length];
+    const [tx, ty] = [b.x - ux * 19, b.y - uy * 19];
+    const [bx, by] = [tx - ux * 11, ty - uy * 11];
+    return (
+      <g key={`arrow-${to}`}>
+        <line x1={a.x} y1={a.y} x2={bx} y2={by} stroke={color} strokeWidth="3" />
+        <polygon points={`${tx},${ty} ${bx - uy * 6},${by + ux * 6} ${bx + uy * 6},${by - ux * 6}`} fill={color} />
+      </g>
+    );
+  };
   return (
     <svg
       viewBox="0 0 260 260"
       role="img"
       aria-label={`Enneagram çizimin. Tip ${type}, kanat ${wing}, streste ${info.stressArrow}, gelişimde ${info.growthArrow}`}
-      className={className}
+      className={`overflow-visible ${className ?? ''}`}
     >
-      <circle cx="130" cy="130" r="98" fill="none" stroke="#D4AF37" strokeOpacity="0.35" />
-      {INNER_LINES.map(([a, b]) => line(a, b, { stroke: '#D4AF37', strokeOpacity: 0.2 }))}
-      {line(type, info.stressArrow, { stroke: '#FB7185', strokeWidth: 2.4 })}
-      {line(type, info.growthArrow, { stroke: '#6EE7B7', strokeWidth: 2.4 })}
+      <defs>
+        <radialGradient id="ennea-glow">
+          <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.5" />
+          <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="130" cy="130" r="98" fill="#1A2747" fillOpacity="0.38" stroke="#F4EFE0" strokeOpacity="0.28" />
+      {INNER_LINES.map(([a, b]) => line(a, b, { stroke: '#F4EFE0', strokeOpacity: 0.16 }))}
+      {arrow(info.stressArrow, EFFORT)}
+      {arrow(info.growthArrow, SUPPORT)}
+      <circle {...{ cx: pointAt(type, 98).x, cy: pointAt(type, 98).y }} r="42" fill="url(#ennea-glow)" />
       {Array.from({ length: 9 }, (_, i) => i + 1).map((n) => {
         const { x, y } = pointAt(n, 98);
         const own = n === type;
         const ring =
-          n === info.stressArrow ? '#FB7185' : n === info.growthArrow ? '#6EE7B7' : n === wing ? 'var(--accent)' : null;
+          n === info.stressArrow ? EFFORT : n === info.growthArrow ? SUPPORT : n === wing ? 'var(--accent)' : null;
         return (
           <g key={n}>
             <circle
               cx={x} cy={y} r={own ? 21 : 14}
-              fill={own ? 'var(--accent)' : '#0A1319'}
-              stroke={own ? 'var(--accent)' : ring ?? '#D4AF37'}
+              fill={own ? 'var(--accent)' : '#0C1426'}
+              stroke={own ? 'var(--accent)' : ring ?? '#F4EFE0'}
               strokeOpacity={own || ring ? 1 : 0.35}
               strokeWidth="1.6"
             />
             <text
               x={x} y={y} textAnchor="middle" dominantBaseline="central"
               fontSize={own ? 20 : 13} fontWeight="700"
-              fill={own ? '#060A0E' : ring ?? '#9AA2A5'}
+              fill={own ? '#060A0E' : ring ? '#FFF8E3' : '#B9B2A0'}
             >
               {n}
             </text>
@@ -135,3 +177,57 @@ export const HexagramFigure: React.FC<{ tosses: number[]; className?: string }> 
     })}
   </svg>
 );
+
+/** The systems around one answer: those that share it are tied to the middle, the others stand apart. */
+export const AgreementFigure: React.FC<{ cross: CrossReading; answer: string; nameOf: (id: string) => string; className?: string }> = ({
+  cross,
+  answer,
+  nameOf,
+  className,
+}) => {
+  const nodes = cross.votes.map((v, i) => {
+    const a = ((i / cross.votes.length) * 360 - 90 + 180 / cross.votes.length) * (Math.PI / 180);
+    const agrees = v.pace === cross.shared;
+    return { ...v, agrees, x: 180 + Math.cos(a) * 128, y: 122 + Math.sin(a) * (agrees ? 74 : 88) };
+  });
+  return (
+    <svg
+      viewBox="0 0 360 244"
+      role="img"
+      aria-label={`${answer}. ${nodes.map((n) => `${nameOf(n.id)}: ${n.agrees ? 'aynı cevap' : 'farklı cevap'}`).join(', ')}`}
+      className={className}
+    >
+      <defs>
+        <radialGradient id="agree-glow">
+          <stop offset="0%" stopColor="#F2D680" stopOpacity="0.42" />
+          <stop offset="100%" stopColor="#F2D680" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {nodes.map((n) => (
+        <line
+          key={n.id}
+          x1="180" y1="122" x2={n.x} y2={n.y}
+          stroke={n.agrees ? '#F2D680' : '#F4EFE0'}
+          strokeOpacity={n.agrees ? 0.9 : 0.28}
+          strokeWidth={n.agrees ? 2 : 1.2}
+          strokeDasharray={n.agrees ? undefined : '2 6'}
+        />
+      ))}
+      <circle cx="180" cy="122" r="82" fill="url(#agree-glow)" />
+      <circle cx="180" cy="122" r="43" fill="#0C1426" stroke="#F2D680" strokeWidth="1.6" />
+      {answer.split(' ').map((word, i, all) => (
+        <text key={word} x="180" y={122 + (i - (all.length - 1) / 2) * 18} textAnchor="middle" dominantBaseline="central" fontSize="15" fontWeight="600" fontFamily="Fraunces, Georgia, serif" fill="#FFF8E3">
+          {word}
+        </text>
+      ))}
+      {nodes.map((n) => (
+        <g key={n.id}>
+          <circle cx={n.x} cy={n.y} r="9" fill={n.agrees ? '#F2D680' : '#0C1426'} stroke={n.agrees ? '#0C1426' : '#B9B2A0'} strokeWidth="1.8" />
+          <text x={n.x} y={n.y + (n.y > 122 ? 26 : -19)} textAnchor="middle" fontSize="13.5" fontWeight="600" fill={n.agrees ? '#FFF8E3' : '#B9B2A0'}>
+            {nameOf(n.id)}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+};

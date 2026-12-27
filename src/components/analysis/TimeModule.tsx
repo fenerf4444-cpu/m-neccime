@@ -55,7 +55,7 @@ export const TimeModule: React.FC<ModuleProps> = ({ input, actions }) => {
   };
 
   const uncertain = (
-    <p className="border-l-2 border-[#FDA4AF] pl-5 text-[15px] leading-relaxed text-[#EDE7D8] max-w-prose">
+    <p className="border-l-2 border-[#F0B088] pl-5 text-[15px] leading-relaxed text-[#EDE7D8] max-w-prose">
       Bu bir tahmindir, doğum saatini kanıtlamaz. Önce doğum belgene, hastane kaydına ve ailene bak.
     </p>
   );
@@ -99,7 +99,7 @@ export const TimeModule: React.FC<ModuleProps> = ({ input, actions }) => {
                     Hayatımı çok değiştirdi
                   </label>
                   {events.length > MIN_EVENTS && (
-                    <button type="button" aria-label={`${i + 1}. olayı sil`} onClick={() => setEvents(events.filter((x) => x.id !== ev.id))} className="w-11 h-11 grid place-items-center text-[#B9B2A0] hover:text-[#FDA4AF] cursor-pointer"><Trash2 className="w-5 h-5" /></button>
+                    <button type="button" aria-label={`${i + 1}. olayı sil`} onClick={() => setEvents(events.filter((x) => x.id !== ev.id))} className="w-11 h-11 grid place-items-center text-[#B9B2A0] hover:text-[#F0B088] cursor-pointer"><Trash2 className="w-5 h-5" /></button>
                   )}
                 </div>
               </fieldset>
@@ -108,7 +108,7 @@ export const TimeModule: React.FC<ModuleProps> = ({ input, actions }) => {
               <button type="button" onClick={() => setEvents([...events, newEvent('other')])} className="min-h-11 inline-flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer"><Plus className="w-4 h-4" /> Olay ekle</button>
             )}
           </div>
-          {problem && <p role="alert" className="text-[15px] text-[#FDA4AF]">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] text-[#F0B088]">{problem}</p>}
           <button type="submit" disabled={busy} className={PRIMARY}>{busy ? 'Saatler taranıyor…' : 'Olası saatleri bul'}</button>
           <Note>Olayların yalnız bu cihazda hesaplanır, kaydedilmez ve gönderilmez.</Note>
         </form>

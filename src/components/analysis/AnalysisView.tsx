@@ -10,6 +10,7 @@ import { YearStrip } from './AnalysisCharts';
 import { ChildModule } from './ChildModule';
 import { CyclesModule } from './CyclesModule';
 import { HoraryModule } from './HoraryModule';
+import { ModuleArt } from './ModuleArt';
 import { PrintReport } from './PrintReport';
 import { RelationshipModule } from './RelationshipModule';
 import { TimeModule } from './TimeModule';
@@ -100,6 +101,7 @@ const Overview: React.FC<ModuleProps> = ({ input, dossier, actions }) => {
   const shown = map.months[month];
   const daysLeft = next && Math.max(0, Math.round((new Date(next.date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000));
   const cycle = cycles.current ?? cycles.next;
+  const age = (Date.now() - new Date(input.birthDate).getTime()) / (365.2425 * 86400000);
   const known: Partial<Record<AnalysisModuleId, string>> = {
     year: top && `Ana konun ${top.label.toLocaleLowerCase('tr-TR')}. ${top.headline}.`,
     cycles: cycle && `${cycles.current ? 'Şu an' : 'Sırada'}: ${cycle.title}`,
@@ -130,8 +132,8 @@ const Overview: React.FC<ModuleProps> = ({ input, dossier, actions }) => {
       </section>
       <dl className="space-y-5">
         {[
-          { term: 'En büyük fırsatın', event: chance, color: '#6EE7B7' },
-          { term: 'En çok dikkat', event: care, color: '#FDA4AF' },
+          { term: 'En büyük fırsatın', event: chance, color: '#7FD6CB' },
+          { term: 'En çok dikkat', event: care, color: '#F0B088' },
         ].map(({ term, event, color }) => event && (
           <div key={term} className="border-l-2 pl-5 space-y-1" style={{ borderColor: color }}>
             <dt className="text-sm font-semibold" style={{ color }}>{term} · {formatDayTr(event.date)}</dt>
@@ -144,6 +146,7 @@ const Overview: React.FC<ModuleProps> = ({ input, dossier, actions }) => {
         {MODULES.map((m) => (
           <li key={m.id}>
             <button type="button" onClick={() => actions.onOpenModule(m.id)} className="group w-full py-4 flex items-center gap-4 text-left cursor-pointer">
+              <ModuleArt id={m.id} dossier={dossier} map={map} age={age} birthTime={input.birthTime} />
               <span className="flex-1 min-w-0 space-y-1">
                 <span className="block text-sm font-semibold text-[var(--accent)]">{m.name}</span>
                 <span className="block font-retro text-[19px] leading-snug font-semibold text-[#FFF8E3]">{m.asks}</span>

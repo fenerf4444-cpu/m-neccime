@@ -93,7 +93,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
             <button
               type="button"
               onClick={onClearArchive}
-              className="h-11 px-2.5 rounded-lg border border-[#D4AF37]/20 bg-[#0C161D] hover:border-[#FB7185] hover:text-[#FDA4AF] text-[13px] font-semibold text-[#9AA2A5] flex items-center gap-1 cursor-pointer shrink-0"
+              className="h-11 px-2.5 rounded-lg border border-[#D4AF37]/20 bg-[#0C161D] hover:border-[#F0B088] hover:text-[#F0B088] text-[13px] font-semibold text-[#9AA2A5] flex items-center gap-1 cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Temizle</span>
@@ -111,7 +111,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                 Güncel Veri × Arşiv Karşılaştırması
               </span>
             </div>
-            <span className="text-[13px] font-semibold text-[#6EE7B7]">
+            <span className="text-[13px] font-semibold text-[#7FD6CB]">
               {dossier.numerology.personalDayTag} · {dossier.numerology.personalMonthTag}
             </span>
           </div>
@@ -213,7 +213,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                       {rec.topicLabel && (
                         <>
                           <span aria-hidden="true" className="text-[#5C666B]">·</span>
-                          <span className="text-[#6EE7B7]">{rec.topicLabel}</span>
+                          <span className="text-[#7FD6CB]">{rec.topicLabel}</span>
                         </>
                       )}
                       <span aria-hidden="true" className="text-[#5C666B]">·</span>
@@ -228,7 +228,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                     type="button"
                     aria-label="Kaydı sil"
                     onClick={() => onDeleteRecord(rec.id)}
-                    className="p-1.5 text-[#7F878B] hover:text-[#FB7185] cursor-pointer shrink-0"
+                    className="p-1.5 text-[#7F878B] hover:text-[#F0B088] cursor-pointer shrink-0"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -273,7 +273,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
                         `Arşivdeki "${rec.question}" sorusuna verdiğin şu tespiti ("${rec.answer.slice(0, 120)}...") bugünkü güncel gökyüzü ve numerolojimle yeniden kontrol et: ne değişti?`
                       );
                     }}
-                    className="font-semibold text-[#F2D680] hover:text-[#6EE7B7] flex items-center gap-1 cursor-pointer disabled:opacity-45"
+                    className="font-semibold text-[#F2D680] hover:text-[#7FD6CB] flex items-center gap-1 cursor-pointer disabled:opacity-45"
                   >
                     <span>Yeniden Kontrol Et</span>
                     <ChevronRight className="w-3.5 h-3.5" />

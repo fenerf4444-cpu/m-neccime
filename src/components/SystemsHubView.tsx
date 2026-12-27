@@ -32,10 +32,11 @@ import { birthMs } from '../services/schools/moment';
 import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticSelect, hapticTick } from '../services/hapticService';
+import { Legend } from './analysis/AnalysisCharts';
 import { ChartSigil } from './ChartSigil';
 import { FIELD, Facts, More, PRIMARY, Section } from './ReadingParts';
 import { LifeBands, MayaWheel, MoonRing, PillarsFigure } from './schools/SchoolDiagrams';
-import { BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
+import { AgreementFigure, BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
 type SubTab = 'overview' | SystemId;
 
@@ -310,12 +311,12 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     hd: () => (
       <>
         {isTimeApproximate && (
-          <p className="text-[15px] leading-relaxed text-[#FDA4AF]">
+          <p className="text-[15px] leading-relaxed text-[#F0B088]">
             Doğum saatin bilinmiyor. Bu profil öğlen 12:00’ye göre tahmindir ve yorumlarda kullanılmaz.
           </p>
         )}
         <figure className="space-y-3">
-          <BodyGraph hd={hd} className="w-[min(64vw,250px)] mx-auto" />
+          <BodyGraph hd={hd} className="w-[min(72vw,280px)] mx-auto" />
           <figcaption className="text-center text-sm text-[#B9B2A0]">Dolu şekiller sende sabit, boş olanlar dışarıdan etkilenir.</figcaption>
         </figure>
         <Section title="Nasıl karar vermelisin?">
@@ -324,8 +325,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
               { term: 'Karar yolun', value: hd.innerAuthorityTr, text: hd.authorityRuleTr },
               { term: 'Nasıl başlamalısın?', text: `${hd.strategyTr}. ${hd.futureAdvice}` },
               { term: 'Profilin', value: `${hd.profile} ${hd.profileTitle}`, text: hd.profileSummary },
-              { term: 'Yanlış yolda olduğunun işareti', value: hd.notSelfThemeTr, text: hd.pastPattern, color: '#FDA4AF' },
-              { term: 'Doğru yolda olduğunun işareti', value: hd.signatureTr, text: 'Bu duygu geldiğinde aynı yolda devam et.', color: '#6EE7B7' },
+              { term: 'Yanlış yolda olduğunun işareti', value: hd.notSelfThemeTr, text: hd.pastPattern, color: '#F0B088' },
+              { term: 'Doğru yolda olduğunun işareti', value: hd.signatureTr, text: 'Bu duygu geldiğinde aynı yolda devam et.', color: '#7FD6CB' },
             ]}
           />
         </Section>
@@ -344,7 +345,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     enneagram: () => (
       <>
         {quizSaved && (
-          <p role="status" className="flex items-center gap-2 text-[15px] font-semibold text-[#6EE7B7]">
+          <p role="status" className="flex items-center gap-2 text-[15px] font-semibold text-[#7FD6CB]">
             <Check className="w-5 h-5" /> Tipin kaydedildi. Yorumların artık buna göre.
           </p>
         )}
@@ -412,7 +413,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
                 {en.source === 'test' ? 'Testi yeniden çöz' : 'Altı soruyu cevapla'}
               </button>
             </div>
-            <EnneagramFigure enneagram={en} className="w-[min(74vw,290px)] mx-auto" />
+            <figure className="space-y-4">
+              <EnneagramFigure enneagram={en} className="w-[min(80vw,310px)] mx-auto" />
+              <figcaption className="flex justify-center"><Legend effort="sıkışınca" support="rahatlayınca" /></figcaption>
+            </figure>
             <Section title="Seni ne yönetiyor?">
               <Facts
                 items={[
@@ -420,8 +424,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
                   { term: 'Asıl istediğin', text: `${en.info.coreDesire}.` },
                   { term: `Kanadın, Tip ${en.wing}`, text: `Yan tipinden de pay alırsın. Onun istediği şey sende de var: ${ENNEAGRAM_TYPES[en.wing].coreDesire.toLocaleLowerCase('tr-TR')}.` },
                   { term: 'Geçmişte düştüğün tuzak', text: en.info.pastTrap },
-                  { term: `Sıkışınca Tip ${en.info.stressArrow} gibi olursun`, text: en.info.stressBehavior, color: '#FDA4AF' },
-                  { term: `Rahatlayınca Tip ${en.info.growthArrow} gibi olursun`, text: en.info.growthBehavior, color: '#6EE7B7' },
+                  { term: `Sıkışınca Tip ${en.info.stressArrow} gibi olursun`, text: en.info.stressBehavior, color: '#F0B088' },
+                  { term: `Rahatlayınca Tip ${en.info.growthArrow} gibi olursun`, text: en.info.growthBehavior, color: '#7FD6CB' },
                 ]}
               />
             </Section>
@@ -498,8 +502,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
                 <Facts
                   items={[
                     { term: 'Durum', text: cast.primary.bluntVerdict },
-                    { term: 'Yap', text: cast.primary.actionRule, color: '#6EE7B7' },
-                    { term: 'Dikkat et', text: cast.primary.watchOut, color: '#FDA4AF' },
+                    { term: 'Yap', text: cast.primary.actionRule, color: '#7FD6CB' },
+                    { term: 'Dikkat et', text: cast.primary.watchOut, color: '#F0B088' },
                     {
                       term: 'Neden bu heksagram?',
                       text: `Altta ${halves.lower.name} var: ${halves.lower.meaning}. Bu senin içinde olan. Üstte ${halves.upper.name} var: ${halves.upper.meaning}. Bu da dışarıda karşılaştığın.`,
@@ -625,6 +629,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       </header>
 
       <Section title="Hangi sistem ne diyor?">
+        <AgreementFigure cross={cross} answer={cross.shared ? PACE_LABEL[cross.shared] : 'Ortak cevap yok'} nameOf={(id) => guideOf(id as SystemId).name} className="w-full max-w-md mx-auto" />
         <ul className="divide-y divide-[#D4AF37]/16">
           {cross.votes.map((v) => (
             <li key={v.id} className="py-3 flex items-baseline justify-between gap-4 text-[15px]">

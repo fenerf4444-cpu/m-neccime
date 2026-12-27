@@ -128,7 +128,7 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
             type="button"
             onClick={handleShuffle}
             title="Desteyi Karıştır"
-            className="h-11 px-3.5 rounded-full bg-[#0E1D1B] border border-[#34D399]/30 text-[#6EE7B7] hover:bg-[#10B981]/20 text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="h-11 px-3.5 rounded-full bg-[#0E1D1B] border border-[#2AA39A]/30 text-[#7FD6CB] hover:bg-[#1F8A82]/20 text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Shuffle className="w-3 h-3" />
             <span className="hidden sm:inline">Karıştır</span>
