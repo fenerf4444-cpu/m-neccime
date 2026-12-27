@@ -79,6 +79,7 @@ import {
 import { hapticTick } from '../services/hapticService';
 import {
   QUESTION_CATEGORIES,
+  QUESTION_NOTE,
   QuestionCategoryId,
   buildPersonalizedQuestionDeck,
 } from '../services/questionDeckEngine';
@@ -1141,7 +1142,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       onClick={() => {
                         playOrbChime();
                         setShowMobileQuestions(false);
-                        onSendPrompt(q.label, q.horizon, undefined, undefined, `SORUNUN AÇIKLAMASI: ${q.prompt}`);
+                        onSendPrompt(q.label, q.horizon, undefined, undefined, `${QUESTION_NOTE} ${q.prompt}`);
                       }}
                       className={`min-h-11 px-4 rounded-full text-sm font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
                         q.isPersonalized

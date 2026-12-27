@@ -48,15 +48,15 @@ const NATAL_THEME: Record<string, string> = {
   asc: 'dışarıdan görünüş, tavır, beden',
   mc: 'meslek, itibar, üstlerle ilişki',
 };
-const KIND_NOTE = { hard: 'zorlayıcı', soft: 'destekleyici', conj: 'yoğunlaştırıcı' };
+/** A meeting of planets has no direction of its own; left open, the model warned people of good days. */
+const isHelping = ({ kind, transitId }: NonNullable<PersonalSignal['window']>) =>
+  kind === 'soft' || (kind === 'conj' && transitId === 'jupiter');
 
 function signalLine(s: PersonalSignal): string {
   const w = s.window;
   if (!w) return `- [${s.id}] ${s.basis}`;
   const parts = [
-    `${s.basis}, ${KIND_NOTE[w.kind]}`,
-    // A meeting of planets has no direction of its own; without one the model warned of good days.
-    `yön: ${w.kind === 'soft' || (w.kind === 'conj' && w.transitId === 'jupiter') ? 'lehine' : 'dikkat ister'}`,
+    `${s.basis}, ${isHelping(w) ? 'destekleyici; yön: lehine' : 'zorlayıcı; yön: dikkat ister'}`,
     `etkin olduğu dönem ${formatDayTr(w.start, true)} – ${formatDayTr(w.end, true)}`,
     s.earlierPeak ? `önceki geçişi ${formatDayTr(s.earlierPeak, true)}` : '',
     w.natalHouse ? `yaşam alanı: ${HOUSE_AREA[w.natalHouse]}` : '',
@@ -189,7 +189,7 @@ export function buildReadingFocus(
       : 'SORUNUN KONUSU: genel',
     describeSystemsForAi(dossier, question),
     about.length > 0
-      ? `BU SORU İÇİN ÖNCELİKLİ SİNYALLER: ${about.slice(0, 5).map((s) => `[${s.id}]`).join(' ')}`
+      ? `BU SORU İÇİN ÖNCELİKLİ SİNYALLER: ${about.slice(0, 5).map((s) => `[${s.id}]${s.window ? (isHelping(s.window) ? ' (lehine, adım atmaya uygun)' : ' (dikkat ister)') : ''}`).join(', ')}`
       : '',
     topic && dated.length === 0
       ? 'Bu konuda sorulan dönem için tarihli güçlü bir etki hesaplanmadı. Bunu açıkça söyle, tarih verme.'

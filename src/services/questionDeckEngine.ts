@@ -1,6 +1,9 @@
 import { FortuneDossier, OracleTimeHorizon } from '../types';
 import type { ArchiveRecord } from './archiveMemoryService';
 
+/** Opens the full wording of a ready question; the person only sees its label. */
+export const QUESTION_NOTE = 'SORUNUN AÇIKLAMASI:';
+
 export type QuestionCategoryId =
   | 'chart_hooks'
   | 'systems'
