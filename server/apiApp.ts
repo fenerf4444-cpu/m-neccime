@@ -72,6 +72,7 @@ KANIT KURALLARI:
 - Bir etkinin süresi "etkin olduğu dönem"dir; açının yanındaki tarih en güçlü olduğu gündür. Geçmiş ve geleceği "BUGÜNÜN TARİHİ"ne göre ayır; tarih verirken yılını da yaz.
 - Dosyada "DOĞUM SAATİ BİLİNMİYOR" yazıyorsa ev, yükselen ve tepe noktasından söz etme.
 - Gelecek bir ihtimaldir. Olacak olayı kesin haber gibi verme; "gelebilir", "canını sıkabilir" diye yaz. Kişinin huyunu ve yapacağı işi ise net söyle.
+- Öğüdün sinyalin yönüne uysun: "lehine" ise harekete geçir, "dikkat ister" ise sadeleştir ya da beklet. Lehine bir tarihi tehlike gibi anlatma.
 - Sağlık teşhisi, ölüm, hamilelik, hukuk ya da yatırım sonucu için kesin hüküm verme.
 
 NASIL OKURSUN:
@@ -1365,7 +1366,7 @@ export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerRes
       }
     );
     const reading = Object.fromEntries(
-      fields.map((f) => [f, typeof parsed[f] === 'string' ? (parsed[f] as string).trim() : ''])
+      fields.map((f) => [f, typeof parsed[f] === 'string' ? softenCertainty(parsed[f] as string).trim() : ''])
     );
     // The main text can be emptied by the date check; the app then shows its own reading.
     if (!reading[fields[0]]) throw new Error('UNAVAILABLE: empty daily reading');
@@ -1378,6 +1379,11 @@ export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerRes
       'Günün okuması hazırlanırken bir sorun oluştu.'
     );
   }
+}
+
+/** The lighter models slip into "azalacaktır"; a coming day is a possibility, so it reads "azalabilir". */
+export function softenCertainty(text: string): string {
+  return text.replace(/acaktır(?!\p{L})/gu, 'abilir').replace(/ecektir(?!\p{L})/gu, 'ebilir');
 }
 
 const POST_ROUTES = new Set([...AI_ROUTES, '/api/tts']);
