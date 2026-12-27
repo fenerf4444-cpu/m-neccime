@@ -4,6 +4,7 @@ import { getPlanetLongitude } from '../src/services/astronomyEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { MONTH_REACH, contactsAt, getMonthCycle, monthQuestion } from '../src/services/analysis/monthCycles';
 import { jdOf, longitudeOf, separation } from '../src/services/analysis/skyContacts';
+import { spreadMarkers } from '../src/services/analysis/spreadMarkers';
 
 const NOW = new Date('2026-12-27T12:00:00Z');
 const dossier = buildFortuneDossier(SAMPLE_INPUT, false);
@@ -76,5 +77,16 @@ describe('month cycles', () => {
     const sun = longitudeOf(dossier.westernChart, 'sun');
     expect(contactsAt([{ id: 'saturn', longitude: sun + 90.4 }], dossier)[0]).toMatchObject({ skyId: 'saturn', natalId: 'sun', kind: 'hard' });
     expect(contactsAt([{ id: 'saturn', longitude: sun + 48 }], dossier).filter((c) => c.natalId === 'sun')).toEqual([]);
+  });
+});
+
+describe('markers on the wheel', () => {
+  it('stay apart and in order, also in a tight group across 0°', () => {
+    for (const longitudes of [[0, 1, 2], [359, 0, 1, 2, 180], [10, 10, 10, 10], [2, 100, 358, 1]]) {
+      const placed = spreadMarkers(longitudes, 7);
+      placed.forEach((a, i) => placed.slice(i + 1).forEach((b) => expect(separation(a, b)).toBeGreaterThan(6.9)));
+    }
+    expect(spreadMarkers([0, 1, 2], 7).map((x) => Math.round((x + 180) % 360) - 180)).toEqual([-6, 1, 8]);
+    expect(spreadMarkers([40, 200, 90], 7)).toEqual([40, 200, 90]);
   });
 });

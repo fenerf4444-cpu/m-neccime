@@ -98,8 +98,8 @@ export const Celestial3DStage: React.FC<Celestial3DStageProps> = ({
   }, [date, still]);
 
   return (
-    <div className="relative w-full h-full select-none overflow-hidden" role="img" aria-label="Üç boyutlu doğum haritası: ortada Dünya, çevresinde evler, burçlar ve seçilen günün gezegenleri">
-      <div ref={canvasRef} className="absolute inset-0" />
+    <div className="relative w-full h-full select-none overflow-hidden">
+      <div ref={canvasRef} role="img" aria-label="Üç boyutlu doğum haritası: ortada Dünya, çevresinde evler, burçlar ve seçilen günün gezegenleri" className="absolute inset-0" />
       <div ref={labelsRef} aria-hidden="true" className="absolute inset-0 pointer-events-none overflow-hidden" />
       {lost && (
         <p className="absolute inset-0 grid place-items-center bg-[#050912] p-6 text-center text-sm text-[#E5DFD0]">

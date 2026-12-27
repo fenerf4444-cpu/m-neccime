@@ -25,6 +25,7 @@ import { SynastryNarrativeReport } from '../services/fortuneNarrativeEngine';
 import { playAstrolabeTick, playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
 import { MONTH_REACH, contactsAt, getMonthCycle } from '../services/analysis/monthCycles';
+import { spreadMarkers } from '../services/analysis/spreadMarkers';
 import { punchOf } from '../services/analysis/punch';
 import { MonthCycleCard, MonthPicker } from './MonthCycle';
 
@@ -119,22 +120,6 @@ const TRANSIT_META: { id: PlanetId; nameTr: string; glyph: string }[] = [
 ];
 
 const TRANSIT_GAP = 7;
-
-/** Moves markers that would cover each other apart along the ring, keeping their order. */
-function spreadMarkers(longitudes: number[]): number[] {
-  const order = longitudes.map((longitude, i) => ({ i, at: longitude })).sort((a, b) => a.at - b.at);
-  for (let round = 0; round < 30; round++) {
-    order.forEach((a, k) => {
-      const b = order[(k + 1) % order.length];
-      const missing = TRANSIT_GAP - ((b.at - a.at + 360) % 360);
-      if (missing > 0) {
-        a.at -= missing / 2;
-        b.at += missing / 2;
-      }
-    });
-  }
-  return [...order].sort((a, b) => a.i - b.i).map((o) => o.at);
-}
 
 const HORIZON_DEFAULT_HOUSES: Record<OracleTimeHorizon, number[]> = {
   overview: [1, 10],
@@ -314,7 +299,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
     return `${TRANSIT_META.find((t) => t.id === closest.skyId)!.nameTr} etkisi en yakın. ${topic}: ${what}`;
   }, [activeSynastry, dossier, scrubbedTransits]);
 
-  const transitMarkers = useMemo(() => spreadMarkers(scrubbedTransits.map((t) => t.tropicalLongitude)), [scrubbedTransits]);
+  const transitMarkers = useMemo(() => spreadMarkers(scrubbedTransits.map((t) => t.tropicalLongitude), TRANSIT_GAP), [scrubbedTransits]);
 
   const { westernChart, vedicChart, houseStrengths } = dossier;
   const ascLon = westernChart.ascendant.tropicalLongitude;
