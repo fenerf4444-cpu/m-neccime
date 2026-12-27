@@ -6,7 +6,7 @@ import { ZODIAC_SIGNS } from '../services/astronomyEngine';
 const BODIES: PlanetId[] = [
   'sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto',
 ];
-const NATURE_COLOR = { Uyumlu: '#6EE7B7', Zorlayıcı: '#FB7185', Nötr: '#F2D680' };
+const NATURE_COLOR = { Uyumlu: '#7FD6CB', Zorlayıcı: '#F0B088', Nötr: '#F2D680' };
 const textGlyph = (glyph: string) => `${glyph}\uFE0E`;
 
 interface ChartSigilProps {

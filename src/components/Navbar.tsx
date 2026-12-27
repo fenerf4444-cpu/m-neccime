@@ -112,18 +112,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               strokeLinecap="round"
             />
             <path d="M4.8 14C7.4 10 10.5 8.2 14 8.2c3.5 0 6.6 1.8 9.2 5.8-2.6 4-5.7 5.8-9.2 5.8-3.5 0-6.6-1.8-9.2-5.8Z" fill="#0B161B" stroke="#F2D680" strokeWidth="1.2" />
-            <circle cx="14" cy="14" r="2.8" fill="#10B981" stroke="#F2D680" strokeWidth="0.9" />
+            <circle cx="14" cy="14" r="2.8" fill="#1F8A82" stroke="#F2D680" strokeWidth="0.9" />
             <circle cx="14" cy="14" r="1.1" fill="#060A0E" />
           </svg>
         )}
         <span className="font-retro italic text-xl font-semibold text-[#F4EFE0] truncate mr-auto">Müneccime</span>
 
-        <PWAInstallButton compact />
         {showBirthButton && onOpenReminders && (
           <button type="button" onClick={go(onOpenReminders)} aria-label="Tahmin hatırlatıcılarını aç" title="Hatırlatıcılar" className={ROUND}>
             <Bell className="w-5.5 h-5.5" strokeWidth={1.7} />
             {dueRemindersCount > 0 && (
-              <span className="absolute top-1 right-1 min-w-4.5 h-4.5 px-1 rounded-full bg-[#FB7185] text-[#060A0E] text-[11px] font-bold flex items-center justify-center leading-none">
+              <span className="absolute top-1 right-1 min-w-4.5 h-4.5 px-1 rounded-full bg-[#F0B088] text-[#060A0E] text-[11px] font-bold flex items-center justify-center leading-none">
                 {dueRemindersCount}
               </span>
             )}
@@ -154,6 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
               <Toggle Icon={Music2} label="Müzik" on={ambientEnabled} onClick={onToggleAmbient} />
               <Toggle Icon={Volume2} label="Sesli okuma" on={voiceEnabled} onClick={onToggleVoice} />
+              <PWAInstallButton menuRow={row} />
               {onCloudAction && (
                 <button type="button" onClick={go(onCloudAction)} className={row}>
                   <CloudIcon className={`w-5 h-5 text-[#F2D680] shrink-0 ${isCloudSyncing ? 'animate-pulse' : ''}`} strokeWidth={1.8} />

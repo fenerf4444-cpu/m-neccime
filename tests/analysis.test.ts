@@ -175,6 +175,8 @@ describe('question chart', () => {
     expect('note' in money && money.note).toContain('hangi yatırımın kazandıracağını söyleyemez');
     const two = readQuestions('İşe girer miyim? Sevgilimle aram düzelir mi?');
     expect(two).toMatchObject({ questions: [{ topic: 'work' }, { topic: 'love' }] });
+    expect(readQuestions('İşe girer miyim\nSevgilimle aram düzelir mi')).toEqual(two);
+    expect(readQuestions('Bu yıl yeni bir\nişe girer miyim')).toMatchObject({ questions: [{ text: 'Bu yıl yeni bir işe girer miyim?' }] });
   });
 
   it('tells a description from a yes or no question and explains itself in full', () => {

@@ -66,6 +66,14 @@ export const detectTopic = (text: string): HoraryTopicId | undefined =>
 /** "Olur mu?" leans one way or the other; "ne, nasıl, ne zaman" asks for a description. */
 const isYesNo = (text: string) => /(^|\s)m[ıiuü](y[ıiuü]m|s[ıiuü]n|y[ıiuü]z|d[ıiuü]r)?(?=[\s?!.,]|$)/.test(text.toLocaleLowerCase('tr-TR'));
 
+const ASKS = /(^|\s)(ne|nasıl|neden|niye|hangi\S*|kim\S*|kaç\S*|nere\S*|neler\S*)(\s|$)/;
+/** A new line starts a new question only after a line that already asks something; otherwise it is one sentence broken in two. */
+const joinLines = (typed: string) =>
+  typed.split(/\n+/).reduce((all, line) => {
+    const before = all.split('?').pop()!.toLocaleLowerCase('tr-TR').trim();
+    return `${all}${isYesNo(before) || ASKS.test(before) ? '?' : ''} ${line}`;
+  });
+
 export interface AskedQuestion {
   text: string;
   topic: HoraryTopicId;
@@ -80,7 +88,7 @@ export const MAX_QUESTIONS = 3;
  * the house of its own subject, so nobody is sent back to ask again.
  */
 export function readQuestions(typed: string, chosen?: HoraryTopicId): ParsedQuestions {
-  const whole = typed.replace(/\s+/g, ' ').trim();
+  const whole = joinLines(typed).replace(/\s+/g, ' ').trim();
   const lower = whole.toLocaleLowerCase('tr-TR');
   const refusal = redirectFor(whole) ?? NOT_FOR_HORARY.find(([words]) => words.test(lower))?.[1];
   if (refusal) return { problem: refusal };

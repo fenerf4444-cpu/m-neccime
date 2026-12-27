@@ -30,8 +30,8 @@ const Answer: React.FC<{ report: HoraryReport; many: boolean; first?: HoraryRepo
       <Lead kicker={many ? `${report.topicLabel} · “${report.question}”` : `“${report.question}”`} title={report.headline}>
         <strong className="text-[#FFF8E3]">Kısaca: </strong>{report.plain}
       </Lead>
-      <div className="border-l-2 border-[#6EE7B7] pl-5 space-y-1">
-        <p className="text-sm font-semibold text-[#6EE7B7]">Ne yapabilirsin?</p>
+      <div className="border-l-2 border-[#7FD6CB] pl-5 space-y-1">
+        <p className="text-sm font-semibold text-[#7FD6CB]">Ne yapabilirsin?</p>
         <p className="font-retro text-xl leading-snug text-[#FFF8E3] max-w-prose">{report.step}</p>
       </div>
       <BalanceBars rows={[{ label: 'Haritanın dengesi', word: LEAN[report.lean], support: report.support, effort: report.effort }]} />
@@ -145,7 +145,7 @@ export const HoraryModule: React.FC<ModuleProps> = ({ input, dossier, actions })
             <p className="text-sm font-semibold text-[#D8D2C2]">{!topic && guessed ? 'Konuyu yazdığından anladım. Yanlışsa değiştir.' : 'Soru ne hakkında?'}</p>
             <Chips label="Soru konusu" items={HORARY_TOPICS} value={guessed} onPick={setTopic} />
           </div>
-          {problem && <p role="alert" className="text-[15px] leading-relaxed text-[#FDA4AF] max-w-prose">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] leading-relaxed text-[#F0B088] max-w-prose">{problem}</p>}
           <PlacePicker label="Şu an neredesin?" value={place} onChange={setPlace} />
           <button type="submit" className={PRIMARY}>Haritayı aç</button>
           <Note>Düğmeye bastığın an ve yazdığın yer haritaya kaydolur. Cevap arşivine eklenir.</Note>

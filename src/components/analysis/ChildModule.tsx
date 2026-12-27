@@ -31,7 +31,7 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 w-5 h-5 shrink-0 accent-[#D4AF37]" />
             Bu çocuğun annesi, babası ya da yasal velisiyim.
           </label>
-          {problem && <p role="alert" className="text-[15px] text-[#FDA4AF]">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] text-[#F0B088]">{problem}</p>}
           <button type="submit" className={PRIMARY}>Haritasını aç</button>
           <Note>Hesap bu cihazda yapılır. Bilgiler kaydedilmez, yapay zekâya gönderilmez, bu sayfadan çıkınca silinir.</Note>
         </form>
@@ -61,8 +61,8 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
       {report.sections.map((s) => (
         <Section key={s.id} title={s.title}>
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{s.text}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#6EE7B7]">Bunu dene: </strong>{s.tryThis}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#FDA4AF]">Bundan kaçın: </strong>{s.avoid}</p>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#7FD6CB]">Bunu dene: </strong>{s.tryThis}</p>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#F0B088]">Bundan kaçın: </strong>{s.avoid}</p>
           <p className="text-[13px] text-[#9AA2A5]">{s.basis}</p>
         </Section>
       ))}
