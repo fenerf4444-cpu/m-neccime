@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { TarotCard } from '../types';
-import { getTarotCardImageFileName } from '../services/tarotEngine';
+import { getTarotCardImageUrl } from '../services/tarotEngine';
 import collageSunImg from '../assets/optimized/collage_sun_tarot.webp';
 import collageMoonImg from '../assets/optimized/collage_moon_tarot.webp';
 import collageLoversImg from '../assets/optimized/collage_destiny_lovers.webp';
@@ -182,8 +182,7 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
     );
   }
 
-  const fileName = getTarotCardImageFileName(card);
-  const imageUrl = `/tarot/${fileName.replace(/\.\w+$/, '')}.webp`;
+  const imageUrl = getTarotCardImageUrl(card);
   const collageArtwork = getCollageArtForCard(card);
   const glyph = getSuitGlyph(card);
   const numeral = getCardLabelNumeral(card);
@@ -222,12 +221,12 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
 
         {(imgFailed || !imgLoaded) && (
           <div className="absolute inset-0 z-10 flex flex-col justify-between p-1.5 bg-gradient-to-t from-[#060A0E]/90 via-transparent to-[#060A0E]/60">
-            <div className="flex items-center justify-between text-[8px] font-retro font-bold text-[#F2D680] px-1">
+            <div className="flex items-center justify-between text-[13px] font-retro font-bold text-[#F2D680] px-1">
               <span>{numeral}</span>
               <span>{glyph}</span>
             </div>
             <div className="text-center bg-[#060A0E]/82 rounded px-1 py-0.5 border border-[#D4AF37]/40">
-              <span className="font-retro italic text-[8.5px] font-bold text-[#F4EFE0] block truncate">
+              <span className="font-retro text-[8.5px] font-bold text-[#F4EFE0] block truncate">
                 {card.nameTr}
               </span>
             </div>
@@ -236,9 +235,9 @@ export const TarotCardVisual: React.FC<TarotCardVisualProps> = ({
       </div>
 
       {size !== 'xs' && (
-        <div className="pt-1 px-0.5 flex items-center justify-between gap-1 text-[8px] font-semibold text-[#F4EFE0] leading-none">
+        <div className="pt-1 px-0.5 flex items-center justify-between gap-1 text-[13px] font-semibold text-[#F4EFE0] leading-none">
           <span className="font-mono text-[#D4AF37] shrink-0">{numeral}</span>
-          <span className="font-retro italic truncate text-right">{card.nameTr}</span>
+          <span className="font-retro truncate text-right">{card.nameTr}</span>
         </div>
       )}
     </div>

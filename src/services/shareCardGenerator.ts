@@ -1,9 +1,26 @@
 import type { FortuneDossier, PlanetId } from '../types';
 import { SITE_LABEL, SITE_URL } from '../config/site';
+import skyImage from '../assets/sky/share-sky.webp';
+import { LIFE_SPAN, lifeArcPoint, type MonthStar } from './analysis/yearSky';
 import { ZODIAC_SIGNS } from './astronomyEngine';
 
 export type ShareCardKind = 'mirror' | 'daily_card' | 'celebrity_twin' | 'synastry' | 'analysis';
 export type ShareCardFormat = 'story' | 'post' | 'square';
+
+/** What the picture shows. Every value is the calculated one; a scene only gives it a shape. */
+export type ShareScene =
+  | { type: 'year'; stars: MonthStar[] }
+  | { type: 'life'; age: number; points: { age: number; lead: boolean }[] }
+  | { type: 'pair'; strong: ScenePlanet; heavy?: ScenePlanet }
+  | { type: 'compass'; lean: 'for' | 'mixed' | 'against' }
+  | { type: 'card'; image: string; isReversed: boolean };
+
+interface ScenePlanet {
+  label: string;
+  note: string;
+  /** Sets the size next to the other one. */
+  weight: number;
+}
 
 export interface ShareCardPayload {
   kind: ShareCardKind;
@@ -13,10 +30,9 @@ export interface ShareCardPayload {
   badgeText?: string;
   footerNote?: string;
   accentColor?: string;
-  /** Draws this person's own chart wheel in place of the eye. */
+  /** Draws this person's own chart wheel when there is no scene. */
   sigil?: FortuneDossier;
-  /** Up to three subjects with what helps and what asks for effort. */
-  bars?: { label: string; support: number; effort: number }[];
+  scene?: ShareScene;
 }
 
 /** The text that goes with the picture. The link stays clickable where the picture's is not. */
@@ -30,35 +46,44 @@ export function buildShareText(payload: ShareCardPayload): string {
   ].filter(Boolean).join('\n\n');
 }
 
-function wrapLines(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  maxWidth: number,
-  maxLines: number
-): string[] {
-  const words = text.replace(/\s+/g, ' ').trim().split(' ');
+function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
   const lines: string[] = [];
   let current = '';
-
-  for (const word of words) {
+  for (const word of text.replace(/\s+/g, ' ').trim().split(' ')) {
     const test = current ? `${current} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth) {
-      current = test;
-    } else {
-      if (current) lines.push(current);
+    if (current && ctx.measureText(test).width > maxWidth) {
+      lines.push(current);
       current = word;
-      if (lines.length === maxLines - 1) break;
+    } else {
+      current = test;
     }
   }
-  if (current) lines.push(current);
+  return current ? [...lines, current] : lines;
+}
 
-  if (lines.length === maxLines && words.length > 0) {
-    const consumed = lines.join(' ').length;
-    if (consumed < text.length - 1) {
-      lines[maxLines - 1] = lines[maxLines - 1].replace(/[.,;:\s]*$/, '') + '…';
-    }
+/** Lines of about the same length, so a heading never leaves one short word alone. */
+function wrapBalanced(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+  const lines = wrapLines(ctx, text, maxWidth);
+  let best = lines;
+  for (let width = maxWidth - 20; lines.length > 1 && width > maxWidth * 0.45; width -= 20) {
+    const tighter = wrapLines(ctx, text, width);
+    if (tighter.length > lines.length || tighter.some((l) => ctx.measureText(l).width > maxWidth)) break;
+    best = tighter;
   }
-  return lines;
+  return best;
+}
+
+/** A picture is read in a glance: only whole sentences that fit are kept, never a cut one. */
+function fitSentences(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+  const sentences = text.replace(/\s+/g, ' ').trim().match(/[^.!?]+(?:[.!?]+["”’]?|$)\s*/g) ?? [];
+  let kept = '';
+  for (const sentence of sentences) {
+    if (wrapLines(ctx, kept + sentence, maxWidth).length > maxLines) break;
+    kept += sentence;
+  }
+  if (kept) return wrapLines(ctx, kept, maxWidth);
+  const lines = wrapLines(ctx, text, maxWidth).slice(0, maxLines);
+  return lines.map((l, i) => (i === lines.length - 1 ? `${l.replace(/[.,;:\s]*$/, '')}…` : l));
 }
 
 function drawMysticEye(
@@ -119,17 +144,21 @@ function drawMysticEye(
 
 const SANS = '"Plus Jakarta Sans", system-ui, sans-serif';
 const SERIF = '"Fraunces", Georgia, serif';
-const SUPPORT = '#199e70';
-const EFFORT = '#e66767';
+const SUPPORT = '#2AA39A';
+const EFFORT = '#DB7F45';
+const GOLD = '#F2D680';
+const IVORY = '#FFF8E3';
+const WIDTH = 1080;
+const MARGIN = 84;
 
 /**
  * Where things go in each format. In a story the phone covers about 250 px at the top and
  * 340 px at the bottom, so everything that must be read, the link included, stays between.
  */
 const LAYOUT = {
-  story: { height: 1920, pad: 48, emblem: 330, wheel: 480, textTop: 520, wheelTextTop: 750, textBottom: 1455, link: 1560, scale: 1 },
-  post: { height: 1350, pad: 44, emblem: 160, wheel: 265, textTop: 320, wheelTextTop: 490, textBottom: 1180, link: 1268, scale: 0.86 },
-  square: { height: 1080, pad: 40, emblem: 130, wheel: 0, textTop: 270, wheelTextTop: 0, textBottom: 930, link: 1010, scale: 0.72 },
+  story: { height: 1920, sceneTop: 250, sceneBottom: 900, textBottom: 1440, link: 1540, scale: 1 },
+  post: { height: 1350, sceneTop: 70, sceneBottom: 610, textBottom: 1160, link: 1264, scale: 0.88 },
+  square: { height: 1080, sceneTop: 56, sceneBottom: 470, textBottom: 920, link: 1012, scale: 0.74 },
 } as const;
 
 const WHEEL_BODIES: PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
@@ -151,6 +180,10 @@ function drawWheel(ctx: CanvasRenderingContext2D, dossier: FortuneDossier, cx: n
   };
   ctx.save();
   ctx.strokeStyle = '#D4AF37';
+  ctx.fillStyle = '#060A14A6';
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
   for (const [radius, width] of [[r, 3], [r * 0.8, 1.5], [r * 0.56, 1]]) {
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -191,146 +224,363 @@ function drawWheel(ctx: CanvasRenderingContext2D, dossier: FortuneDossier, cx: n
   ctx.restore();
 }
 
-export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
-  const { height, pad, scale: base, ...place } = LAYOUT[format];
-  if (typeof document !== 'undefined' && 'fonts' in document) {
-    // A canvas does not wait for a font on its own and would fall back to another one.
-    await Promise.all([
-      document.fonts.load('600 40px "Fraunces"', payload.headline),
-      document.fonts.load('400 40px "Plus Jakarta Sans"', payload.body),
-      document.fonts.load('700 40px "Plus Jakarta Sans"', SITE_LABEL),
-    ]).catch(() => undefined);
-  }
+interface Box {
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+}
 
-  const width = 1080;
+function drawGlow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, strength = 1) {
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
+  glow.addColorStop(0, `${color}CC`);
+  glow.addColorStop(0.3, `${color}44`);
+  glow.addColorStop(1, `${color}00`);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = strength;
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.restore();
+}
+
+/** A bright star with the four rays a lens gives it. */
+function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, rays = false) {
+  drawGlow(ctx, x, y, r * 5, color, rays ? 1 : 0.6);
+  if (rays) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = `${color}B0`;
+    for (const [dx, dy] of [[r * 4.6, r * 0.2], [r * 0.2, r * 4.6]]) {
+      ctx.beginPath();
+      ctx.ellipse(x, y, dx, dy, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#FFFFFFD0';
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, color = IVORY, weight = 700) {
+  ctx.save();
+  ctx.font = `${weight} ${Math.round(size)}px ${SANS}`;
+  ctx.textAlign = 'center';
+  ctx.shadowColor = '#04070F';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = color;
+  const half = ctx.measureText(text).width / 2;
+  ctx.fillText(text, Math.min(WIDTH - 40 - half, Math.max(40 + half, x)), y);
+  ctx.restore();
+}
+
+/** Twelve months as a constellation: high stars are easy months, low ones ask for care. */
+function drawYear(ctx: CanvasRenderingContext2D, stars: MonthStar[], { cx, cy, w, h }: Box, scale: number) {
+  const x = (i: number) => cx - w / 2 + (w / 11) * i;
+  const y = (height: number) => cy - 18 * scale - height * (h * 0.25);
+  ctx.save();
+  ctx.strokeStyle = '#F4EFE040';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x(0) - 20, y(0));
+  ctx.lineTo(x(11) + 20, y(0));
+  ctx.stroke();
+  ctx.strokeStyle = `${GOLD}B0`;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  stars.forEach((s, i) => (i ? ctx.lineTo(x(i), y(s.height)) : ctx.moveTo(x(i), y(s.height))));
+  ctx.stroke();
+  ctx.restore();
+  stars.forEach((s, i) => {
+    const color = s.role === 'easiest' ? GOLD : s.height > 0 ? '#7FE0D4' : s.height < 0 ? '#F0A873' : '#C9CDD2';
+    drawStar(ctx, x(i), y(s.height), (s.role ? 16 : 10) * scale, color, Boolean(s.role));
+    label(ctx, s.label, x(i), cy + h / 2 - 6, 28, s.role ? IVORY : '#C9C3B4', s.role ? 700 : 500);
+    if (s.role) {
+      const up = s.height >= 0;
+      label(ctx, s.role === 'easiest' ? 'en rahat ayım' : 'dikkat ayım', x(i), y(s.height) + (up ? -86 : 108) * scale, 32);
+    }
+  });
+}
+
+/** A life as one day, with the sun where the person stands now. */
+function drawLife(ctx: CanvasRenderingContext2D, scene: Extract<ShareScene, { type: 'life' }>, { cx, cy, w, h }: Box, scale: number) {
+  const base = cy + h / 2 - 50 * scale;
+  const at = (age: number) => lifeArcPoint(age, cx, base, w / 2, h - 130 * scale);
+  const trace = (to: number, color: string, width: number) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= 80; i++) ctx.lineTo(...at((to * i) / 80));
+    ctx.stroke();
+  };
+  ctx.save();
+  trace(LIFE_SPAN, '#F4EFE050', 3);
+  trace(scene.age, GOLD, 6);
+  ctx.restore();
+  for (const p of scene.points) drawStar(ctx, ...at(p.age), (p.lead ? 14 : 5) * scale, p.lead ? '#7FE0D4' : '#D8D2C2');
+  drawGlow(ctx, ...at(scene.age), 150 * scale, GOLD, 0.7);
+  drawStar(ctx, ...at(scene.age), 20 * scale, GOLD, true);
+  label(ctx, `${Math.floor(scene.age)} yaşındayım`, cx, base - 60 * scale, 60 * scale);
+  label(ctx, 'doğum', at(0)[0] + 20, base + 48 * scale, 28, '#C9C3B4', 500);
+  label(ctx, `${LIFE_SPAN} yaş`, at(LIFE_SPAN)[0] - 20, base + 48 * scale, 28, '#C9C3B4', 500);
+}
+
+function drawPlanet(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, light: string, dark: string) {
+  drawGlow(ctx, x, y, r * 2.1, light, 0.6);
+  const body = ctx.createRadialGradient(x - r * 0.4, y - r * 0.45, r * 0.05, x, y, r);
+  body.addColorStop(0, '#FFF4DA');
+  body.addColorStop(0.3, light);
+  body.addColorStop(1, dark);
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+/** Two planets on one orbit: what carries the bond, and what asks for work. The bigger weighs more. */
+function drawPair(ctx: CanvasRenderingContext2D, scene: Extract<ShareScene, { type: 'pair' }>, { cx, cy, w, h }: Box, scale: number) {
+  const y = cy - 46 * scale;
+  ctx.save();
+  ctx.strokeStyle = `${GOLD}70`;
+  ctx.lineWidth = 2.5;
+  for (const [tilt, squeeze] of [[-0.16, 0.3], [0.16, 0.3]]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, y, w * 0.47, h * squeeze, tilt, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  const top = Math.max(0.01, scene.strong.weight, scene.heavy?.weight ?? 0);
+  // Area, not width, grows with the weight, as the eye reads it.
+  const size = (weight: number) => h * 0.23 * Math.max(0.42, Math.sqrt(weight / top));
+  const planets = [
+    { ...scene.strong, x: scene.heavy ? cx - w * 0.26 : cx, colors: ['#7FE0D4', '#0F4B4A'] },
+    ...(scene.heavy ? [{ ...scene.heavy, x: cx + w * 0.26, colors: ['#F0A873', '#6E2F16'] }] : []),
+  ];
+  for (const p of planets) {
+    drawPlanet(ctx, p.x, y, size(p.weight), p.colors[0], p.colors[1]);
+    label(ctx, p.label, p.x, cy + h / 2 - 44 * scale, 36 * Math.max(0.86, scale));
+    label(ctx, p.note, p.x, cy + h / 2 - 2, 28, '#C9C3B4', 500);
+  }
+}
+
+/** The needle leans the way the signs of the question chart lean. */
+function drawCompass(ctx: CanvasRenderingContext2D, lean: 'for' | 'mixed' | 'against', { cx, cy, h }: Box, scale: number) {
+  const r = h * 0.4;
+  const top = cy + 20 * scale;
+  const angle = { against: -Math.PI / 4, mixed: 0, for: Math.PI / 4 }[lean];
+  ctx.save();
+  ctx.translate(cx, top);
+  ctx.fillStyle = '#060A14B0';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#D4AF37';
+  for (const [radius, width] of [[r, 5], [r * 0.9, 1.5]]) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const inner = i % 6 === 0 ? 0.78 : 0.85;
+    ctx.lineWidth = i % 6 === 0 ? 4 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(Math.sin(a) * r * inner, -Math.cos(a) * r * inner);
+    ctx.lineTo(Math.sin(a) * r * 0.9, -Math.cos(a) * r * 0.9);
+    ctx.stroke();
+  }
+  ctx.rotate(angle);
+  for (const [tip, color] of [[-0.74, GOLD], [0.6, '#5B6472']] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, r * tip);
+    ctx.lineTo(r * 0.09, 0);
+    ctx.lineTo(-r * 0.09, 0);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+  drawStar(ctx, cx + Math.sin(angle) * r * 0.74, top - Math.cos(angle) * r * 0.74, 9, GOLD, true);
+  ctx.fillStyle = IVORY;
+  ctx.beginPath();
+  ctx.arc(cx, top, r * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  const words = [['against', 'zor', -1], ['mixed', 'belirsiz', 0], ['for', 'açık', 1]] as const;
+  for (const [id, word, side] of words) {
+    label(ctx, word, cx + side * (r + 96 * scale), side === 0 ? top - r - 26 * scale : top - r * 0.62, id === lean ? 40 : 30, id === lean ? GOLD : '#C9C3B4', id === lean ? 700 : 500);
+  }
+}
+
+function drawTarot(ctx: CanvasRenderingContext2D, art: HTMLImageElement, isReversed: boolean, { cx, cy, h }: Box) {
+  const height = h * 0.98;
+  const width = height * (art.naturalWidth / art.naturalHeight);
+  drawGlow(ctx, cx, cy, h * 0.85, GOLD, 0.55);
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.05);
+  ctx.shadowColor = '#000000D0';
+  ctx.shadowBlur = 60;
+  ctx.shadowOffsetY = 26;
+  ctx.fillStyle = '#D4AF37';
+  ctx.beginPath();
+  ctx.roundRect(-width / 2 - 9, -height / 2 - 9, width + 18, height + 18, 24);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.beginPath();
+  ctx.roundRect(-width / 2, -height / 2, width, height, 16);
+  ctx.clip();
+  if (isReversed) ctx.rotate(Math.PI);
+  ctx.drawImage(art, -width / 2, -height / 2, width, height);
+  ctx.restore();
+}
+
+/** An oval mirror that shows the sky the other way round. */
+function drawMirror(ctx: CanvasRenderingContext2D, sky: HTMLImageElement, { cx, cy, h }: Box) {
+  const [rx, ry] = [h * 0.34, h * 0.47];
+  drawGlow(ctx, cx, cy, h * 0.8, GOLD, 0.45);
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.clip();
+  ctx.translate(cx, cy);
+  ctx.scale(-1, 1);
+  ctx.drawImage(sky, 380, 60, 620, 860, -rx, -ry, rx * 2, ry * 2);
+  ctx.restore();
+  const frame = ctx.createLinearGradient(cx - rx, cy - ry, cx + rx, cy + ry);
+  for (const [stop, color] of [[0, '#FFF1C2'], [0.35, '#B98F25'], [0.6, '#F2D680'], [1, '#7A5A12']] as const) frame.addColorStop(stop, color);
+  ctx.strokeStyle = frame;
+  for (const [grow, width] of [[8, 16], [30, 3]]) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + grow, ry + grow, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+/** Two stars that travel together. */
+function drawTwins(ctx: CanvasRenderingContext2D, { cx, cy, w, h }: Box, accent: string) {
+  const [a, b] = [[cx - w * 0.2, cy + h * 0.12], [cx + w * 0.2, cy - h * 0.14]];
+  ctx.save();
+  ctx.strokeStyle = `${GOLD}90`;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(a[0], a[1]);
+  ctx.lineTo(b[0], b[1]);
+  ctx.stroke();
+  ctx.strokeStyle = `${GOLD}55`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, w * 0.36, h * 0.3, -0.35, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+  drawStar(ctx, a[0], a[1], 30, GOLD, true);
+  drawStar(ctx, b[0], b[1], 30, accent, true);
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error(`Görsel yüklenemedi: ${src}`));
+    image.src = src;
+  });
+}
+
+export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
+  const { height, sceneTop, sceneBottom, textBottom, link, scale: base } = LAYOUT[format];
+  const { scene, kind } = payload;
+  // A canvas does not wait for a font on its own and would fall back to another one.
+  const fonts = [['600 40px "Fraunces"', payload.headline], ['500 40px "Plus Jakarta Sans"', payload.body], ['700 40px "Plus Jakarta Sans"', SITE_LABEL]];
+  const [sky, art] = await Promise.all([
+    loadImage(skyImage).catch(() => null),
+    scene?.type === 'card' ? loadImage(scene.image).catch(() => null) : null,
+    ...fonts.map(([font, text]) => document.fonts.load(font, text).catch(() => undefined)),
+  ] as const);
+
   const canvas = document.createElement('canvas');
-  canvas.width = width;
+  canvas.width = WIDTH;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Kart görseli oluşturulamadı.');
-  const accent =
-    payload.accentColor ?? (payload.kind === 'synastry' ? '#FB7185' : payload.kind === 'mirror' ? '#F2D680' : '#10B981');
+  const accent = payload.accentColor ?? (kind === 'synastry' ? '#FB7185' : GOLD);
 
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#071216');
-  bg.addColorStop(0.5, '#060A0E');
-  bg.addColorStop(1, '#09101C');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-  const glow = ctx.createRadialGradient(width / 2, place.emblem, 40, width / 2, place.emblem, width * 0.75);
-  glow.addColorStop(0, `${accent}30`);
-  glow.addColorStop(0.55, '#D4AF3714');
-  glow.addColorStop(1, 'transparent');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#060A14';
+  ctx.fillRect(0, 0, WIDTH, height);
+  // The sky of the app, with the horizon always in the picture.
+  if (sky) ctx.drawImage(sky, 0, height - 1920, WIDTH, 1920);
+  const shade = ctx.createLinearGradient(0, 0, 0, height);
+  const from = sceneBottom / height;
+  shade.addColorStop(0, '#060A1459');
+  shade.addColorStop(from * 0.6, '#060A1440');
+  shade.addColorStop(from, '#060A14A8');
+  shade.addColorStop(textBottom / height, '#060A14C4');
+  shade.addColorStop(1, '#060A1480');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, WIDTH, height);
 
-  // The same star dust on every picture.
-  ctx.fillStyle = '#F4EFE0';
-  let seed = 4219;
-  const nextRand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < height / 17; i++) {
-    ctx.beginPath();
-    ctx.arc(nextRand() * width, nextRand() * height, nextRand() * 2.1 + 0.5, 0, Math.PI * 2);
-    ctx.globalAlpha = nextRand() * 0.4 + 0.1;
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = '#D4AF3766';
-  ctx.lineWidth = 2.5;
-  ctx.strokeRect(pad, pad, width - pad * 2, height - pad * 2);
+  const box: Box = { cx: WIDTH / 2, cy: (sceneTop + sceneBottom) / 2, w: WIDTH - 2 * MARGIN - 20, h: sceneBottom - sceneTop };
+  if (scene?.type === 'year') drawYear(ctx, scene.stars, box, base);
+  else if (scene?.type === 'life') drawLife(ctx, scene, box, base);
+  else if (scene?.type === 'pair') drawPair(ctx, scene, box, base);
+  else if (scene?.type === 'compass') drawCompass(ctx, scene.lean, box, base);
+  else if (scene?.type === 'card' && art) drawTarot(ctx, art, scene.isReversed, box);
+  else if (kind === 'mirror' && sky) drawMirror(ctx, sky, box);
+  else if (kind === 'celebrity_twin' || kind === 'synastry') drawTwins(ctx, box, accent === GOLD ? '#9AD5F0' : accent);
+  else if (payload.sigil) drawWheel(ctx, payload.sigil, box.cx, box.cy, box.h * 0.46);
+  else drawMysticEye(ctx, box.cx, box.cy, 3.4 * base, SUPPORT);
 
-  const wheel = payload.sigil && place.wheel > 0;
-  if (wheel) drawWheel(ctx, payload.sigil!, width / 2, place.wheel, format === 'story' ? 235 : 190);
-  else drawMysticEye(ctx, width / 2, place.emblem, 1.6 * base, accent);
-
-  const areaTop = wheel ? place.wheelTextTop : place.textTop;
-  const areaHeight = place.textBottom - areaTop;
-  const textWidth = width - 2 * (pad + 72);
-  const bars = payload.bars?.slice(0, 3) ?? [];
-  const barTop = Math.max(0.01, ...bars.flatMap((b) => [b.support, b.effort]));
-
+  const textWidth = WIDTH - 2 * MARGIN;
   /** Lays the text out at one size; draws only when asked, so the best size is found first. */
   const compose = (scale: number, startY: number | null): number => {
     let y = startY ?? 0;
-    const draw = startY !== null;
-    const text = (content: string, size: number, font: string, color: string, maxLines: number, leading: number) => {
-      ctx.font = `${font.replace('%', String(Math.round(size * scale)))}`;
+    const write = (text: string, size: number, font: string, color: string, leading: number, maxLines?: number) => {
+      ctx.font = font.replace('%', String(Math.round(size * scale)));
       ctx.fillStyle = color;
-      ctx.textAlign = 'center';
-      for (const row of wrapLines(ctx, content, textWidth, maxLines)) {
+      ctx.textAlign = 'left';
+      for (const row of maxLines ? fitSentences(ctx, text, textWidth, maxLines) : wrapBalanced(ctx, text, textWidth)) {
         y += size * scale * leading;
-        if (draw) ctx.fillText(row, width / 2, y);
+        if (startY !== null) ctx.fillText(row, MARGIN, y);
       }
     };
-    text(payload.kicker, 34, `600 %px ${SANS}`, '#B9B2A0', 2, 1.3);
+    write(payload.kicker, 34, `600 %px ${SANS}`, '#D8D2C2', 1.3);
     if (payload.badgeText) {
-      y += 24 * scale;
-      text(payload.badgeText, 84, `600 %px ${SERIF}`, accent, 1, 1.1);
+      y += 14 * scale;
+      write(payload.badgeText, 92, `600 %px ${SERIF}`, accent, 1.1);
     }
-    y += 22 * scale;
-    text(payload.headline, 76, `600 %px ${SERIF}`, '#FFF8E3', 4, 1.16);
-    y += 34 * scale;
-    text(payload.body, 41, `400 %px ${SANS}`, '#EDE7D8', 9, 1.45);
-    if (bars.length > 0) {
-      y += 34 * scale;
-      const middle = width / 2;
-      const reach = textWidth / 2 - 10;
-      for (const b of bars) {
-        y += 46 * scale;
-        if (draw) {
-          ctx.font = `600 ${Math.round(31 * scale)}px ${SANS}`;
-          ctx.fillStyle = '#FFF8E3';
-          ctx.fillText(b.label, middle, y);
-          for (const [value, side, color] of [[b.effort, -1, EFFORT], [b.support, 1, SUPPORT]] as const) {
-            const length = (value / barTop) * reach;
-            ctx.fillStyle = color;
-            ctx.beginPath();
-            ctx.roundRect(side < 0 ? middle - 1.5 - length : middle + 1.5, y + 14 * scale, length, 14 * scale, side < 0 ? [6, 0, 0, 6] : [0, 6, 6, 0]);
-            ctx.fill();
-          }
-        }
-        y += 34 * scale;
-      }
-      y += 44 * scale;
-      if (draw) {
-        ctx.font = `600 ${Math.round(27 * scale)}px ${SANS}`;
-        for (const [label, side, color] of [['dikkat', -1, EFFORT], ['kolay', 1, SUPPORT]] as const) {
-          const center = middle + side * reach * 0.5;
-          const half = ctx.measureText(label).width / 2;
-          ctx.fillStyle = color;
-          ctx.fillRect(center - half - 30, y - 18 * scale, 18 * scale, 18 * scale);
-          ctx.fillStyle = '#D8D2C2';
-          ctx.fillText(label, center, y);
-        }
-      }
-    }
+    y += 12 * scale;
+    write(payload.headline, 100, `600 %px ${SERIF}`, IVORY, 1.08);
+    y += 26 * scale;
+    write(payload.body, 42, `500 %px ${SANS}`, '#EDE7D8', 1.42, 3);
     if (payload.footerNote) {
-      y += 30 * scale;
-      text(payload.footerNote, 32, `600 %px ${SANS}`, '#F2D680', 2, 1.35);
+      y += 18 * scale;
+      write(payload.footerNote, 34, `700 %px ${SANS}`, GOLD, 1.4);
     }
     return y - (startY ?? 0);
   };
+  const areaTop = sceneBottom + 26 * base;
+  let scale: number = base;
+  while (scale > 0.4 && compose(scale, null) > textBottom - areaTop) scale -= 0.03;
+  compose(scale, areaTop);
 
-  let scale = base;
-  while (scale > 0.45 && compose(scale, null) > areaHeight) scale -= 0.03;
-  compose(scale, areaTop + Math.max(0, (areaHeight - compose(scale, null)) / 2));
-
-  // The address is the one thing a viewer can act on, so it is set as large as a heading.
-  ctx.textAlign = 'center';
-  ctx.strokeStyle = '#D4AF3780';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(width / 2 - 90, place.link - 62 * base);
-  ctx.lineTo(width / 2 + 90, place.link - 62 * base);
-  ctx.stroke();
-  ctx.fillStyle = '#F2D680';
-  ctx.font = `700 ${Math.round(48 * base)}px ${SANS}`;
-  ctx.fillText(SITE_LABEL, width / 2, place.link);
+  // The address is the one thing a viewer can act on.
+  ctx.fillStyle = '#D4AF3780';
+  ctx.fillRect(MARGIN, link - 72 * base, textWidth, 2);
+  drawMysticEye(ctx, MARGIN + 42 * base, link - 12 * base, 0.7 * base, SUPPORT);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = GOLD;
+  ctx.font = `700 ${Math.round(46 * base)}px ${SANS}`;
+  ctx.fillText(SITE_LABEL, MARGIN + 104 * base, link + 4 * base);
 
   return new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('PNG çıktısı üretilemedi.'))), 'image/png');
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Görsel çıktısı üretilemedi.'))), 'image/jpeg', 0.93);
   });
 }

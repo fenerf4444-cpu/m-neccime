@@ -20,7 +20,7 @@ export const OfflineIndicator: React.FC = () => {
   if (isOnline) return null;
 
   return (
-    <div className="fixed bottom-16 lg:bottom-4 left-3 z-50 flex items-center gap-2 rounded-xl bg-[#0D1A18] border border-[#F59E0B]/55 px-3 py-1.5 text-[11px] font-semibold text-[#FDE68A] shadow-xl">
+    <div className="fixed bottom-16 lg:bottom-4 left-3 z-50 flex items-center gap-2 rounded-xl bg-[#0D1A18] border border-[#F59E0B]/55 px-3 py-1.5 text-[13px] font-semibold text-[#FDE68A] shadow-xl">
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span>Çevrimdışı mod — Kayıtlı veriler kullanılıyor</span>
     </div>

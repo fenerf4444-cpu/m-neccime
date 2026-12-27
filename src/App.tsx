@@ -105,7 +105,7 @@ import {
   watchAccount,
 } from './services/cloudClient';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
-import { StarfieldCanvas } from './components/StarfieldCanvas';
+import { SkyBackdrop } from './components/SkyBackdrop';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
 import { ChartReveal } from './components/ChartReveal';
@@ -1252,16 +1252,10 @@ export const App: React.FC = () => {
       className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip"
       style={{ '--accent': accent } as React.CSSProperties}
     >
-      <StarfieldCanvas />
+      <SkyBackdrop />
       <AnimatePresence>
         {isRevealing && <ChartReveal dossier={dossier} onDone={endReveal} />}
       </AnimatePresence>
-
-      {/* Subtle Midnight Emerald, Indigo & Amber Cosmic Glows */}
-      <div
-        className="pointer-events-none fixed inset-x-0 top-0 h-[420px] z-0 bg-[radial-gradient(ellipse_70%_60%_at_20%_0%,rgba(16,185,129,0.14),transparent_65%),radial-gradient(ellipse_65%_55%_at_80%_0%,rgba(99,102,241,0.16),transparent_62%)]"
-        aria-hidden="true"
-      />
 
       <div className="relative z-10 flex flex-col min-h-screen">
         <OfflineIndicator />
@@ -1291,7 +1285,7 @@ export const App: React.FC = () => {
         <main
           className={`flex-1 max-w-7xl w-full mx-auto ${
             hasStartedReading
-              ? 'px-0 sm:px-5 lg:px-8 py-0 sm:py-3 lg:py-4 pb-[54px] lg:pb-8'
+              ? 'px-0 sm:px-5 lg:px-8 py-0 sm:py-3 lg:py-4 pb-[calc(60px+env(safe-area-inset-bottom))] lg:pb-8'
               : 'px-3 sm:px-6 lg:px-8 py-3 sm:py-6'
           }`}
         >

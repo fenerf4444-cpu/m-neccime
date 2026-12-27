@@ -79,7 +79,7 @@ export const HoraryModule: React.FC<ModuleProps> = ({ input, actions }) => {
         <ShareButton
           onClick={() =>
             // The question itself is private; only the leaning goes on the picture.
-            actions.onShare({ kind: 'analysis', kicker: `Soru haritam · ${report.topicLabel}`, headline: report.headline, body: report.plain, footerNote: report.askedAtLocal })
+            actions.onShare({ kind: 'analysis', kicker: `Soru haritam · ${report.topicLabel}`, headline: report.headline, body: report.plain, footerNote: report.askedAtLocal, scene: { type: 'compass', lean: report.lean } })
           }
         />
         <button type="button" onClick={() => { setReport(null); setQuestion(''); }} className="min-h-11 px-4 text-sm font-semibold text-[#F2D680] cursor-pointer">Yeni soru</button>

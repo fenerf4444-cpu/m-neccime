@@ -140,7 +140,7 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
             <Compass className="w-4 h-4 text-[#D4A359]" />
             <span>{titleOverride || 'Batı Doğum Çarkı & Usturlap'}</span>
           </h2>
-          <p className="text-xs text-slate-400 font-mono mt-0.5">
+          <p className="text-[13px] text-slate-400 font-mono mt-0.5">
             ASC {chart.ascendant.sign.nameTr} {chart.ascendant.degreeInSign}°{String(chart.ascendant.minutes).padStart(2, '0')}′ · MC {chart.midheaven.sign.nameTr} {chart.midheaven.degreeInSign}°{String(chart.midheaven.minutes).padStart(2, '0')}′
           </p>
         </div>
@@ -150,7 +150,7 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
             <button
               type="button"
               onClick={() => setShowOuterRing((prev) => !prev)}
-              className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg border text-[13px] font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
                 showOuterRing
                   ? 'border-[#38BDF8] bg-[#38BDF8]/10 text-sky-300'
                   : 'border-[#1E2638] bg-[#07090E] text-slate-400 hover:text-slate-200'
@@ -162,7 +162,7 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
           )}
 
           {/* Aspect Filter Segmented Control */}
-          <div className="flex items-center gap-1 p-1 bg-[#07090E] border border-[#1E2638] rounded-lg text-xs">
+          <div className="flex items-center gap-1 p-1 bg-[#07090E] border border-[#1E2638] rounded-lg text-[13px]">
             {[
               { id: 'all', label: 'Tümü' },
               { id: 'Uyumlu', label: 'Uyumlu' },
@@ -188,7 +188,7 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
       {/* Interactive Astrolabe Stage with Crosshair Probe HUD */}
       <div className="relative w-full max-w-[560px] mx-auto aspect-square">
         {probeInfo && (
-          <div className="pointer-events-none absolute top-1 left-1 z-10 bg-[#07090E]/90 border border-[#1E2638] rounded px-2 py-1 text-[10px] font-mono text-slate-300">
+          <div className="pointer-events-none absolute top-1 left-1 z-10 bg-[#07090E]/90 border border-[#1E2638] rounded px-2 py-1 text-[13px] font-mono text-slate-300">
             λ {probeInfo.lon.toFixed(1)}° · {probeInfo.sign.symbol} {probeInfo.deg}°{String(probeInfo.min).padStart(2, '0')}′ {probeInfo.sign.nameTr}
           </div>
         )}
@@ -500,7 +500,7 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
 
       {/* Selected Planet Inspector */}
       {selectedPlanet ? (
-        <div className="mt-3 pt-3 border-t border-[#1E2638] flex items-start justify-between gap-4 text-xs">
+        <div className="mt-3 pt-3 border-t border-[#1E2638] flex items-start justify-between gap-4 text-[13px]">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className={`text-base font-bold ${selectedSource === 'outer' ? 'text-sky-300' : 'text-[#E5B869]'}`}>
@@ -532,13 +532,13 @@ export const WesternChartSvg: React.FC<WesternChartSvgProps> = ({
           </button>
         </div>
       ) : (
-        <p className="mt-3 pt-3 border-t border-[#1E2638] text-xs text-slate-500 text-center">
+        <p className="mt-3 pt-3 border-t border-[#1E2638] text-[13px] text-slate-500 text-center">
           Açılarını ve detaylarını izole etmek için çark üzerindeki herhangi bir gezegene tıklayın; imleci gezdirerek ekliptik boylamını okuyun.
         </p>
       )}
 
       {/* Clean Line Legend */}
-      <div className="mt-3 pt-2.5 border-t border-[#1E2638] flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] font-mono text-slate-400">
+      <div className="mt-3 pt-2.5 border-t border-[#1E2638] flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[13px] font-mono text-slate-400">
         <span className="text-[#38BDF8]">― Üçgen (120°)</span>
         <span className="text-[#34D399]">― Sekstil (60°)</span>
         <span className="text-[#D4A359]">― Kavuşum (0°)</span>

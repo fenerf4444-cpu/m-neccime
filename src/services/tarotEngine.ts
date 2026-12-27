@@ -43,6 +43,10 @@ export function getTarotCardImageFileName(card: TarotCard): string {
   return `${suitPrefix}${numStr}.jpg`;
 }
 
+export function getTarotCardImageUrl(card: TarotCard): string {
+  return `/tarot/${getTarotCardImageFileName(card).replace(/\.\w+$/, '')}.webp`;
+}
+
 export const TAROT_SPREADS: TarotSpreadConfig[] = [
   {
     id: 'single',

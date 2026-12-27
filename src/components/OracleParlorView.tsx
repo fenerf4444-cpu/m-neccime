@@ -51,7 +51,7 @@ const SystemsHubView = lazy(() =>
 );
 
 const TabLoadingFallback: React.FC = () => (
-  <div className="glass-panel sm:rounded-2xl p-8 flex items-center justify-center gap-2.5 text-xs text-[#F2D680]">
+  <div className="glass-panel sm:rounded-2xl p-8 flex items-center justify-center gap-2.5 text-[13px] text-[#F2D680]">
     <Loader2 className="w-4 h-4 animate-spin" />
     <span>Yükleniyor...</span>
   </div>
@@ -113,7 +113,7 @@ import {
 interface OracleParlorViewProps {
   todayProps: Omit<
     TodayViewProps,
-    'dossier' | 'records' | 'onAsk' | 'onOpenChat' | 'nextQuestion' | 'onAnswerLife' | 'onSkipLife'
+    'dossier' | 'records' | 'onAsk' | 'onOpenChat' | 'onShare' | 'nextQuestion' | 'onAnswerLife' | 'onSkipLife'
   >;
   /** What to ask the person next, given what they just asked about. */
   nextQuestion: (about?: string) => LifeQuestion | null;
@@ -552,7 +552,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
     <div className="glass-panel rounded-2xl divide-y divide-[#D4AF37]/12 overflow-hidden">
       <section className="p-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold text-[#F2D680]">
+          <span className="text-[13px] font-semibold text-[#F2D680]">
             Bu Yıl Açılan Ana Kapı
           </span>
           <button
@@ -566,18 +566,18 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 'future'
               );
             }}
-            className="text-[11px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
+            className="text-[13px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
           >
             <span>Sor</span>
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
-        <p className="text-xs text-[#E5DFD0] leading-relaxed">{yearDoorPlain}</p>
+        <p className="text-[13px] text-[#E5DFD0] leading-relaxed">{yearDoorPlain}</p>
       </section>
 
       <section className="p-4 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-retro italic text-sm font-bold text-[#F4EFE0] truncate">
+          <span className="font-retro text-sm font-bold text-[#F4EFE0] truncate">
             {dossier.numerologyArchetype}
           </span>
           <button
@@ -587,14 +587,14 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               onChangeTab('chat');
               onResetSession();
             }}
-            className="text-[11px] text-[#9AA2A5] hover:text-[#F2D680] flex items-center gap-1 cursor-pointer"
+            className="text-[13px] text-[#9AA2A5] hover:text-[#F2D680] flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Tazele</span>
           </button>
         </div>
 
-        <dl className="grid grid-cols-3 gap-2 py-2 border-y border-[#D4AF37]/12 text-[11px]">
+        <dl className="grid grid-cols-3 gap-2 py-2 border-y border-[#D4AF37]/12 text-[13px]">
           <div>
             <dt className="text-[#8F9699]">Güneş</dt>
             <dd className="font-semibold text-[#F4EFE0] truncate">{dossier.sunSignTr}</dd>
@@ -611,11 +611,11 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           </div>
         </dl>
 
-        <p className="text-xs text-[#B9B2A0] leading-relaxed">
+        <p className="text-[13px] text-[#B9B2A0] leading-relaxed">
           {dossier.shadowWarnings[0] || dossier.numerologySummary}
         </p>
 
-        <div className="text-[11px] text-[#6EE7B7] font-medium flex flex-wrap gap-x-2">
+        <div className="text-[13px] text-[#6EE7B7] font-medium flex flex-wrap gap-x-2">
           <span>HD: {dossier.isTimeApproximate ? 'Belirsiz' : dossier.humanDesign.energyType}</span>
           <span>·</span>
           <span>Tip {dossier.enneagram.type}w{dossier.enneagram.wing}</span>
@@ -628,10 +628,10 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         <section className="p-4 space-y-2 bg-[#312E81]/18">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="text-[11px] font-semibold text-[#F2D680] block">
+              <span className="text-[13px] font-semibold text-[#F2D680] block">
                 Uyum · {activeSynastry.personAName} &amp; {activeSynastry.personBName}
               </span>
-              <h4 className="font-retro italic text-sm font-bold text-[#F4EFE0]">
+              <h4 className="font-retro text-sm font-bold text-[#F4EFE0]">
                 {activeSynastry.headline}
               </h4>
             </div>
@@ -665,7 +665,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               </button>
             </div>
           </div>
-          <p className="text-xs text-[#B9B2A0] leading-relaxed">{activeSynastry.chemistrySummary}</p>
+          <p className="text-[13px] text-[#B9B2A0] leading-relaxed">{activeSynastry.chemistrySummary}</p>
         </section>
       )}
     </div>
@@ -694,7 +694,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                   playAstrolabeTick('house');
                   onChangeTab(tab.id);
                 }}
-                className={`h-9 px-3 rounded-xl text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap border ${
+                className={`h-11 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-2 transition-colors cursor-pointer whitespace-nowrap border ${
                   isActive
                     ? 'bg-gradient-to-r from-[#D4AF37] to-[#B89226] text-[#060A0E] border-[#F2D680] shadow-[0_0_18px_-4px_rgba(212,175,55,0.6)]'
                     : 'bg-transparent border-transparent text-[#B9B2A0] hover:text-[#F4EFE0] hover:bg-[#D4AF37]/10'
@@ -711,7 +711,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 <span>{tab.desktopLabel}</span>
                 {badge && (
                   <span
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                    className={`px-1.5 py-0.5 rounded text-[13px] font-bold leading-none ${
                       isActive ? 'bg-[#060A0E] text-[#F2D680]' : 'bg-[#D4AF37]/20 text-[#F2D680]'
                     }`}
                   >
@@ -788,6 +788,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             onSendPrompt(question);
           }}
           onOpenChat={() => onChangeTab('chat')}
+          onShare={(payload) => onShareCard?.(payload)}
         />
       )}
 
@@ -975,12 +976,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           </aside>
 
           {/* Main Full-Height Dark Glass Chat Salon (NO top identity strip!) */}
-          <section className="lg:col-span-7 glass-panel sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-99px)] sm:h-[calc(100dvh-124px)] lg:h-auto lg:min-h-[700px] lg:max-h-[860px]">
+          <section className="lg:col-span-7 glass-panel sm:rounded-2xl overflow-hidden flex flex-col h-[calc(100dvh-116px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] sm:h-[calc(100dvh-140px)] lg:h-auto lg:min-h-[700px] lg:max-h-[860px]">
             {/* Compact Single-Row Salon Header */}
             <div className="border-b border-[#D4AF37]/16 bg-[#071016]/75 shrink-0">
-              <div className="px-2.5 sm:px-4 h-11 flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-7 h-7 rounded-full overflow-hidden border border-[#D4AF37]/75 shrink-0">
+              <div className="px-2.5 sm:px-4 h-15 flex items-center justify-between gap-1.5">
+                <div className="hidden sm:flex items-center gap-2 min-w-0">
+                  <div className="w-9 h-9 rounded-full overflow-hidden border border-[#D4AF37]/75 shrink-0">
                     <img
                       src={collageOracleMuseImg}
                       alt="Müneccime Zümrüt"
@@ -988,12 +989,12 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       className="w-full h-full object-cover object-top scale-125"
                     />
                   </div>
-                  <span className="font-retro italic text-sm font-semibold text-[#F4EFE0] truncate">
+                  <span className="font-retro text-sm font-semibold text-[#F4EFE0] truncate">
                     Müneccime
                   </span>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-1.5 flex-1 sm:flex-none [&>button]:flex-1 [&>button]:justify-center">
                   <button
                     type="button"
                     onClick={() => {
@@ -1003,13 +1004,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       setShowLoveDrawer(false);
                       setShowMobileBento((p) => !p);
                     }}
-                    className={`lg:hidden h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer ${
+                    className={`lg:hidden h-11 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 border cursor-pointer ${
                       showMobileBento
                         ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
                         : 'bg-[#0D171E] text-[#F2D680] border-[#D4AF37]/25'
                     }`}
                   >
-                    <LayoutGrid className="w-3 h-3" />
+                    <LayoutGrid className="w-4 h-4" />
                     <span>Özet</span>
                   </button>
 
@@ -1022,13 +1023,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       setShowLoveDrawer(false);
                       setShowMobileQuestions((prev) => !prev);
                     }}
-                    className={`lg:hidden h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer ${
+                    className={`lg:hidden h-11 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 border cursor-pointer ${
                       showMobileQuestions
                         ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
                         : 'bg-[#0D171E] text-[#F4EFE0] border-[#D4AF37]/20'
                     }`}
                   >
-                    <HelpCircle className="w-3 h-3" />
+                    <HelpCircle className="w-4 h-4" />
                     <span>Soru</span>
                   </button>
 
@@ -1036,13 +1037,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                     type="button"
                     disabled={isThinking}
                     onClick={openInlineLove}
-                    className={`h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
+                    className={`h-11 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
                       showLoveDrawer
                         ? 'bg-[#10B981] text-[#060A0E] border-[#6EE7B7]'
                         : 'bg-[#0D171E] text-[#F4EFE0] border-[#D4AF37]/20 hover:border-[#34D399]/55'
                     }`}
                   >
-                    <Heart className="w-3 h-3 text-[#FB7185]" />
+                    <Heart className="w-4 h-4 text-[#FB7185]" />
                     <span>Uyum</span>
                   </button>
 
@@ -1050,13 +1051,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                     type="button"
                     disabled={isThinking}
                     onClick={() => openInlineTarot(3)}
-                    className={`h-7 px-2 rounded-lg text-[10px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
+                    className={`h-11 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 border cursor-pointer disabled:opacity-45 ${
                       showCardDrawer
                         ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
                         : 'bg-[#0D171E] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37]/15'
                     }`}
                   >
-                    <Layers className="w-3 h-3" />
+                    <Layers className="w-4 h-4" />
                     <span>Tarot</span>
                   </button>
                 </div>
@@ -1112,7 +1113,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                           hapticTick();
                           setActiveQuestionCat(cat.id);
                         }}
-                        className={`h-7 px-2.5 rounded-md text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        className={`h-11 px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           isActive
                             ? 'bg-[#D4AF37] text-[#060A0E]'
                             : 'bg-[#0C161D] text-[#9AA2A5] hover:text-[#F4EFE0] border border-[#D4AF37]/14'
@@ -1135,7 +1136,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setShowMobileQuestions(false);
                         onSendPrompt(q.prompt, q.horizon);
                       }}
-                      className={`h-7 px-2.5 rounded-md text-[11px] font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
+                      className={`h-11 px-3.5 rounded-full text-[13px] font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
                         q.isPersonalized
                           ? 'bg-[#0F1E1C] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#060A0E]'
                           : 'bg-[#0A131A] text-[#B9B2A0] border-[#D4AF37]/14 hover:border-[#D4AF37]/40 hover:text-[#F4EFE0]'
@@ -1150,7 +1151,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
             {/* Due Reminder Alert Strip */}
             {dueReminders.length > 0 && (
-              <div className="px-3.5 py-2 bg-[#D4AF37]/12 border-b border-[#D4AF37]/25 flex items-center justify-between gap-2 text-xs shrink-0">
+              <div className="px-3.5 py-2 bg-[#D4AF37]/12 border-b border-[#D4AF37]/25 flex items-center justify-between gap-2 text-[13px] shrink-0">
                 <div className="flex items-center gap-2 min-w-0">
                   <BellRing className="w-3.5 h-3.5 text-[#F2D680] shrink-0" />
                   <span className="text-[#F4EFE0] truncate">
@@ -1160,7 +1161,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeTab('reminders')}
-                  className="h-7 px-2.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
+                  className="h-11 px-3.5 rounded-full bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Kontrol Et
                 </button>
@@ -1214,11 +1215,11 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       >
                         <div className="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-[#D4AF37]/14">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="font-retro italic text-sm font-semibold text-[#F2D680] whitespace-nowrap">
+                            <span className="font-retro text-sm font-semibold text-[#F2D680] whitespace-nowrap">
                               Müneccime
                             </span>
                             {msg.activeFocus?.aspectLabel && (
-                              <span className="text-[11px] text-[#9AA2A5] truncate">
+                              <span className="text-[13px] text-[#9AA2A5] truncate">
                                 · {msg.activeFocus.aspectLabel}
                               </span>
                             )}
@@ -1230,7 +1231,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                 type="button"
                                 disabled={isSaved}
                                 onClick={() => handleSaveOraclePrediction(msg)}
-                                className={`h-7 px-2 rounded-lg text-[11px] font-medium flex items-center gap-1 cursor-pointer ${
+                                className={`h-11 px-3.5 rounded-full text-[13px] font-medium flex items-center gap-1 cursor-pointer ${
                                   isSaved
                                     ? 'text-[#6EE7B7] bg-[#10B981]/15'
                                     : 'text-[#9AA2A5] hover:text-[#F2D680] hover:bg-[#D4AF37]/10'
@@ -1247,7 +1248,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                     ? onStopSpeaking()
                                     : onSpeakMessage(msg.id, speechPayload)
                                 }
-                                className="h-7 px-2 rounded-lg text-[11px] font-medium text-[#9AA2A5] hover:text-[#F2D680] hover:bg-[#D4AF37]/10 flex items-center gap-1 cursor-pointer"
+                                className="h-11 px-3.5 rounded-full text-[13px] font-medium text-[#9AA2A5] hover:text-[#F2D680] hover:bg-[#D4AF37]/10 flex items-center gap-1 cursor-pointer"
                               >
                                 {isThisSpeaking ? (
                                   <>
@@ -1283,7 +1284,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                 }}
                                 className="glass-card p-3 rounded-xl flex flex-col items-center text-center gap-2 cursor-pointer hover:border-[#D4AF37]/60 shrink-0 min-w-[144px] sm:min-w-0"
                               >
-                                <span className="text-[10px] font-semibold text-[#F2D680]">
+                                <span className="text-[13px] font-semibold text-[#F2D680]">
                                   {dc.position.titleTr}
                                 </span>
                                 <TarotCardVisual
@@ -1292,7 +1293,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                   foilShimmer
                                   size={msg.drawnCards!.length === 1 ? 'lg' : 'sm'}
                                 />
-                                <span className="font-retro italic text-xs text-[#F4EFE0]">
+                                <span className="font-retro text-[13px] text-[#F4EFE0]">
                                   {dc.card.nameTr}
                                 </span>
                               </button>
@@ -1322,7 +1323,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         </div>
 
                         {msg.basis && !msg.isStreaming && (
-                          <details className="mt-3 text-xs text-[#9AA2A5]">
+                          <details className="mt-3 text-[13px] text-[#9AA2A5]">
                             <summary className="cursor-pointer text-[#F2D680] font-semibold">
                               Bu yorum neye dayanıyor?
                             </summary>
@@ -1335,14 +1336,14 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         )}
 
                         {msg.isLocal && (
-                          <div className="mt-4 flex items-center justify-between gap-3 text-xs text-[#9AA2A5]">
+                          <div className="mt-4 flex items-center justify-between gap-3 text-[13px] text-[#9AA2A5]">
                             <span>{msg.localNotice}</span>
                             {isLastOracle && (
                               <button
                                 type="button"
                                 disabled={isThinking}
                                 onClick={onRetryLast}
-                                className="h-9 px-3 shrink-0 rounded-lg border border-[#D4AF37]/35 text-[#F2D680] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                className="h-11 px-3 shrink-0 rounded-lg border border-[#D4AF37]/35 text-[#F2D680] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 Tekrar Dene
@@ -1353,7 +1354,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
                         {msg.teaserQuestion && (
                           <div className="mt-4 border-y border-[#D4AF37]/30 py-2.5 px-2 bg-[#D4AF37]/6">
-                            <p className="font-retro italic text-sm text-[#F2D680] leading-relaxed">
+                            <p className="font-retro text-sm text-[#F2D680] leading-relaxed">
                               “{msg.teaserQuestion}”
                             </p>
                           </div>
@@ -1361,7 +1362,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
                         {isLastOracle && msg.tarotConfirmationNeeded && !isThinking && (
                           <div className="mt-3.5 pt-3 border-t border-[#D4AF37]/16 space-y-2">
-                            <p className="text-xs text-[#FDA4AF]">
+                            <p className="text-[13px] text-[#FDA4AF]">
                               {msg.tarotConfirmationReason ||
                                 'Haritada iki yönlü sinyal var; kesin karar için tek kart seç.'}
                             </p>
@@ -1369,14 +1370,14 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => openInlineTarot(1)}
-                                className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold cursor-pointer"
+                                className="h-11 px-3.5 rounded-full bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold cursor-pointer"
                               >
                                 Yelpazeden Kart Seç
                               </button>
                               <button
                                 type="button"
                                 onClick={handleAutoSingleTarotConfirm}
-                                className="h-9 px-3.5 rounded-lg bg-[#0D1A1C] border border-[#D4AF37]/35 text-[#F4EFE0] text-xs font-semibold cursor-pointer"
+                                className="h-11 px-3.5 rounded-lg bg-[#0D1A1C] border border-[#D4AF37]/35 text-[#F4EFE0] text-[13px] font-semibold cursor-pointer"
                               >
                                 Küre Çeksin
                               </button>
@@ -1390,7 +1391,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               type="button"
                               onClick={onRetryLast}
                               disabled={isThinking}
-                              className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                              className="h-11 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold flex items-center gap-1.5 cursor-pointer"
                             >
                               <RotateCcw className="w-3.5 h-3.5" />
                               <span>Tekrar Dene</span>
@@ -1411,7 +1412,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                 key={rIdx}
                                 type="button"
                                 onClick={() => handleQuickReply(reply)}
-                                className="group h-8 px-3 rounded-xl border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-xs font-semibold text-[#F2D680] flex items-center gap-1 transition-colors cursor-pointer"
+                                className="group h-11 px-3.5 rounded-full border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-[13px] font-semibold text-[#F2D680] flex items-center gap-1 transition-colors cursor-pointer"
                               >
                                 <span>{reply}</span>
                                 <ChevronRight className="w-3 h-3 opacity-75" />
@@ -1425,7 +1426,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               </AnimatePresence>
 
               {isThinking && !messages.some((m) => m.isStreaming) && (
-                <div className="glass-card rounded-xl px-3.5 py-3 flex items-center gap-2.5 text-xs font-medium text-[#F2D680]">
+                <div className="glass-card rounded-xl px-3.5 py-3 flex items-center gap-2.5 text-[13px] font-medium text-[#F2D680]">
                   <Sparkles className="w-4 h-4 shrink-0" />
                   <span>6 sistem ve arşiv hafızası çapraz okunuyor...</span>
                 </div>
@@ -1460,13 +1461,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 className="p-3.5 sm:p-4 border-t border-[#D4AF37]/25 bg-[#081218]/95 space-y-3 shrink-0"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <h4 className="font-retro italic text-sm sm:text-base font-bold text-[#F4EFE0]">
+                  <h4 className="font-retro text-sm sm:text-base font-bold text-[#F4EFE0]">
                     2 Kişi Uyum Testi
                   </h4>
                   <button
                     type="button"
                     onClick={() => setShowLoveDrawer(false)}
-                    className="text-xs font-semibold text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
+                    className="text-[13px] font-semibold text-[#9AA2A5] hover:text-[#F2D680] cursor-pointer"
                   >
                     Kapat
                   </button>
@@ -1486,7 +1487,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setPartnerLocError(null);
                         setPartnerLocQuery(formatLocationDisplay(n.input.location));
                       }}
-                      className="px-2.5 h-7 rounded-lg border border-[#D4AF37]/22 bg-[#0D1A1F] hover:border-[#34D399] text-[11px] text-[#F4EFE0] whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-2.5 h-7 rounded-lg border border-[#D4AF37]/22 bg-[#0D1A1F] hover:border-[#34D399] text-[13px] text-[#F4EFE0] whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {n.name}
                     </button>
@@ -1535,10 +1536,10 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               setPartnerLocQuery(formatLocationDisplay(loc));
                               setShowPartnerLocDropdown(false);
                             }}
-                            className="w-full text-left px-3 py-2 text-xs text-[#F4EFE0] hover:bg-[#D4AF37]/18 cursor-pointer flex items-center justify-between gap-2"
+                            className="w-full text-left px-3 py-2 text-[13px] text-[#F4EFE0] hover:bg-[#D4AF37]/18 cursor-pointer flex items-center justify-between gap-2"
                           >
                             <span className="truncate">{formatLocationDisplay(loc)}</span>
-                            <span className="text-[10px] font-mono text-[#7F878B] shrink-0">
+                            <span className="text-[13px] font-mono text-[#7F878B] shrink-0">
                               {formatCoordinatesShort(loc)}
                             </span>
                           </button>
@@ -1564,7 +1565,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                       required={!partnerUnknownTime}
                       className="flex-1 bg-[#060B10] border border-[#D4AF37]/22 rounded-xl px-3 h-10 text-sm text-[#F4EFE0] disabled:opacity-40 focus:outline-none focus:border-[#D4AF37]"
                     />
-                    <label className="inline-flex items-center gap-1.5 text-xs text-[#B9B2A0] whitespace-nowrap cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 text-[13px] text-[#B9B2A0] whitespace-nowrap cursor-pointer">
                       <input
                         type="checkbox"
                         checked={partnerUnknownTime}
@@ -1577,13 +1578,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 </div>
 
                 {partnerLocError && (
-                  <p role="alert" className="text-[11px] text-[#FDA4AF] leading-snug">{partnerLocError}</p>
+                  <p role="alert" className="text-[13px] text-[#FDA4AF] leading-snug">{partnerLocError}</p>
                 )}
 
                 <button
                   type="submit"
                   disabled={isThinking || isResolvingPartnerLoc}
-                  className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-xs font-bold cursor-pointer"
+                  className="w-full h-11 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-[13px] font-bold cursor-pointer"
                 >
                   Uyum Analizini Başlat
                 </button>
@@ -1607,7 +1608,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 <button
                   type="submit"
                   disabled={!inputValue.trim() || isThinking}
-                  className="px-3.5 h-9 rounded-lg bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 whitespace-nowrap shrink-0"
+                  className="px-3.5 h-11 rounded-lg bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-35 whitespace-nowrap shrink-0"
                 >
                   <span>Sor</span>
                   <Send className="w-3.5 h-3.5" />
@@ -1629,7 +1630,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-full flex items-center justify-between border-b border-[#D4AF37]/20 pb-2">
-              <span className="text-xs font-semibold text-[#F2D680]">
+              <span className="text-[13px] font-semibold text-[#F2D680]">
                 {inspectedChatCard.position.titleTr}
               </span>
               <button
@@ -1648,15 +1649,15 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
               size="xl"
             />
             <div className="space-y-1.5">
-              <h4 className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+              <h4 className="font-retro text-xl font-bold text-[#F4EFE0]">
                 {inspectedChatCard.card.nameTr} ({inspectedChatCard.isReversed ? 'Ters' : 'Düz'})
               </h4>
-              <p className="text-xs text-[#B9B2A0] leading-relaxed">
+              <p className="text-[13px] text-[#B9B2A0] leading-relaxed">
                 {inspectedChatCard.isReversed
                   ? inspectedChatCard.card.reversedMeaning
                   : inspectedChatCard.card.uprightMeaning}
               </p>
-              <p className="text-[11px] font-semibold text-[#6EE7B7] pt-1">
+              <p className="text-[13px] font-semibold text-[#6EE7B7] pt-1">
                 {inspectedChatCard.card.advice}
               </p>
             </div>

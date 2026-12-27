@@ -126,7 +126,7 @@ export const ChartSigil: React.FC<ChartSigilProps> = ({
           >
             <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#D4AF37" strokeOpacity="0.6" strokeWidth="0.9" />
             {!nearMoon && (
-              <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize="11" fill="#B9B2A0" fillOpacity="0.75">
+              <text x={label.x} y={label.y} textAnchor="middle" dominantBaseline="central" fontSize="15" fill="#D8D2C2" fillOpacity="0.85">
                 {textGlyph(sign.symbol)}
               </text>
             )}
@@ -177,7 +177,7 @@ export const ChartSigil: React.FC<ChartSigilProps> = ({
               y={p.sign.y}
               textAnchor="middle"
               dominantBaseline="central"
-              fontSize={strong ? 17 : 14}
+              fontSize={strong ? 20 : 17}
               fill={strong ? '#FFF8E3' : '#E5DFD0'}
             >
               {textGlyph(p.glyph)}

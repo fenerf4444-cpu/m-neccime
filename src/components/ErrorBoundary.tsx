@@ -31,7 +31,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert" className="glass-panel rounded-2xl m-3 p-6 text-center space-y-3">
-        <h2 className="font-retro italic text-xl text-[#F4EFE0]">Bu bölüm açılamadı</h2>
+        <h2 className="font-retro text-xl text-[#F4EFE0]">Bu bölüm açılamadı</h2>
         <p className="text-sm text-[#B9B2A0]">
           Kayıtlı haritaların ve arşivin duruyor. Sayfayı yenileyip tekrar dene.
         </p>

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { LifeCycle, buildLifeCycles, describeCyclesForAi } from '../../services/analysis/lifeCycles';
 import { More, Section } from '../ReadingParts';
+import { LifeArc } from './AnalysisCharts';
 import { AskRow, GoOn, Lead, ModuleProps, Note, Reflect, RemindButton, ShareButton } from './shared';
 
 const month = (d: Date) => d.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
@@ -24,6 +25,7 @@ export const CyclesModule: React.FC<ModuleProps> = ({ input, dossier, actions })
   const report = useMemo(() => buildLifeCycles(input, dossier.westernChart), [input, dossier]);
   const lead = report.current ?? report.next;
   if (!lead) return <Lead kicker="Yaşam döngülerin" title="Sırada hesaplanan bir döngü yok" />;
+  const age = (Date.now() - new Date(input.birthDate).getTime()) / (365.2425 * 86400000);
   const past = report.cycles.filter((c) => c.state === 'past');
   const ahead = report.cycles.filter((c) => c.state !== 'past');
   const ask = report.current ? `${lead.title} dönemindeyim. Bu benim haritamda ne demek, ne yapmalıyım?` : `${lead.title} dönemine nasıl hazırlanmalıyım?`;
@@ -35,9 +37,10 @@ export const CyclesModule: React.FC<ModuleProps> = ({ input, dossier, actions })
       </Lead>
       <div className="flex flex-wrap gap-2.5">
         {!report.current && <RemindButton onClick={() => actions.onRemind({ title: `Analiz · ${lead.title}`, text: `${lead.plain} ${lead.advice}`, date: lead.dates[0] })} />}
-        <ShareButton onClick={() => actions.onShare({ kind: 'analysis', kicker: report.current ? 'Şu anki dönemim' : 'Sıradaki dönemim', headline: lead.title, body: `${lead.plain} ${lead.advice}`, footerNote: span(lead), sigil: dossier })} />
+        <ShareButton onClick={() => actions.onShare({ kind: 'analysis', kicker: report.current ? 'Şu anki dönemim' : 'Sıradaki dönemim', headline: lead.title, body: `${lead.plain} ${lead.advice}`, footerNote: span(lead), scene: { type: 'life', age, points: report.cycles.map((c) => ({ age: c.age, lead: c.id === lead.id })) } })} />
       </div>
       <Section title="Hayatının uzun yolu">
+        <LifeArc age={age} cycles={report.cycles} lead={lead} />
         <CycleList cycles={ahead.slice(0, 4)} />
         <div>
           {past.length > 0 && <More label={`Geride kalan ${past.length} dönem`}><CycleList cycles={past} /></More>}

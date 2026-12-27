@@ -21,12 +21,7 @@
 
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background-color: #060A0E;
-    background-image:
-      radial-gradient(ellipse 80% 55% at 15% 0%, rgba(16, 86, 74, 0.24), transparent 62%),
-      radial-gradient(ellipse 70% 50% at 88% 10%, rgba(67, 56, 202, 0.22), transparent 60%),
-      radial-gradient(ellipse 65% 45% at 50% 100%, rgba(180, 118, 22, 0.14), transparent 65%);
-    background-attachment: fixed;
+    background-color: #060A14;
     color: #F4EFE0;
     letter-spacing: 0.01em;
   }
@@ -60,19 +55,18 @@
 
 /* Cosmic Glassmorphism Utilities */
 .glass-panel {
-  background: linear-gradient(155deg, rgba(14, 23, 30, 0.80) 0%, rgba(8, 15, 20, 0.72) 100%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(212, 175, 55, 0.18);
-  box-shadow: 0 22px 54px -22px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 240, 194, 0.06);
+  background: linear-gradient(165deg, rgba(22, 31, 52, 0.72), rgba(10, 15, 29, 0.78));
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(244, 239, 224, 0.09);
+  box-shadow: 0 22px 54px -26px rgba(0, 0, 0, 0.8);
 }
 
 .glass-card {
-  background: linear-gradient(160deg, rgba(19, 30, 39, 0.68) 0%, rgba(10, 18, 24, 0.62) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(212, 175, 55, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 194, 0.05);
+  background: linear-gradient(165deg, rgba(30, 41, 66, 0.6), rgba(14, 21, 38, 0.62));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(244, 239, 224, 0.08);
 }
 
 /* Tactile Torn Paper Collage Frame Utility */
@@ -204,8 +198,26 @@ input[type='range'].cosmic-slider::-moz-range-thumb {
   padding-bottom: max(0.28rem, env(safe-area-inset-bottom));
 }
 
-button, a, input, select {
+button, a, input, select, summary {
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* A smaller size makes iPhones zoom into the field on focus. */
+@media (pointer: coarse) {
+  input, select, textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* The sky drifts slowly, too slowly to pull the eye from the text. */
+.sky-photo {
+  animation: skyDrift 90s ease-in-out infinite alternate;
+}
+
+@keyframes skyDrift {
+  from { transform: scale(1.02); }
+  to { transform: scale(1.12) translateY(-1.5%); }
 }
 
 /* Lines standing in for a reading that is still being written */

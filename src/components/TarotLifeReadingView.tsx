@@ -324,10 +324,10 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                 className="w-10 h-10 rounded-lg border border-[#D4AF37]/55 object-cover shrink-0 shadow-[0_0_16px_-4px_rgba(212,175,55,0.5)]"
               />
               <div className="min-w-0">
-                <h2 className="font-retro italic text-lg sm:text-xl font-bold text-[#F4EFE0] leading-tight truncate">
+                <h2 className="font-retro text-lg sm:text-xl font-bold text-[#F4EFE0] leading-tight truncate">
                   Tarot ile Hayat Okuması
                 </h2>
-                <p className="text-[11px] text-[#9AA2A5] truncate">
+                <p className="text-[13px] leading-snug text-[#B9B2A0]">
                   Çekilen kartlar natal haritan, evlerin ve numerolojinle çapraz hesaplanır
                 </p>
               </div>
@@ -336,7 +336,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             <button
               type="button"
               onClick={handleShuffleDeck}
-              className="h-8 px-3 rounded-lg bg-[#0D1E1C] border border-[#34D399]/35 text-[#6EE7B7] hover:bg-[#10B981]/20 text-[11px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
+              className="h-11 px-3 rounded-lg bg-[#0D1E1C] border border-[#34D399]/35 text-[#6EE7B7] hover:bg-[#10B981]/20 text-[13px] font-semibold flex items-center gap-1.5 shrink-0 cursor-pointer"
             >
               <Shuffle className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Karıştır</span>
@@ -351,7 +351,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                   key={sp.id}
                   type="button"
                   onClick={() => handleSelectSpread(sp.id)}
-                  className={`h-8 px-3 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                  className={`h-11 px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                     isActive
                       ? 'bg-[#D4AF37] text-[#060A0E] border-[#F2D680]'
                       : 'bg-[#081219] text-[#B9B2A0] border-[#D4AF37]/16 hover:text-[#F4EFE0]'
@@ -369,14 +369,14 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Niyetin veya odak sorun (ör. Bu yıl aşk ve iş hayatım nasıl şekillenir?)"
-              className="w-full sm:flex-1 h-11 sm:h-10 shrink-0 sm:shrink px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/24 text-xs sm:text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
+              className="w-full sm:flex-1 h-11 sm:h-10 shrink-0 sm:shrink px-3.5 rounded-xl bg-[#050A0E]/90 border border-[#D4AF37]/24 text-[13px] sm:text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none focus:border-[#D4AF37]"
             />
             {!isComplete && (
               <button
                 type="button"
                 onClick={handleQuickFullDraw}
                 disabled={aiLoading}
-                className="h-10 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
+                className="h-11 px-4 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold flex items-center justify-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Kartları Hızlı Aç</span>
@@ -389,13 +389,13 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
         {!isComplete && (
           <div className="relative px-2 sm:px-6 pt-4 pb-5 bg-gradient-to-b from-[#071614]/85 via-[#071016]/90 to-[#05090D] select-none overflow-hidden">
             <div className="text-center mb-2">
-              <p className="text-xs font-semibold text-[#F2D680]">
+              <p className="text-[13px] font-semibold text-[#F2D680]">
                 {pickedCards.length}/{activeSpread.cardCount} · Sıradaki pozisyon:{' '}
                 <span className="text-[#F4EFE0]">
                   {activeSpread.positions[pickedCards.length]?.titleTr}
                 </span>
               </p>
-              <p className="text-[11px] text-[#9AA2A5]">
+              <p className="text-[13px] text-[#9AA2A5]">
                 Parmağınla kartların üzerinde kaydır, altın parıltılı kartı seç.
               </p>
             </div>
@@ -479,14 +479,14 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
         {pickedCards.length > 0 && (
           <div className="p-3.5 sm:p-6 border-t border-[#D4AF37]/16 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-[#F2D680]">
+              <span className="text-[13px] font-semibold text-[#F2D680]">
                 Açılan Kartlar · İncelemek için karta dokun
               </span>
               {isComplete && (
                 <button
                   type="button"
                   onClick={handleShuffleDeck}
-                  className="h-8 px-3 rounded-lg bg-[#0C171E] border border-[#D4AF37]/30 text-[#F2D680] text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
+                  className="h-11 px-3 rounded-lg bg-[#0C171E] border border-[#D4AF37]/30 text-[#F2D680] text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   <span>Yeni Açılım</span>
@@ -516,7 +516,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                     }}
                     className="glass-card p-3 rounded-2xl border-[#D4AF37]/32 hover:border-[#F2D680] flex flex-col items-center text-center gap-2 cursor-pointer w-full max-w-[210px]"
                   >
-                    <span className="text-[10px] font-bold uppercase tracking-wide text-[#F2D680] truncate max-w-full">
+                    <span className="text-[13px] font-bold uppercase tracking-wide text-[#F2D680] truncate max-w-full">
                       {dc.position.titleTr}
                     </span>
                     <TarotCardVisual
@@ -527,11 +527,11 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                       className={pickedCards.length === 1 ? '' : '!w-full max-w-[162px]'}
                     />
                     <div className="space-y-0.5 w-full">
-                      <span className="font-retro italic text-sm font-bold text-[#F4EFE0] block truncate">
+                      <span className="font-retro text-sm font-bold text-[#F4EFE0] block truncate">
                         {dc.card.nameTr}
                       </span>
                       <span
-                        className={`text-[10px] font-semibold block ${
+                        className={`text-[13px] font-semibold block ${
                           dc.isReversed ? 'text-[#FDA4AF]' : 'text-[#6EE7B7]'
                         }`}
                       >
@@ -548,26 +548,26 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             {synthesis.tarotAnalysis && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
                 <div className="glass-card p-3 rounded-xl border-[#D4AF37]/25">
-                  <span className="text-[10px] text-[#9AA2A5] block">Harita Rezonansı</span>
+                  <span className="text-[13px] text-[#9AA2A5] block">Harita Rezonansı</span>
                   <span className="font-mono text-lg font-bold text-[#F2D680]">
                     %{synthesis.tarotAnalysis.averageResonance}
                   </span>
                 </div>
                 <div className="glass-card p-3 rounded-xl border-[#FB7185]/28">
-                  <span className="text-[10px] text-[#9AA2A5] block">Gerilim Endeksi</span>
+                  <span className="text-[13px] text-[#9AA2A5] block">Gerilim Endeksi</span>
                   <span className="font-mono text-lg font-bold text-[#FDA4AF]">
                     %{synthesis.tarotAnalysis.tensionIndex}
                   </span>
                 </div>
                 <div className="glass-card p-3 rounded-xl border-[#34D399]/25">
-                  <span className="text-[10px] text-[#9AA2A5] block">Büyük Arkana</span>
+                  <span className="text-[13px] text-[#9AA2A5] block">Büyük Arkana</span>
                   <span className="font-mono text-lg font-bold text-[#6EE7B7]">
                     {synthesis.tarotAnalysis.majorArcanaCount}/{pickedCards.length}
                   </span>
                 </div>
                 <div className="glass-card p-3 rounded-xl border-[#6366F1]/28">
-                  <span className="text-[10px] text-[#9AA2A5] block">Baskın Seri</span>
-                  <span className="text-xs font-bold text-[#C7D2FE] block truncate mt-1">
+                  <span className="text-[13px] text-[#9AA2A5] block">Baskın Seri</span>
+                  <span className="text-[13px] font-bold text-[#C7D2FE] block truncate mt-1">
                     {synthesis.tarotAnalysis.dominantSuitLabel}
                   </span>
                 </div>
@@ -582,7 +582,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
         <div className="glass-panel sm:rounded-2xl p-5 sm:p-6 space-y-2.5 border-[#D4AF37]/38">
           <div className="flex items-center gap-2.5 text-[#F2D680]">
             <Loader2 className="w-5 h-5 animate-spin shrink-0" />
-            <span className="font-retro italic text-sm sm:text-base text-[#F4EFE0]">
+            <span className="font-retro text-sm sm:text-base text-[#F4EFE0]">
               {streamVerdict
                 ? 'Kartlar canlı okunuyor...'
                 : 'Kartların natal evlerin, numerolojin ve haftalık gökyüzü çekiminle çapraz okunuyor...'}
@@ -603,7 +603,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
           <button
             type="button"
             onClick={() => runAiLifeReading(pickedCards)}
-            className="h-9 px-3.5 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold shrink-0 cursor-pointer"
+            className="h-11 px-3.5 rounded-full bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold shrink-0 cursor-pointer"
           >
             Tekrar Dene
           </button>
@@ -618,10 +618,10 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
         >
           <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-[#D4AF37]/18">
             <div>
-              <span className="text-[11px] font-semibold text-[#F2D680] uppercase tracking-wider">
+              <span className="text-[13px] font-semibold text-[#F2D680] uppercase tracking-wider">
                 Uzman Tarot × Harita Hayat Okuması
               </span>
-              <h3 className="font-retro italic text-xl sm:text-2xl font-bold text-[#F4EFE0] mt-0.5">
+              <h3 className="font-retro text-xl sm:text-2xl font-bold text-[#F4EFE0] mt-0.5">
                 {readingResult.headline}
               </h3>
             </div>
@@ -629,7 +629,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
               <button
                 type="button"
                 onClick={handleSpeakReading}
-                className="h-8 px-3 rounded-lg bg-[#0A151B] border border-[#D4AF37]/28 text-xs font-semibold text-[#F4EFE0] flex items-center gap-1.5 cursor-pointer"
+                className="h-11 px-3 rounded-lg bg-[#0A151B] border border-[#D4AF37]/28 text-[13px] font-semibold text-[#F4EFE0] flex items-center gap-1.5 cursor-pointer"
               >
                 {isSpeaking ? <VolumeX className="w-3.5 h-3.5 text-[#FB7185]" /> : <Volume2 className="w-3.5 h-3.5" />}
                 <span>{isSpeaking ? 'Sustur' : 'Dinle'}</span>
@@ -642,7 +642,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                     pickedCards
                   )
                 }
-                className="h-8 px-3 rounded-lg bg-[#D4AF37] text-[#060A0E] text-xs font-bold flex items-center gap-1 cursor-pointer"
+                className="h-11 px-3.5 rounded-full bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 cursor-pointer"
               >
                 <span>Fal Odasında Sor</span>
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -659,14 +659,14 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {readingResult.cardReadings.map((cr, i) => (
                 <div key={i} className="glass-card p-3.5 rounded-xl border-[#D4AF37]/20 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center justify-between gap-2 text-[13px]">
                     <span className="font-bold text-[#F2D680]">{cr.positionTitle}</span>
-                    <span className="font-retro italic text-[#F4EFE0]">{cr.cardNameTr}</span>
+                    <span className="font-retro text-[#F4EFE0]">{cr.cardNameTr}</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#DCD6C6] leading-relaxed">
+                  <p className="text-[13px] sm:text-sm text-[#DCD6C6] leading-relaxed">
                     {cr.meaningForUser}
                   </p>
-                  <p className="text-[11px] font-semibold text-[#6EE7B7] pt-0.5">
+                  <p className="text-[13px] font-semibold text-[#6EE7B7] pt-0.5">
                     → {cr.actionCue}
                   </p>
                 </div>
@@ -678,11 +678,11 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {readingResult.natalBridge && (
                 <div className="glass-card p-4 rounded-xl border-[#6366F1]/32 space-y-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#A5B4FC]">
+                  <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#A5B4FC]">
                     <Compass className="w-3.5 h-3.5" />
                     <span>Harita &amp; Numeroloji Köprüsü</span>
                   </div>
-                  <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
+                  <p className="text-[13px] sm:text-sm text-[#EDE7D8] leading-relaxed">
                     {readingResult.natalBridge}
                   </p>
                 </div>
@@ -690,10 +690,10 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
 
               {readingResult.futureTrajectory && (
                 <div className="glass-card p-4 rounded-xl border-[#D4AF37]/32 space-y-1">
-                  <span className="text-[11px] font-semibold text-[#F2D680] block">
+                  <span className="text-[13px] font-semibold text-[#F2D680] block">
                     Önündeki Gidişat
                   </span>
-                  <p className="text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
+                  <p className="text-[13px] sm:text-sm text-[#EDE7D8] leading-relaxed">
                     {readingResult.futureTrajectory}
                   </p>
                 </div>
@@ -703,11 +703,11 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
 
           {readingResult.concreteActions.length > 0 && (
             <div className="glass-card p-4 rounded-xl border-[#34D399]/35 space-y-2">
-              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6EE7B7]">
+              <div className="flex items-center gap-1.5 text-[13px] font-semibold text-[#6EE7B7]">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Uygulanacak Somut Öneriler</span>
               </div>
-              <ul className="space-y-1.5 text-xs sm:text-sm text-[#EDE7D8]">
+              <ul className="space-y-1.5 text-[13px] sm:text-sm text-[#EDE7D8]">
                 {readingResult.concreteActions.map((act, idx) => (
                   <li key={idx} className="flex items-start gap-2 leading-relaxed">
                     <span className="text-[#6EE7B7] font-bold">{idx + 1}.</span>
@@ -722,10 +722,10 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             <div className="glass-card p-3.5 rounded-xl border-[#FB7185]/42 bg-[#FB7185]/10 flex items-start gap-2.5">
               <AlertTriangle className="w-4 h-4 text-[#FDA4AF] shrink-0 mt-0.5" />
               <div>
-                <span className="text-[11px] font-semibold text-[#FDA4AF] block">
+                <span className="text-[13px] font-semibold text-[#FDA4AF] block">
                   Dikkat / Net Tuzak
                 </span>
-                <p className="text-xs sm:text-sm text-[#F4EFE0]">{readingResult.warning}</p>
+                <p className="text-[13px] sm:text-sm text-[#F4EFE0]">{readingResult.warning}</p>
               </div>
             </div>
           )}
@@ -751,10 +751,10 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-[11px] font-semibold text-[#F2D680] block">
+                  <span className="text-[13px] font-semibold text-[#F2D680] block">
                     {inspectedCard.position.titleTr}
                   </span>
-                  <h4 className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+                  <h4 className="font-retro text-xl font-bold text-[#F4EFE0]">
                     {inspectedCard.card.nameTr} ({inspectedCard.isReversed ? 'Ters' : 'Düz'})
                   </h4>
                 </div>
@@ -776,14 +776,14 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                 />
               </div>
 
-              <div className="space-y-2 text-xs sm:text-sm text-[#EDE7D8] leading-relaxed">
+              <div className="space-y-2 text-[13px] sm:text-sm text-[#EDE7D8] leading-relaxed">
                 <p>
                   {inspectedCard.isReversed
                     ? inspectedCard.card.reversedMeaning
                     : inspectedCard.card.uprightMeaning}
                 </p>
-                <p className="text-[#9AA2A5] text-xs">{inspectedCard.card.symbolism}</p>
-                <div className="flex flex-wrap gap-2 pt-1 text-[11px] text-[#6EE7B7]">
+                <p className="text-[#9AA2A5] text-[13px]">{inspectedCard.card.symbolism}</p>
+                <div className="flex flex-wrap gap-2 pt-1 text-[13px] text-[#6EE7B7]">
                   <span>Element: {inspectedCard.card.element}</span>
                   <span>·</span>
                   <span>Astroloji: {inspectedCard.card.astrology}</span>

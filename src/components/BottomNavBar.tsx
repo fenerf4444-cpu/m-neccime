@@ -30,6 +30,8 @@ export interface WorkspaceTabDef {
   desktopLabel: string;
   mobileLabel: string;
   imgSrc: string;
+  /** What the person gets there, for the "Keşfet" sheet. */
+  line?: string;
 }
 
 export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
@@ -37,11 +39,11 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'chat', desktopLabel: 'Fal Odası', mobileLabel: 'Fal', imgSrc: iconOracleImg },
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
   { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg },
-  { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg },
-  { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg },
-  { id: 'systems', desktopLabel: '6 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg },
-  { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg },
-  { id: 'archive', desktopLabel: 'Arşiv', mobileLabel: 'Arşiv', imgSrc: iconArchiveImg },
+  { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg, line: 'Yılın, ilişkin, soruların' },
+  { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg, line: 'Bugün, bu hafta, bu yıl' },
+  { id: 'systems', desktopLabel: '6 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg, line: 'Altı yoldan sen' },
+  { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg, line: 'Haritan kime benziyor?' },
+  { id: 'archive', desktopLabel: 'Arşiv', mobileLabel: 'Arşiv', imgSrc: iconArchiveImg, line: 'Eski soruların, cevapların' },
 ];
 
 /** Always within reach of the thumb; the rest opens from "Keşfet". */
@@ -76,7 +78,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
     onSelectTab(id);
   };
   const buttonClass = (active: boolean) =>
-    `relative h-[54px] flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+    `relative h-[60px] flex flex-col items-center justify-center gap-1 text-[12px] font-semibold transition-colors cursor-pointer ${
       active ? 'text-[#F2D680]' : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
     }`;
   const marker = (
@@ -108,23 +110,29 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 380, damping: 38 }}
-              className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl bg-[#0C161C] px-4 pt-5 pb-[calc(70px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2"
+              className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl bg-[#101728] px-4 pt-3 pb-[calc(76px+env(safe-area-inset-bottom))] grid grid-cols-2 gap-3"
             >
-              {MORE_TABS.map((tab) => (
+              <span aria-hidden="true" className="col-span-2 mx-auto mb-1 w-10 h-1 rounded-full bg-[#F4EFE0]/24" />
+              {MORE_TABS.map((tab, i) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => select(tab.id)}
-                  className={`min-h-16 px-3 rounded-2xl flex items-center gap-3 text-left text-[15px] font-semibold cursor-pointer ${
-                    activeTab === tab.id ? 'bg-[#D4AF37]/16 text-[#F2D680]' : 'text-[#F4EFE0] hover:bg-[#F4EFE0]/6'
-                  }`}
+                  className={`relative rounded-3xl overflow-hidden p-4 flex flex-col justify-end text-left cursor-pointer bg-[#1A2440] ${
+                    i === 0 ? 'col-span-2 min-h-32' : 'min-h-28'
+                  } ${activeTab === tab.id ? 'ring-2 ring-[#F2D680]' : ''}`}
                 >
-                  <img src={tab.imgSrc} alt="" className="w-10 h-10 rounded-xl object-cover shrink-0" />
-                  <span>
-                    {tab.desktopLabel}
-                    {tab.id === 'archive' && archiveCount > 0 && (
-                      <span className="block text-xs font-medium text-[#9AA2A5]">{archiveCount} kayıt</span>
-                    )}
+                  {i === 0 ? (
+                    <>
+                      <img src={tab.imgSrc} alt="" className="absolute inset-0 w-full h-full object-cover object-[50%_38%]" />
+                      <span aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(to_right,rgba(6,10,20,0.92)_18%,rgba(6,10,20,0.1)_80%)]" />
+                    </>
+                  ) : (
+                    <img src={tab.imgSrc} alt="" className="w-11 h-11 mb-2.5 rounded-xl object-cover" />
+                  )}
+                  <span className="relative block font-retro text-lg leading-tight font-semibold text-[#FFF8E3]">{tab.desktopLabel}</span>
+                  <span className="relative block text-[13px] leading-snug text-[#D8D2C2]">
+                    {tab.id === 'archive' && archiveCount > 0 ? `${archiveCount} kayıt` : tab.line}
                   </span>
                 </button>
               ))}
@@ -135,7 +143,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
       <nav
         aria-label="Alt menü"
-        className="fixed bottom-0 inset-x-0 z-40 border-t border-[#D4AF37]/24 bg-[#060C11]/95 backdrop-blur-xl pb-safe"
+        className="fixed bottom-0 inset-x-0 z-40 bg-[#080D19]/88 backdrop-blur-xl pb-safe"
       >
         <div className="grid grid-cols-5">
           {MAIN_TABS.map(({ id, label, Icon }) => {

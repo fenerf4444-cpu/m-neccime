@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Share2 } from 'lucide-react';
 import { DailyCard } from '../services/dailyCardService';
 import { CardLink } from '../services/dailyPulseEngine';
 import { CardReading } from '../services/dayReadingService';
@@ -16,6 +16,7 @@ interface DailyCardRitualProps {
   luck: CardLink['luck'] | null;
   onDraw: () => void;
   onRetry: () => void;
+  onShare: () => void;
 }
 
 const SPARKS = Array.from({ length: 14 }, (_, i) => {
@@ -40,6 +41,7 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
   luck,
   onDraw,
   onRetry,
+  onShare,
 }) => {
   const still = useReducedMotion();
   // A card drawn earlier today is already open; only a fresh draw plays the turn.
@@ -163,6 +165,13 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
                   </div>
                 )}
               </dl>
+              <button
+                type="button"
+                onClick={onShare}
+                className="mx-auto min-h-12 px-6 rounded-full border border-[#D4AF37]/45 text-[15px] font-semibold text-[#F2D680] flex items-center gap-2 cursor-pointer"
+              >
+                <Share2 className="w-4 h-4" /> Kartımı paylaş
+              </button>
               {reading.isLocal && <LocalNotice text={reading.notice} onRetry={onRetry} isLoading={isLoading} />}
             </>
           ) : (
@@ -179,7 +188,7 @@ export const LocalNotice: React.FC<{ text?: string; onRetry: () => void; isLoadi
   onRetry,
   isLoading,
 }) => (
-  <div className="flex items-center justify-between gap-3 text-xs text-[#9AA2A5]">
+  <div className="flex items-center justify-between gap-3 text-[13px] text-[#9AA2A5]">
     <span>{text} Bu metin haritandan cihazında derlendi.</span>
     <button
       type="button"
