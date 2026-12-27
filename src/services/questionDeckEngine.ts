@@ -377,7 +377,7 @@ export function buildPersonalizedQuestionDeck(
     {
       id: 'wl_own_business',
       category: 'wealth',
-      label: 'Kendi işim mi, maaş mı?',
+      label: 'Kendi işimi kurmalı mıyım?',
       horizon: 'career',
       prompt: 'Haritam kendi işimi kurmaya mı, düzenli bir işte ilerlemeye mi daha yatkın? Nedenini söyle.',
     },
