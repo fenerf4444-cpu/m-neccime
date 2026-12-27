@@ -15,7 +15,8 @@ import { DailyCard } from '../services/dailyCardService';
 import type { ShareCardPayload } from '../services/shareCardGenerator';
 import { getTarotCardImageUrl } from '../services/tarotEngine';
 import { strongestElement } from '../services/chartElement';
-import { DailyPulse, DayTone, linkCardToDay } from '../services/dailyPulseEngine';
+import { DailyPulse, linkCardToDay } from '../services/dailyPulseEngine';
+import { moonLight } from '../services/moonPhase';
 import { DecisionResult } from '../services/decisionEngine';
 import { LoggedPrediction, duePredictions } from '../services/predictionLogService';
 import { CardReading, DayReading, DecisionAnswer } from '../services/dayReadingService';
@@ -25,6 +26,8 @@ import { AskAboutYou } from './AskAboutYou';
 import { AskFirst } from './AskFirst';
 import { ChartSigil } from './ChartSigil';
 import { DailyCardRitual, LocalNotice } from './DailyCardRitual';
+import { MoonDisc } from './MoonDisc';
+import { DAY_TONE, WeekSky, nightPhase } from './WeekSky';
 import { ExpectationList, MarkPrediction, OutcomeButtons } from './ExpectationList';
 
 /** Colour of the element most of the person's planets stand in; the whole screen takes it on. */
@@ -68,13 +71,6 @@ export interface TodayViewProps {
   onOpenChat: () => void;
   onShare: (payload: ShareCardPayload) => void;
 }
-
-const TONE: Record<DayTone, { label: string; color: string; height: string }> = {
-  open: { label: 'Açık', color: '#6EE7B7', height: '100%' },
-  mixed: { label: 'Karışık', color: '#F2D680', height: '66%' },
-  quiet: { label: 'Sakin', color: '#9AA2A5', height: '48%' },
-  tense: { label: 'Zorlu', color: '#FB7185', height: '34%' },
-};
 
 /** Rises into place the first time it is scrolled to. */
 const Rise: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => {
@@ -150,6 +146,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const lifeQuestion = answeredToday < QUESTIONS_PER_DAY ? nextQuestion() : null;
   const lastTalk = records.find((r) => !OWN_LABELS.includes(r.question));
   const day = pulse.week[dayIndex];
+  const phase = nightPhase(day.date);
   const luck = useMemo(() => card && linkCardToDay(card, dossier).luck, [card, dossier]);
   // Marking one must not make the row vanish under the finger, so the list is kept as it opened.
   const [earlierIds] = useState(() => {
@@ -232,8 +229,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
         <Rise className="space-y-6">
           <div className="space-y-1">
             <Title>Bugün seni neler bekliyor?</Title>
-            <p className="text-sm font-semibold" style={{ color: TONE[pulse.today.tone].color }}>
-              {TONE[pulse.today.tone].label} bir gün
+            <p className="text-sm font-semibold" style={{ color: DAY_TONE[pulse.today.tone].ink }}>
+              {DAY_TONE[pulse.today.tone].label} bir gün
             </p>
           </div>
           {/* The device's own opening would only repeat the header. */}
@@ -250,12 +247,12 @@ export const TodayView: React.FC<TodayViewProps> = ({
             <div className="space-y-5" aria-live="polite">
               <dl className="grid sm:auto-cols-fr sm:grid-flow-col gap-px rounded-2xl overflow-hidden bg-[#D4AF37]/16">
                 <div className="bg-[#0A1316] p-4 space-y-1">
-                  <dt className="text-[13px] font-semibold text-[#6EE7B7]">Bugün yap</dt>
+                  <dt className="text-[13px] font-semibold text-[#7FD6CB]">Bugün yap</dt>
                   <dd className="text-[15px] leading-relaxed text-[#E5DFD0]">{reading.open}</dd>
                 </div>
                 {reading.careful && (
                 <div className="bg-[#120E14] p-4 space-y-1">
-                  <dt className="text-[13px] font-semibold text-[#FDA4AF]">Bugün yapma</dt>
+                  <dt className="text-[13px] font-semibold text-[#F0B088]">Bugün yapma</dt>
                   <dd className="text-[15px] leading-relaxed text-[#E5DFD0]">{reading.careful}</dd>
                 </div>
                 )}
@@ -350,42 +347,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
             onMark={onMark}
           />
           <h3 className="pt-2 text-sm font-semibold text-[#B9B2A0]">Gün gün bak</h3>
-          <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="Günler">
-            {pulse.week.map((d, i) => {
-              const tone = TONE[d.tone];
-              const selected = i === dayIndex;
-              return (
-                <button
-                  key={d.date.toISOString()}
-                  type="button"
-                  aria-pressed={selected}
-                  aria-label={`${d.date.toLocaleDateString('tr-TR', { weekday: 'long' })}, ${tone.label}`}
-                  onClick={() => {
-                    hapticTick();
-                    playAstrolabeTick('house');
-                    setDayIndex(i);
-                  }}
-                  className={`rounded-xl px-1 pt-2.5 pb-2 flex flex-col items-center gap-2 cursor-pointer transition-colors ${
-                    selected ? 'bg-[#F4EFE0]/10' : 'hover:bg-[#F4EFE0]/5'
-                  }`}
-                >
-                  <span className="h-20 w-full flex items-end justify-center">
-                    <motion.span
-                      className="block w-2.5 rounded-full"
-                      style={{ background: `linear-gradient(to top, ${tone.color}22, ${tone.color})` }}
-                      initial={still ? { height: tone.height } : { height: 0 }}
-                      whileInView={{ height: tone.height }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.15 + i * 0.07, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-                    />
-                  </span>
-                  <span className={`text-[13px] font-semibold ${selected ? 'text-[#FFF8E3]' : 'text-[#B9B2A0]'}`}>
-                    {d.date.toLocaleDateString('tr-TR', { weekday: 'short' })}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          <WeekSky week={pulse.week} selected={dayIndex} onSelect={setDayIndex} />
           <motion.div
             key={dayIndex}
             initial={still ? false : { opacity: 0, x: 12 }}
@@ -393,23 +355,28 @@ export const TodayView: React.FC<TodayViewProps> = ({
             transition={{ duration: 0.35 }}
             className="min-h-40 space-y-3 text-[15px] leading-relaxed text-[#E5DFD0]"
           >
-            <p>
-              <span className="font-semibold text-[#FFF8E3]">
-                {day.date.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
-              </span>
-              <span className="font-semibold" style={{ color: TONE[day.tone].color }}>
-                {' '}
-                {TONE[day.tone].label}
-              </span>
-            </p>
+            <div className="flex items-center gap-4">
+              <MoonDisc phase={phase} large className="w-22 h-22 -ml-1 shrink-0" />
+              <p>
+                <span className="block font-retro text-xl leading-snug font-semibold text-[#FFF8E3]">
+                  {day.date.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                </span>
+                <span className="block font-semibold" style={{ color: DAY_TONE[day.tone].ink }}>
+                  {DAY_TONE[day.tone].label} bir gün
+                </span>
+                <span className="block text-sm text-[#B9B2A0]">
+                  Ay %{Math.round(moonLight(phase) * 100)} aydınlık, {phase < 0.5 ? 'büyüyor' : 'küçülüyor'}
+                </span>
+              </p>
+            </div>
             {day.open && (
               <p>
-                {day.open.text} <span className="text-[13px] text-[#6EE7B7]">{day.open.when}</span>
+                {day.open.text} <span className="text-[13px] text-[#7FD6CB]">{day.open.when}</span>
               </p>
             )}
             {day.careful && (
               <p>
-                {day.careful.text} <span className="text-[13px] text-[#FDA4AF]">{day.careful.when}</span>
+                {day.careful.text} <span className="text-[13px] text-[#F0B088]">{day.careful.when}</span>
               </p>
             )}
             {!day.open && !day.careful && <p>{day.headline}.</p>}
@@ -483,7 +450,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                       type="button"
                       onClick={() => onForgetFact(fact)}
                       aria-label={`"${fact}" bilgisini unut`}
-                      className="w-11 h-11 flex items-center justify-center text-[#9AA2A5] hover:text-[#FDA4AF] cursor-pointer"
+                      className="w-11 h-11 flex items-center justify-center text-[#9AA2A5] hover:text-[#F0B088] cursor-pointer"
                     >
                       <X className="w-4 h-4" />
                     </button>

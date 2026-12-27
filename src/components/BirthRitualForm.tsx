@@ -451,7 +451,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                     type="button"
                     onClick={() => onDeleteProfile(prof.id)}
                     aria-label="Sil"
-                    className="h-8 w-7 flex items-center justify-center text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
+                    className="h-8 w-7 flex items-center justify-center text-[#7F878B] hover:text-[#F0B088] cursor-pointer"
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -471,7 +471,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               key={notable.id}
               type="button"
               onClick={() => onSubmit(notable.input, Boolean(notable.input.timeUnknown))}
-              className="h-11 px-3.5 rounded-full border border-[#D4AF37]/18 bg-[#0A131A] hover:border-[#34D399]/60 text-[13px] text-[#E5DFD0] whitespace-nowrap shrink-0 cursor-pointer"
+              className="h-11 px-3.5 rounded-full border border-[#D4AF37]/18 bg-[#0A131A] hover:border-[#2AA39A]/60 text-[13px] text-[#E5DFD0] whitespace-nowrap shrink-0 cursor-pointer"
             >
               {notable.name}
             </button>
@@ -535,7 +535,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="relative" ref={cityDropdownRef}>
               <label htmlFor="ritual-city" className="text-[13px] font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
-                <MapPin className="w-3.5 h-3.5 text-[#34D399]" />
+                <MapPin className="w-3.5 h-3.5 text-[#2AA39A]" />
                 <span>Doğduğun İl / Şehir</span>
               </label>
               <div className="relative">
@@ -587,7 +587,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               <label htmlFor="ritual-district" className="text-[13px] font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-[#F2D680]" />
                 <span>Doğduğun İlçe</span>
-                {!unknownDistrict && <span className="text-[13px] text-[#34D399] font-normal">(önerilen)</span>}
+                {!unknownDistrict && <span className="text-[13px] text-[#2AA39A] font-normal">(önerilen)</span>}
               </label>
               <div className="relative">
                 <input
@@ -604,7 +604,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                   placeholder={unknownDistrict ? 'İl merkezi kullanılacak' : 'Örn: Kadıköy, Çankaya, Atakum'}
                   className={`w-full h-11 bg-[#060C12] border rounded-xl pl-3.5 pr-9 text-sm text-[#F4EFE0] placeholder-[#7F878B] focus:outline-none disabled:opacity-40 ${
                     districtError
-                      ? 'border-[#FB7185] focus:border-[#FB7185]'
+                      ? 'border-[#F0B088] focus:border-[#F0B088]'
                       : !unknownDistrict && !districtQuery.trim()
                       ? 'border-[#F2D680]/55 focus:border-[#D4AF37]'
                       : 'border-[#D4AF37]/24 focus:border-[#D4AF37]'
@@ -630,7 +630,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                 <span>İlçeyi bilmiyorum (il merkezini al)</span>
               </label>
               {districtError && (
-                <p role="alert" className="mt-1 text-[13px] text-[#FDA4AF] leading-snug">{districtError}</p>
+                <p role="alert" className="mt-1 text-[13px] text-[#F0B088] leading-snug">{districtError}</p>
               )}
               {!districtError && !unknownDistrict && !districtQuery.trim() && (
                 <p className="mt-1 text-[13px] text-[#F2D680]/85 leading-snug">
@@ -742,7 +742,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         {aiVoice && onChangeAiVoice && (
           <div className="pt-2 border-t border-[#D4AF37]/14">
             <label htmlFor="ai-voice-select" className="text-[13px] font-semibold text-[#F2D680] mb-1.5 flex items-center gap-1.5">
-              <Volume2 className="w-3.5 h-3.5 text-[#34D399]" />
+              <Volume2 className="w-3.5 h-3.5 text-[#2AA39A]" />
               <span>Yapay Zeka Ses Tonu</span>
             </label>
             <select
@@ -763,10 +763,10 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
         {/* Cloud Sync & Phone Install Section */}
         <div className="pt-3 border-t border-[#D4AF37]/14 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-[#34D399]' : 'text-[#F2D680]'}`} />
+            <Cloud className={`w-4 h-4 shrink-0 ${cloudUser ? 'text-[#2AA39A]' : 'text-[#F2D680]'}`} />
             {cloudUser ? (
               <div className="min-w-0">
-                <span className="text-[13px] font-semibold text-[#6EE7B7] block truncate">
+                <span className="text-[13px] font-semibold text-[#7FD6CB] block truncate">
                   Bulut Açık: {cloudUser.displayName || cloudUser.email}
                   {isCloudSyncing ? ' · Eşitleniyor...' : ''}
                 </span>
@@ -793,7 +793,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
                 type="button"
                 onClick={onSignInCloud}
                 disabled={isCloudSyncing}
-                className="h-11 px-3.5 rounded-xl border border-[#34D399]/40 bg-[#10B981]/14 hover:bg-[#10B981]/24 text-[13px] font-semibold text-[#6EE7B7] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="h-11 px-3.5 rounded-xl border border-[#2AA39A]/40 bg-[#1F8A82]/14 hover:bg-[#1F8A82]/24 text-[13px] font-semibold text-[#7FD6CB] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 {isCloudSyncing ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -807,7 +807,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
               <button
                 type="button"
                 onClick={onSignOutCloud}
-                className="h-11 px-3 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#FB7185]/50 text-[13px] font-semibold text-[#B9B2A0] hover:text-[#FDA4AF] flex items-center gap-1.5 cursor-pointer"
+                className="h-11 px-3 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#F0B088]/50 text-[13px] font-semibold text-[#B9B2A0] hover:text-[#F0B088] flex items-center gap-1.5 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
                 <span>Çıkış</span>
@@ -851,7 +851,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           </div>
         )}
         {cloudError && (
-          <p className="text-[13px] text-[#FDA4AF] bg-[#FB7185]/10 border border-[#FB7185]/35 rounded-xl px-3 py-2">
+          <p className="text-[13px] text-[#F0B088] bg-[#F0B088]/10 border border-[#F0B088]/35 rounded-xl px-3 py-2">
             {cloudError}
           </p>
         )}
@@ -884,7 +884,7 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             </div>
             <div>
               <span className="text-[13px] text-[#8F9699] block">Human Design</span>
-              <span className="font-retro text-sm font-semibold text-[#6EE7B7] truncate block">{unknownTime ? 'Belirsiz' : previewDossier.humanDesign.energyType}</span>
+              <span className="font-retro text-sm font-semibold text-[#7FD6CB] truncate block">{unknownTime ? 'Belirsiz' : previewDossier.humanDesign.energyType}</span>
             </div>
           </div>
         </div>
@@ -896,16 +896,16 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
             type="button"
             onClick={handleQuickSave}
             disabled={isResolvingLocation}
-            className="disabled:opacity-60 h-11 px-4 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#34D399] text-[13px] font-semibold text-[#F4EFE0] flex items-center justify-center gap-1.5 cursor-pointer"
+            className="disabled:opacity-60 h-11 px-4 rounded-xl border border-[#D4AF37]/25 bg-[#0C161D] hover:border-[#2AA39A] text-[13px] font-semibold text-[#F4EFE0] flex items-center justify-center gap-1.5 cursor-pointer"
           >
             {savedNotice ? (
               <>
-                <Check className="w-3.5 h-3.5 text-[#34D399]" />
-                <span className="text-[#6EE7B7]">Kaydedildi</span>
+                <Check className="w-3.5 h-3.5 text-[#2AA39A]" />
+                <span className="text-[#7FD6CB]">Kaydedildi</span>
               </>
             ) : (
               <>
-                <BookmarkPlus className="w-3.5 h-3.5 text-[#34D399]" />
+                <BookmarkPlus className="w-3.5 h-3.5 text-[#2AA39A]" />
                 <span>Profili Kaydet</span>
               </>
             )}

@@ -11,10 +11,10 @@ const CycleList: React.FC<{ cycles: LifeCycle[] }> = ({ cycles }) => (
   <ol className="relative border-l border-[#D4AF37]/30 ml-1.5 space-y-6">
     {cycles.map((c) => (
       <li key={c.id} className="relative pl-6">
-        <span className={`absolute -left-[7px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-[#060A0E] ${c.state === 'now' ? 'bg-[#6EE7B7]' : c.state === 'past' ? 'bg-[#7F878B]' : 'bg-[#D4AF37]'}`} />
+        <span className={`absolute -left-[7px] top-1.5 w-3.5 h-3.5 rounded-full border-2 border-[#060A0E] ${c.state === 'now' ? 'bg-[#7FD6CB]' : c.state === 'past' ? 'bg-[#7F878B]' : 'bg-[#D4AF37]'}`} />
         <p className="text-sm text-[#B9B2A0]">{c.age} yaş · {span(c)}{c.state === 'now' ? ' · şimdi' : ''}</p>
         <p className="font-retro text-lg font-semibold text-[#FFF8E3]">{c.title}</p>
-        <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{c.plain}</p>
+        <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{c.plain} {c.advice}</p>
         <p className="mt-1 text-[13px] text-[#9AA2A5]">{c.basis}</p>
       </li>
     ))}
@@ -35,6 +35,7 @@ export const CyclesModule: React.FC<ModuleProps> = ({ input, dossier, actions })
       <Lead kicker={report.current ? 'Şu an içinde olduğun dönem' : `Sıradaki dönem · ${span(lead)}`} title={lead.title}>
         <strong className="text-[#FFF8E3]">Kısaca: </strong>{lead.plain} {lead.advice}
       </Lead>
+      {lead.personal && <p className="border-l-2 border-[var(--accent)] pl-5 text-base leading-relaxed text-[#EDE7D8] max-w-prose">{lead.personal}</p>}
       <div className="flex flex-wrap gap-2.5">
         {!report.current && <RemindButton onClick={() => actions.onRemind({ title: `Analiz · ${lead.title}`, text: `${lead.plain} ${lead.advice}`, date: lead.dates[0] })} />}
         <ShareButton onClick={() => actions.onShare({ kind: 'analysis', kicker: report.current ? 'Şu anki dönemim' : 'Sıradaki dönemim', headline: lead.title, body: `${lead.plain} ${lead.advice}`, footerNote: span(lead), scene: { type: 'life', age, points: report.cycles.map((c) => ({ age: c.age, lead: c.id === lead.id })) } })} />

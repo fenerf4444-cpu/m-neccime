@@ -90,9 +90,9 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   };
 
   const statusBadge = (status: PredictionReminder['status']) => {
-    if (status === 'true') return { label: 'Tuttu', color: 'text-[#6EE7B7]' };
+    if (status === 'true') return { label: 'Tuttu', color: 'text-[#7FD6CB]' };
     if (status === 'partial') return { label: 'Kısmen', color: 'text-[#FDE68A]' };
-    return { label: 'Tutmadı', color: 'text-[#FDA4AF]' };
+    return { label: 'Tutmadı', color: 'text-[#F0B088]' };
   };
 
   return (
@@ -114,7 +114,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
               onClick={handleEnableNotifications}
               className={`h-11 px-3 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
                 notifStatus === 'granted'
-                  ? 'bg-[#10B981]/22 text-[#6EE7B7] border-[#34D399]/50'
+                  ? 'bg-[#1F8A82]/22 text-[#7FD6CB] border-[#2AA39A]/50'
                   : 'bg-[#0C161D] text-[#F2D680] border-[#D4AF37]/30'
               }`}
             >
@@ -135,7 +135,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           {stats.weightedRate !== null && (
             <>
               <span aria-hidden="true">·</span>
-              <span className="font-semibold text-[#6EE7B7]">
+              <span className="font-semibold text-[#7FD6CB]">
                 Genel İsabet: %{stats.weightedRate}
               </span>
             </>
@@ -146,7 +146,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       <div className="p-3.5 sm:p-6 space-y-5">
         {/* Accuracy Scorecard */}
         {stats.totalResolved > 0 && (
-          <section className="glass-card rounded-2xl p-4 border-[#D4AF37]/35 bg-gradient-to-br from-[#D4AF37]/10 via-transparent to-[#10B981]/10 space-y-3.5">
+          <section className="glass-card rounded-2xl p-4 border-[#D4AF37]/35 bg-gradient-to-br from-[#D4AF37]/10 via-transparent to-[#1F8A82]/10 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Trophy className="w-4 h-4 text-[#F2D680]" />
@@ -155,15 +155,15 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                 </span>
               </div>
               {stats.streakHits > 0 && (
-                <span className="text-[13px] font-semibold text-[#6EE7B7]">
+                <span className="text-[13px] font-semibold text-[#7FD6CB]">
                   Seri: {stats.streakHits} isabetli tahmin
                 </span>
               )}
             </div>
 
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="rounded-xl bg-[#071117]/80 border border-[#34D399]/25 p-2.5">
-                <span className="font-mono text-lg font-bold text-[#6EE7B7] block leading-none">
+              <div className="rounded-xl bg-[#071117]/80 border border-[#2AA39A]/25 p-2.5">
+                <span className="font-mono text-lg font-bold text-[#7FD6CB] block leading-none">
                   {stats.trueCount}
                 </span>
                 <span className="text-[13px] text-[#9AA2A5] mt-1 block">Tuttu</span>
@@ -174,8 +174,8 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                 </span>
                 <span className="text-[13px] text-[#9AA2A5] mt-1 block">Kısmen</span>
               </div>
-              <div className="rounded-xl bg-[#071117]/80 border border-[#FB7185]/25 p-2.5">
-                <span className="font-mono text-lg font-bold text-[#FDA4AF] block leading-none">
+              <div className="rounded-xl bg-[#071117]/80 border border-[#F0B088]/25 p-2.5">
+                <span className="font-mono text-lg font-bold text-[#F0B088] block leading-none">
                   {stats.falseCount}
                 </span>
                 <span className="text-[13px] text-[#9AA2A5] mt-1 block">Tutmadı</span>
@@ -202,7 +202,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       </div>
                       <div className="h-1.5 rounded-full bg-[#060C12] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#F2D680] transition-all duration-300"
+                          className="h-full rounded-full bg-gradient-to-r from-[#1F8A82] to-[#F2D680] transition-all duration-300"
                           style={{ width: `${Math.max(4, dom.weightedRate)}%` }}
                         />
                       </div>
@@ -217,11 +217,11 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
         {/* Due Reminders */}
         {dueNow.length > 0 && (
           <div className="space-y-2.5">
-            <span className="text-[13px] font-bold text-[#FDA4AF] block">
+            <span className="text-[13px] font-bold text-[#F0B088] block">
               Günü Gelenler ({dueNow.length})
             </span>
             {dueNow.map((item) => (
-              <div key={item.id} className="glass-card p-4 rounded-xl border-[#FB7185]/45 space-y-3">
+              <div key={item.id} className="glass-card p-4 rounded-xl border-[#F0B088]/45 space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <span className="text-[13px] font-semibold text-[#F2D680] block">
@@ -235,7 +235,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     type="button"
                     aria-label="Sil"
                     onClick={() => onDeleteReminder(item.id)}
-                    className="p-1 text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
+                    className="p-1 text-[#7F878B] hover:text-[#F0B088] cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
@@ -260,7 +260,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       playOrbChime();
                       onResolveReminder(item.id, 'true', noteDrafts[item.id]);
                     }}
-                    className="h-11 px-3.5 rounded-full bg-[#10B981] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 cursor-pointer"
+                    className="h-11 px-3.5 rounded-full bg-[#1F8A82] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>Tuttu</span>
@@ -279,7 +279,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onResolveReminder(item.id, 'false', noteDrafts[item.id])}
-                    className="h-11 px-3.5 rounded-full bg-[#0C161D] border border-[#FB7185]/40 text-[#FDA4AF] text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
+                    className="h-11 px-3.5 rounded-full bg-[#0C161D] border border-[#F0B088]/40 text-[#F0B088] text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <XCircle className="w-3.5 h-3.5" />
                     <span>Tutmadı</span>
@@ -328,7 +328,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     <div className="flex flex-wrap items-center gap-2 text-[13px] font-semibold">
                       <span className="text-[#F2D680]">{formatIsoDateTr(item.dueDate)}</span>
                       <span aria-hidden="true" className="text-[#5C666B]">·</span>
-                      <span className="text-[#6EE7B7]">{DOMAIN_LABELS_TR[item.domain]}</span>
+                      <span className="text-[#7FD6CB]">{DOMAIN_LABELS_TR[item.domain]}</span>
                     </div>
                     <h4 className="font-retro text-sm font-bold text-[#F4EFE0]">{item.title}</h4>
                     <p className="text-[13px] text-[#B9B2A0]">“{item.predictionText}”</p>
@@ -337,7 +337,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onResolveReminder(item.id, 'true')}
-                      className="h-11 px-3.5 rounded-full bg-[#10B981]/18 border border-[#34D399]/35 text-[13px] font-semibold text-[#6EE7B7] cursor-pointer"
+                      className="h-11 px-3.5 rounded-full bg-[#1F8A82]/18 border border-[#2AA39A]/35 text-[13px] font-semibold text-[#7FD6CB] cursor-pointer"
                     >
                       Tuttu
                     </button>
@@ -352,7 +352,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       type="button"
                       aria-label="Sil"
                       onClick={() => onDeleteReminder(item.id)}
-                      className="p-1.5 text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
+                      className="p-1.5 text-[#7F878B] hover:text-[#F0B088] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -443,7 +443,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                         type="button"
                         aria-label="Sil"
                         onClick={() => onDeleteReminder(item.id)}
-                        className="p-1 text-[#7F878B] hover:text-[#FB7185] cursor-pointer"
+                        className="p-1 text-[#7F878B] hover:text-[#F0B088] cursor-pointer"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

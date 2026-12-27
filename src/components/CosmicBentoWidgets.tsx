@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { FortuneDossier } from '../types';
 import { getDailyCard } from '../services/dailyCardService';
 import { getTarotCardImageUrl } from '../services/tarotEngine';
+import { MoonDisc } from './MoonDisc';
 import { TarotCardVisual } from './TarotCardVisual';
 import { hapticFlip, hapticTick } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
@@ -16,31 +17,6 @@ interface CosmicBentoWidgetsProps {
   onOpenSynastry: () => void;
   onOpenChart?: () => void;
   onShareCard?: (payload: ShareCardPayload) => void;
-}
-
-function MoonOrb({ ratio }: { ratio: number }) {
-  const angle = ratio * Math.PI * 2;
-  const rx = Math.abs(Math.cos(angle)) * 13;
-  const isWaxing = ratio <= 0.5;
-  const sweepOuter = isWaxing ? 1 : 0;
-  const sweepInner = ratio < 0.25 || ratio > 0.75 ? (isWaxing ? 0 : 1) : isWaxing ? 1 : 0;
-
-  return (
-    <svg viewBox="0 0 34 34" className="w-9 h-9 shrink-0" aria-hidden="true">
-      <defs>
-        <radialGradient id="bento-moon-glow" cx="50%" cy="50%" r="55%">
-          <stop offset="65%" stopColor="#F2D680" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#F2D680" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-      <circle cx="17" cy="17" r="16" fill="url(#bento-moon-glow)" />
-      <circle cx="17" cy="17" r="13" fill="#0B131B" stroke="#D4AF37" strokeOpacity="0.65" strokeWidth="1" />
-      <path
-        d={`M 17 4 A 13 13 0 0 ${sweepOuter} 17 30 A ${rx.toFixed(2)} 13 0 0 ${sweepInner} 17 4 Z`}
-        fill="#F4EFE0"
-      />
-    </svg>
-  );
 }
 
 export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
@@ -175,7 +151,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
                 playOrbChime();
                 onAskDailyCard(dailyName, dailyMeaning);
               }}
-              className="text-[13px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
+              className="text-[13px] font-semibold text-[#7FD6CB] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
             >
               <span>Yorumlat</span>
               <ChevronRight className="w-3 h-3" />
@@ -195,11 +171,11 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
       >
         <div className="flex items-center justify-between gap-1">
           <span className="text-[13px] font-semibold text-[#F2D680] truncate">Ay Fazı</span>
-          <span className="text-[13px] font-mono text-[#6EE7B7] shrink-0">%{illuminationPct}</span>
+          <span className="text-[13px] font-mono text-[#7FD6CB] shrink-0">%{illuminationPct}</span>
         </div>
 
         <div className="flex items-center gap-2.5 min-w-0">
-          <MoonOrb ratio={dossier.liveSky.moonPhaseRatio} />
+          <MoonDisc phase={dossier.liveSky.moonPhaseRatio} className="w-14 h-14 -m-1 shrink-0" />
           <div className="min-w-0">
             <span className="font-retro text-[13px] sm:text-sm font-semibold text-[#F4EFE0] block truncate">
               {dossier.liveSky.moonPhaseName.split('·')[0].trim()}
@@ -217,7 +193,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
           <span className="text-[13px] font-semibold text-[#F2D680] truncate">Retro Takvimi</span>
           <span
             className={`text-[13px] font-mono font-semibold shrink-0 ${
-              liveRetros.length > 0 ? 'text-[#FB7185]' : 'text-[#6EE7B7]'
+              liveRetros.length > 0 ? 'text-[#F0B088]' : 'text-[#7FD6CB]'
             }`}
           >
             {liveRetros.length > 0 ? `${liveRetros.length} Aktif` : 'Temiz'}
@@ -235,7 +211,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
           </div>
         ) : (
           <div className="space-y-0.5">
-            <p className="text-[13px] font-semibold text-[#6EE7B7]">Tüm Gezegenler Düz</p>
+            <p className="text-[13px] font-semibold text-[#7FD6CB]">Tüm Gezegenler Düz</p>
             <p className="text-[13px] text-[#B9B2A0] leading-snug">
               Bugün geri hareket eden gezegen yok.
             </p>
@@ -255,7 +231,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
       >
         <div className="flex items-center justify-between gap-1">
           <span className="text-[13px] font-semibold text-[#F2D680] truncate">Burç Uyumu</span>
-          <Heart className="w-3.5 h-3.5 text-[#FB7185] shrink-0" />
+          <Heart className="w-3.5 h-3.5 text-[#F0B088] shrink-0" />
         </div>
         <div>
           <span className="font-retro text-sm font-semibold text-[#F4EFE0] block truncate">

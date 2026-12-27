@@ -31,7 +31,7 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
             <input type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 w-5 h-5 shrink-0 accent-[#D4AF37]" />
             Bu çocuğun annesi, babası ya da yasal velisiyim.
           </label>
-          {problem && <p role="alert" className="text-[15px] text-[#FDA4AF]">{problem}</p>}
+          {problem && <p role="alert" className="text-[15px] text-[#F0B088]">{problem}</p>}
           <button type="submit" className={PRIMARY}>Haritasını aç</button>
           <Note>Hesap bu cihazda yapılır. Bilgiler kaydedilmez, yapay zekâya gönderilmez, bu sayfadan çıkınca silinir.</Note>
         </form>
@@ -45,15 +45,28 @@ export const ChildModule: React.FC<ModuleProps> = ({ input, actions }) => {
         <strong className="text-[#FFF8E3]">Kısaca: </strong>{report.summary}
       </Lead>
       {report.notes.map((n) => <Note key={n}>{n}</Note>)}
+      {report.traits.length > 0 && (
+        <Section title="Onu farklı kılan">
+          <ul className="space-y-4">
+            {report.traits.map((t) => (
+              <li key={t.basis} className="space-y-1">
+                <p className="font-retro text-lg leading-snug text-[#FFF8E3] max-w-prose">{t.text}</p>
+                <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">{t.tip}</p>
+                <p className="text-[13px] text-[#9AA2A5]">{t.basis}</p>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {report.sections.map((s) => (
         <Section key={s.id} title={s.title}>
           <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{s.text}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#6EE7B7]">Bunu dene: </strong>{s.tryThis}</p>
-          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#FDA4AF]">Bundan kaçın: </strong>{s.avoid}</p>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#7FD6CB]">Bunu dene: </strong>{s.tryThis}</p>
+          <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose"><strong className="text-[#F0B088]">Bundan kaçın: </strong>{s.avoid}</p>
           <p className="text-[13px] text-[#9AA2A5]">{s.basis}</p>
         </Section>
       ))}
-      <Section title="Yaşına uygun üç soru">
+      <Section title={report.talkTitle}>
         <ul className="space-y-2 font-retro text-lg leading-snug text-[#F4EFE0]">{report.talk.map((t) => <li key={t}>“{t}”</li>)}</ul>
       </Section>
       <Reflect question="Bugün onu düzeltmeden, sadece dinlediğin bir an oldu mu?" />
