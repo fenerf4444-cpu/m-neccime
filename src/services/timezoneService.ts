@@ -83,6 +83,15 @@ export function getBirthUtcOffset(
   );
 }
 
+/** Date and time as a clock at the place showed it, whatever zone this device is in. */
+export function formatMomentAt(moment: Date, location: LocationCoordinates): string {
+  const format = { dateStyle: 'long', timeStyle: 'short' } as const;
+  const timeZone = resolveTimeZoneId(location);
+  if (timeZone) return moment.toLocaleString('tr-TR', { ...format, timeZone });
+  const shifted = new Date(moment.getTime() + location.timezone * 3600000);
+  return shifted.toLocaleString('tr-TR', { ...format, timeZone: 'UTC' });
+}
+
 export function formatUtcOffset(offsetHours: number): string {
   const totalMinutes = Math.round(Math.abs(offsetHours) * 60);
   const h = Math.floor(totalMinutes / 60);

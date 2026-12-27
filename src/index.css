@@ -219,3 +219,59 @@ button, a, input, select {
   from { background-position: 180% 0; }
   to { background-position: -40% 0; }
 }
+
+/* The PDF report: only seen by the printer, dark on white, on whole pages. */
+.print-report {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  html:has(.print-report),
+  body:has(.print-report) {
+    background: #fff !important;
+    color: #1b1b1b !important;
+    height: auto;
+    overflow: visible;
+  }
+  body:has(.print-report) > :not(.print-report) {
+    display: none !important;
+  }
+  .print-report {
+    display: block;
+    font: 10.5pt/1.5 'Plus Jakarta Sans', system-ui, sans-serif;
+    color: #1b1b1b;
+  }
+  .print-report h1 {
+    font: 600 21pt/1.2 'Fraunces', Georgia, serif;
+    margin-bottom: 4mm;
+  }
+  .print-report h2 {
+    font: 600 13pt/1.3 'Fraunces', Georgia, serif;
+    margin: 7mm 0 2mm;
+    break-after: avoid;
+  }
+  .print-report p {
+    margin-bottom: 2mm;
+  }
+  .print-report .small {
+    font-size: 8.5pt;
+    color: #4a4a4a;
+  }
+  .print-report table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-report th,
+  .print-report td {
+    text-align: left;
+    vertical-align: top;
+    padding: 1.6mm 3mm 1.6mm 0;
+    border-bottom: 0.2mm solid #c9c2ae;
+  }
+  .print-report tr {
+    break-inside: avoid;
+  }
+}

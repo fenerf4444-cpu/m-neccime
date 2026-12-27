@@ -342,14 +342,34 @@ function solvePlacidusCusp(
   return normalizeDegrees(lonRad * RAD2DEG);
 }
 
+/** Ecliptic longitude rising over a horizon with the given pole height, for an oblique ascension. */
+function risingLongitude(obliqueAscensionDeg: number, poleDeg: number, epsDeg: number): number {
+  return calculateAscendantAndMC(obliqueAscensionDeg - 90, poleDeg, epsDeg).asc;
+}
+
+/** Regiomontanus: the equator is cut into twelve equal parts and projected onto the ecliptic. */
+function regiomontanusCusps(ramc: number, lat: number, eps: number, asc: number, mc: number): number[] {
+  const poleOf = (sine: number) => Math.atan(Math.tan(lat * DEG2RAD) * sine) * RAD2DEG;
+  const outer = poleOf(0.5);
+  const inner = poleOf(Math.cos(30 * DEG2RAD));
+  const h11 = risingLongitude(ramc + 30, outer, eps);
+  const h12 = risingLongitude(ramc + 60, inner, eps);
+  const h2 = risingLongitude(ramc + 120, inner, eps);
+  const h3 = risingLongitude(ramc + 150, outer, eps);
+  const east = [asc, h2, h3, normalizeDegrees(mc + 180), normalizeDegrees(h11 + 180), normalizeDegrees(h12 + 180)];
+  return [...east, ...east.map((cusp) => normalizeDegrees(cusp + 180))];
+}
+
+export type HouseSystem = BirthInput['houseSystem'] | 'regiomontanus';
+
 /**
- * Calculates house cusps for Placidus, Whole Sign, or Equal House
+ * Calculates house cusps for Placidus, Regiomontanus, Whole Sign, or Equal House
  */
 export function calculateHouseCusps(
   ascDeg: number,
   mcDeg: number,
   latDeg: number,
-  system: 'placidus' | 'whole_sign' | 'equal',
+  system: HouseSystem,
   ayanamsaVal: number,
   lstDeg?: number,
   obliquityDeg: number = 23.4393
@@ -365,6 +385,8 @@ export function calculateHouseCusps(
     for (let h = 0; h < 12; h++) {
       rawHouses.push(normalizeDegrees(ascDeg + h * 30));
     }
+  } else if (system === 'regiomontanus' && typeof lstDeg === 'number') {
+    rawHouses.push(...regiomontanusCusps(lstDeg, latDeg, obliquityDeg, ascDeg, mcDeg));
   } else {
     // Placidus: use true Placidus when LST is available and |lat| < 66.5
     const ic = normalizeDegrees(mcDeg + 180);
@@ -625,8 +647,9 @@ export function calculateAspects(planets: PlanetPosition[]): AspectData[] {
   return aspects.sort((a, b) => a.orb - b.orb);
 }
 
-const HOUSE_SYSTEM_LABELS: Record<BirthInput['houseSystem'], string> = {
+const HOUSE_SYSTEM_LABELS: Record<HouseSystem, string> = {
   placidus: 'Placidus',
+  regiomontanus: 'Regiomontanus',
   whole_sign: 'Whole Sign',
   equal: 'Equal House',
 };
@@ -641,18 +664,37 @@ export function generateWesternChart(input: BirthInput): WesternChartResult {
   const minute = Number.isFinite(minRaw) ? minRaw : 0;
 
   const utcHour = hour - getBirthUtcOffset(input);
-  const jd = calculateJulianDay(year, month, day, utcHour, minute);
-  const ayanamsa = calculateAyanamsa(jd, input.ayanamsa);
+  return buildChartAt({
+    jd: calculateJulianDay(year, month, day, utcHour, minute),
+    latitude: input.location.latitude,
+    longitude: input.location.longitude,
+    houseSystem: input.houseSystem,
+    ayanamsa: input.ayanamsa,
+  });
+}
+
+export interface ChartMoment {
+  /** Julian Day, universal time. */
+  jd: number;
+  latitude: number;
+  longitude: number;
+  houseSystem: HouseSystem;
+  ayanamsa: BirthInput['ayanamsa'];
+}
+
+/** The sky at any moment and place: a birth, a solar return or the time a question was asked. */
+export function buildChartAt({ jd, latitude, longitude, houseSystem, ayanamsa: ayanamsaModel }: ChartMoment): WesternChartResult {
+  const ayanamsa = calculateAyanamsa(jd, ayanamsaModel);
   const obliquity = getObliquity(jd);
   const gmst = getGMST(jd);
-  const lst = getLST(jd, input.location.longitude);
+  const lst = getLST(jd, longitude);
 
-  const { asc, mc } = calculateAscendantAndMC(lst, input.location.latitude, obliquity);
+  const { asc, mc } = calculateAscendantAndMC(lst, latitude, obliquity);
   const houses = calculateHouseCusps(
     asc,
     mc,
-    input.location.latitude,
-    input.houseSystem,
+    latitude,
+    houseSystem,
     ayanamsa.value,
     lst,
     obliquity
@@ -769,7 +811,7 @@ export function generateWesternChart(input: BirthInput): WesternChartResult {
       obliquityDeg: obliquity,
       ayanamsaDeg: ayanamsa.value,
       ayanamsaLabel: ayanamsa.label,
-      houseSystemLabel: HOUSE_SYSTEM_LABELS[input.houseSystem],
+      houseSystemLabel: HOUSE_SYSTEM_LABELS[houseSystem],
     },
     ascendant: ascCusp,
     midheaven: mcCusp,

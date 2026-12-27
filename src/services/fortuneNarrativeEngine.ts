@@ -284,6 +284,13 @@ function buildKarmicProfile(
   };
 }
 
+/** What each planet stands for, so a hard contact reads as two sides of a person. */
+const INNER_VOICE: Record<string, string> = {
+  sun: 'Özgüvenin', moon: 'Duyguların', mercury: 'Aklın', venus: 'Kalbin', mars: 'Öfken',
+  jupiter: 'Büyüme isteğin', saturn: 'Sorumluluğun', uranus: 'Özgürlük isteğin',
+  neptune: 'Hayallerin', pluto: 'Kontrol isteğin',
+};
+
 export function buildFortuneDossier(
   input: BirthInput,
   isTimeApproximate = Boolean(input.timeUnknown)
@@ -391,7 +398,7 @@ export function buildFortuneDossier(
   if (hardAspects.length > 0) {
     hardAspects.slice(0, 3).forEach((a) => {
       shadowWarnings.push(
-        `${a.planet1.nameTr}${areaNote(a.planet1.house)} ile ${a.planet2.nameTr}${areaNote(a.planet2.house)} arasında sert ${a.typeTr.split(' ')[0].toLowerCase()} gerilimi var.`
+        `${INNER_VOICE[a.planet1.id] ?? a.planet1.nameTr} ile ${(INNER_VOICE[a.planet2.id] ?? a.planet2.nameTr).toLocaleLowerCase('tr-TR')} çekişiyor (${a.planet1.nameTr} ve ${a.planet2.nameTr}).`
       );
     });
   }

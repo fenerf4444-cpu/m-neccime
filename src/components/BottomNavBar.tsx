@@ -5,6 +5,7 @@ import iconTodayImg from '../assets/optimized/collage_sun_tarot.webp';
 import iconOracleImg from '../assets/optimized/nav_icon_oracle.webp';
 import iconChartImg from '../assets/optimized/nav_icon_chart.webp';
 import iconTarotImg from '../assets/optimized/nav_icon_tarot.webp';
+import iconAnalysisImg from '../assets/optimized/collage_oracle_muse.webp';
 import iconTimelineImg from '../assets/optimized/nav_icon_timeline.webp';
 import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
 import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
@@ -17,6 +18,7 @@ export type WorkspaceTabId =
   | 'chat'
   | 'stage'
   | 'tarot'
+  | 'analysis'
   | 'timeline'
   | 'systems'
   | 'magazine'
@@ -35,6 +37,7 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'chat', desktopLabel: 'Fal Odası', mobileLabel: 'Fal', imgSrc: iconOracleImg },
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
   { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg },
+  { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg },
   { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg },
   { id: 'systems', desktopLabel: '6 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg },
   { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg },

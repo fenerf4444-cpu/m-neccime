@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildDateGuard } from '../server/dateGuard';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
-import { buildReadingBrief, buildReadingFocus, findEclipseContacts } from '../src/services/readingBriefEngine';
+import { buildReadingBrief, buildReadingFocus } from '../src/services/readingBriefEngine';
+import { findEclipseContacts } from '../src/services/eclipseEngine';
 import { fetchSseStream } from '../src/services/streamingClient';
 import { SAMPLE_INPUT } from './fixtures/person';
 

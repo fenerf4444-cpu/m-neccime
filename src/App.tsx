@@ -1459,6 +1459,21 @@ export const App: React.FC = () => {
                 onResetSession={() => startWelcomeReading(dossier, birthInput, archiveRecords)}
                 onRetryLast={handleRetryLast}
                 onEnneagramUpdated={() => setEnneagramVersion((v) => v + 1)}
+                people={savedProfiles}
+                onRememberReading={(question, answer, basis) =>
+                  rememberReading(
+                    question,
+                    {
+                      id: `analysis_${Date.now()}`,
+                      sender: 'oracle',
+                      text: answer,
+                      horizon: 'overview',
+                      activeFocus: { aspectLabel: basis },
+                    },
+                    birthInput,
+                    dossier
+                  )
+                }
               />
             </Suspense>
           )}
