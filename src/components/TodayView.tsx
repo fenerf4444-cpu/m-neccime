@@ -12,6 +12,8 @@ import {
 } from '../services/lifeProfileService';
 import { ChartSurprise, describeRarity } from '../services/chartSurpriseEngine';
 import { DailyCard } from '../services/dailyCardService';
+import type { ShareCardPayload } from '../services/shareCardGenerator';
+import { getTarotCardImageUrl } from '../services/tarotEngine';
 import { strongestElement } from '../services/chartElement';
 import { DailyPulse, DayTone, linkCardToDay } from '../services/dailyPulseEngine';
 import { DecisionResult } from '../services/decisionEngine';
@@ -64,6 +66,7 @@ export interface TodayViewProps {
   onForgetFact: (fact: string) => void;
   onAsk: (question: string) => void;
   onOpenChat: () => void;
+  onShare: (payload: ShareCardPayload) => void;
 }
 
 const TONE: Record<DayTone, { label: string; color: string; height: string }> = {
@@ -135,6 +138,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onForgetFact,
   onAsk,
   onOpenChat,
+  onShare,
 }) => {
   const still = useReducedMotion();
   const [dayIndex, setDayIndex] = useState(0);
@@ -265,7 +269,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
                   onClick={() => onAsk(reading.question)}
                   className="group w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left border-y border-[#D4AF37]/25 cursor-pointer"
                 >
-                  <span className="font-retro italic text-lg text-[#F2D680]">{reading.question}</span>
+                  <span className="font-retro text-lg text-[#F2D680]">{reading.question}</span>
                   <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
                 </button>
               )}
@@ -324,6 +328,16 @@ export const TodayView: React.FC<TodayViewProps> = ({
             luck={luck}
             onDraw={onDrawCard}
             onRetry={onRetryCard}
+            onShare={() =>
+              card &&
+              onShare({
+                kind: 'daily_card',
+                kicker: 'Bugünün kartı',
+                headline: `${card.card.nameTr}${card.isReversed ? ' (ters)' : ''}`,
+                body: cardReading?.doToday || (card.isReversed ? card.card.reversedMeaning : card.card.uprightMeaning),
+                scene: { type: 'card', image: getTarotCardImageUrl(card.card), isReversed: card.isReversed },
+              })
+            }
           />
         </Rise>
 

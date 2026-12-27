@@ -14,6 +14,7 @@ import { type LifeEvent, rectify } from '../src/services/analysis/rectification'
 import { buildRelationship, circularMidpoint, describeRelationshipForAi } from '../src/services/analysis/relationship';
 import { DAY_MS, findContacts, findSolarReturn, jdOf, longitudeOf, msOf, progressedJd, separation, transitMovers } from '../src/services/analysis/skyContacts';
 import { buildYearMap, yearHighlights } from '../src/services/analysis/yearMap';
+import { buildYearSky } from '../src/services/analysis/yearSky';
 
 const NOW = new Date('2026-12-27T12:00:00Z');
 const PARTNER: BirthInput = { ...SAMPLE_INPUT, name: 'Can Deneme', birthDate: '1992-11-03', birthTime: '08:10' };
@@ -237,4 +238,14 @@ describe('birth time search', () => {
 it('puts the site link in every shared text', () => {
   const text = buildShareText({ kind: 'analysis', kicker: 'x', headline: 'Başlık', body: 'Metin' });
   expect(text).toContain('https://muneccime.pages.dev');
+});
+
+it('draws the same easiest and hardest month that the text names', () => {
+  const map = buildYearMap(SAMPLE_INPUT, dossier, { now: NOW });
+  const { easiest, hardest } = yearHighlights(map);
+  const stars = buildYearSky(map);
+  expect(stars).toHaveLength(12);
+  expect(stars.findIndex((s) => s.role === 'easiest')).toBe(easiest ? map.months.indexOf(easiest) : -1);
+  expect(stars.findIndex((s) => s.role === 'hardest')).toBe(hardest ? map.months.indexOf(hardest) : -1);
+  expect(Math.max(...stars.map((s) => Math.abs(s.height)))).toBeCloseTo(1);
 });

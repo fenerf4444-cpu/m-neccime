@@ -513,7 +513,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             onClick={() => onAskOracle(askFor[id])}
             className="group w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left border-y border-[#D4AF37]/25 cursor-pointer disabled:opacity-45"
           >
-            <span className="font-retro italic text-lg leading-snug text-[#F2D680]">{askFor[id]}</span>
+            <span className="font-retro text-lg leading-snug text-[#F2D680]">{askFor[id]}</span>
             <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
           </button>
         )}

@@ -81,11 +81,11 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
       <div className="relative flex flex-wrap items-center justify-between gap-2 mb-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <h4 className="font-retro italic text-sm sm:text-base font-semibold text-[#F4EFE0] truncate">
+            <h4 className="font-retro text-sm sm:text-base font-semibold text-[#F4EFE0] truncate">
               {pickedCards.length}/{targetCount} · Kart Yelpazesi
             </h4>
           </div>
-          <p className="text-[10px] sm:text-[11px] text-[#9AA2A5] truncate">
+          <p className="text-[13px] sm:text-[13px] text-[#9AA2A5] truncate">
             Parmağınla kartların üzerinde kaydır, altın parıltılı kartı seç.
           </p>
         </div>
@@ -99,7 +99,7 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
                 setFlippedIds({});
                 onChangeTargetCount(1);
               }}
-              className={`h-7 px-2 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+              className={`h-11 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
                 targetCount === 1
                   ? 'bg-[#D4AF37] text-[#060A0E]'
                   : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
@@ -114,7 +114,7 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
                 setFlippedIds({});
                 onChangeTargetCount(3);
               }}
-              className={`h-7 px-2 rounded-md text-[10px] font-semibold cursor-pointer transition-colors ${
+              className={`h-11 px-3.5 rounded-full text-[13px] font-semibold cursor-pointer transition-colors ${
                 targetCount === 3
                   ? 'bg-[#D4AF37] text-[#060A0E]'
                   : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
@@ -128,7 +128,7 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
             type="button"
             onClick={handleShuffle}
             title="Desteyi Karıştır"
-            className="h-7 px-2 rounded-lg bg-[#0E1D1B] border border-[#34D399]/30 text-[#6EE7B7] hover:bg-[#10B981]/20 text-[10px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="h-11 px-3.5 rounded-full bg-[#0E1D1B] border border-[#34D399]/30 text-[#6EE7B7] hover:bg-[#10B981]/20 text-[13px] font-semibold flex items-center gap-1 cursor-pointer"
           >
             <Shuffle className="w-3 h-3" />
             <span className="hidden sm:inline">Karıştır</span>
@@ -226,13 +226,13 @@ export const InteractiveTarotFan: React.FC<InteractiveTarotFanProps> = ({
 
       {/* Selected Cards Mini Readout Strip */}
       {pickedCards.length > 0 && (
-        <div className="relative mt-2 pt-2 border-t border-[#D4AF37]/16 flex items-center justify-center gap-2 text-[11px] flex-wrap">
+        <div className="relative mt-2 pt-2 border-t border-[#D4AF37]/16 flex items-center justify-center gap-2 text-[13px] flex-wrap">
           {pickedCards.map((pc) => (
             <span
               key={pc.card.id}
               className="text-[#F2D680] font-semibold tracking-tight"
             >
-              {pc.position.titleTr}: <span className="text-[#F4EFE0] font-retro italic">{pc.card.nameTr}</span>
+              {pc.position.titleTr}: <span className="text-[#F4EFE0] font-retro">{pc.card.nameTr}</span>
             </span>
           ))}
         </div>

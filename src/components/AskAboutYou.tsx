@@ -78,7 +78,7 @@ export const AskAboutYou: React.FC<AskAboutYouProps> = ({ question, onAnswer, on
                 type="submit"
                 disabled={!text.trim()}
                 aria-label="Cevabı kaydet"
-                className="w-10 h-10 shrink-0 rounded-full bg-[#D4AF37] text-[#060A0E] flex items-center justify-center cursor-pointer disabled:opacity-40"
+                className="w-10 h-11 shrink-0 rounded-full bg-[#D4AF37] text-[#060A0E] flex items-center justify-center cursor-pointer disabled:opacity-40"
               >
                 <ArrowRight className="w-5 h-5" />
               </button>

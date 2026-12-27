@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { FortuneDossier } from '../types';
 import { getDailyCard } from '../services/dailyCardService';
+import { getTarotCardImageUrl } from '../services/tarotEngine';
 import { TarotCardVisual } from './TarotCardVisual';
 import { hapticFlip, hapticTick } from '../services/hapticService';
 import { playOrbChime, playTarotCardChime } from '../services/ambientAudioService';
@@ -96,8 +97,8 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
       {/* 1. Günün Kartı — 3D Gold-Foil Flip */}
       <div className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-2 min-w-0 relative overflow-hidden">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[11px] font-semibold text-[#F2D680] truncate">Günün Kartı</span>
-          <span className="text-[10px] text-[#8F9699] shrink-0">Dokun</span>
+          <span className="text-[13px] font-semibold text-[#F2D680] truncate">Günün Kartı</span>
+          <span className="text-[13px] text-[#8F9699] shrink-0">Dokun</span>
         </div>
 
         <button
@@ -135,10 +136,10 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
             </div>
           </div>
           <div className="min-w-0 flex-1">
-            <span className="font-retro italic text-sm font-semibold text-[#F4EFE0] block truncate">
+            <span className="font-retro text-sm font-semibold text-[#F4EFE0] block truncate">
               {dailyFlipped ? dailyName : 'Kapalı Kart'}
             </span>
-            <span className="text-[10px] text-[#B9B2A0] leading-snug line-clamp-2 block mt-0.5">
+            <span className="text-[13px] text-[#B9B2A0] leading-snug line-clamp-2 block mt-0.5">
               {dailyFlipped ? dailyKeywords.slice(0, 2).join(' · ') : 'Bugünün kartını çek'}
             </span>
           </div>
@@ -157,10 +158,10 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
                     headline: dailyName,
                     body: dailyMeaning,
                     footerNote: dailyKeywords.slice(0, 3).join(' · '),
-                    accentColor: '#10B981',
+                    scene: drawn && { type: 'card', image: getTarotCardImageUrl(drawn.card), isReversed: drawn.isReversed },
                   });
                 }}
-                className="text-[10px] font-semibold text-[#F2D680] hover:text-[#FFF8E3] flex items-center gap-1 cursor-pointer"
+                className="text-[13px] font-semibold text-[#F2D680] hover:text-[#FFF8E3] flex items-center gap-1 cursor-pointer"
               >
                 <Share2 className="w-3 h-3" />
                 <span>Paylaş</span>
@@ -174,7 +175,7 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
                 playOrbChime();
                 onAskDailyCard(dailyName, dailyMeaning);
               }}
-              className="text-[10px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
+              className="text-[13px] font-semibold text-[#6EE7B7] hover:text-[#F2D680] flex items-center gap-0.5 cursor-pointer"
             >
               <span>Yorumlat</span>
               <ChevronRight className="w-3 h-3" />
@@ -193,17 +194,17 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
         className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-2 text-left min-w-0 cursor-pointer hover:border-[#D4AF37]/40 transition-colors"
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[11px] font-semibold text-[#F2D680] truncate">Ay Fazı</span>
-          <span className="text-[10px] font-mono text-[#6EE7B7] shrink-0">%{illuminationPct}</span>
+          <span className="text-[13px] font-semibold text-[#F2D680] truncate">Ay Fazı</span>
+          <span className="text-[13px] font-mono text-[#6EE7B7] shrink-0">%{illuminationPct}</span>
         </div>
 
         <div className="flex items-center gap-2.5 min-w-0">
           <MoonOrb ratio={dossier.liveSky.moonPhaseRatio} />
           <div className="min-w-0">
-            <span className="font-retro italic text-xs sm:text-sm font-semibold text-[#F4EFE0] block truncate">
+            <span className="font-retro text-[13px] sm:text-sm font-semibold text-[#F4EFE0] block truncate">
               {dossier.liveSky.moonPhaseName.split('·')[0].trim()}
             </span>
-            <span className="text-[10px] text-[#B9B2A0] leading-snug line-clamp-2 block mt-0.5">
+            <span className="text-[13px] text-[#B9B2A0] leading-snug line-clamp-2 block mt-0.5">
               {dossier.liveSky.planetaryHourLordTr} saati · {dossier.liveSky.planetaryHourTheme}
             </span>
           </div>
@@ -213,9 +214,9 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
       {/* 3. Retro Takvimi — Real Live Retrograde Transits */}
       <div className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-1.5 min-w-0">
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[11px] font-semibold text-[#F2D680] truncate">Retro Takvimi</span>
+          <span className="text-[13px] font-semibold text-[#F2D680] truncate">Retro Takvimi</span>
           <span
-            className={`text-[10px] font-mono font-semibold shrink-0 ${
+            className={`text-[13px] font-mono font-semibold shrink-0 ${
               liveRetros.length > 0 ? 'text-[#FB7185]' : 'text-[#6EE7B7]'
             }`}
           >
@@ -225,17 +226,17 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
 
         {liveRetros.length > 0 ? (
           <div className="space-y-0.5 min-w-0">
-            <p className="text-xs font-semibold text-[#F4EFE0] truncate">
+            <p className="text-[13px] font-semibold text-[#F4EFE0] truncate">
               {liveRetros.slice(0, 3).map((r) => `${r.glyph} ${r.nameTr}`).join(' · ')}
             </p>
-            <p className="text-[10px] text-[#B9B2A0] line-clamp-2 leading-snug">
+            <p className="text-[13px] text-[#B9B2A0] line-clamp-2 leading-snug">
               {retroText}
             </p>
           </div>
         ) : (
           <div className="space-y-0.5">
-            <p className="text-xs font-semibold text-[#6EE7B7]">Tüm Gezegenler Düz</p>
-            <p className="text-[10px] text-[#B9B2A0] leading-snug">
+            <p className="text-[13px] font-semibold text-[#6EE7B7]">Tüm Gezegenler Düz</p>
+            <p className="text-[13px] text-[#B9B2A0] leading-snug">
               Bugün geri hareket eden gezegen yok.
             </p>
           </div>
@@ -253,14 +254,14 @@ export const CosmicBentoWidgets: React.FC<CosmicBentoWidgetsProps> = ({
         className="glass-card rounded-2xl p-3 flex flex-col justify-between gap-1.5 text-left min-w-0 cursor-pointer hover:border-[#D4AF37]/45 transition-colors bg-gradient-to-br from-[#312E81]/22 via-transparent to-[#D4AF37]/10"
       >
         <div className="flex items-center justify-between gap-1">
-          <span className="text-[11px] font-semibold text-[#F2D680] truncate">Burç Uyumu</span>
+          <span className="text-[13px] font-semibold text-[#F2D680] truncate">Burç Uyumu</span>
           <Heart className="w-3.5 h-3.5 text-[#FB7185] shrink-0" />
         </div>
         <div>
-          <span className="font-retro italic text-sm font-semibold text-[#F4EFE0] block truncate">
+          <span className="font-retro text-sm font-semibold text-[#F4EFE0] block truncate">
             {dossier.sunSignTr} · {dossier.moonSignTr}
           </span>
-          <span className="text-[10px] text-[#B9B2A0] flex items-center gap-0.5 mt-0.5">
+          <span className="text-[13px] text-[#B9B2A0] flex items-center gap-0.5 mt-0.5">
             <span className="truncate">2 kişi uyumunu test et</span>
             <ChevronRight className="w-3 h-3 text-[#D4AF37] shrink-0" />
           </span>

@@ -962,7 +962,7 @@ export const Celestial3DStage: React.FC<Celestial3DStageProps> = ({
 
   if (contextLost) {
     return (
-      <div className="w-full h-full flex items-center justify-center bg-[#16192C] text-xs text-[#FAF4E6] p-6 text-center">
+      <div className="w-full h-full flex items-center justify-center bg-[#16192C] text-[13px] text-[#FAF4E6] p-6 text-center">
         3D gökyüzü sahnesi yeniden başlatılıyor...
       </div>
     );

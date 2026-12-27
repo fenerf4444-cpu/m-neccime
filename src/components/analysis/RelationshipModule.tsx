@@ -108,8 +108,11 @@ export const RelationshipModule: React.FC<ModuleProps> = ({ input, people, actio
               kicker: 'İlişki haritamız',
               headline: report.headline,
               body: `${strongest.plain} ${hardest.id !== strongest.id ? hardest.tip : ''}`,
-              accentColor: '#FB7185',
-              bars: report.themes.slice(0, 5).map((t) => ({ label: t.label, support: t.support, effort: t.effort })),
+              scene: {
+                type: 'pair',
+                strong: { label: strongest.label, note: 'bizi taşıyor', weight: strongest.support },
+                heavy: hardest.id !== strongest.id && hardest.effort > 0 ? { label: hardest.label, note: 'emek istiyor', weight: hardest.effort } : undefined,
+              },
             })
           }
         />

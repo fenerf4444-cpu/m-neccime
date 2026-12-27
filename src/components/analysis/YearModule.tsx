@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
 import type { LocationCoordinates } from '../../types';
 import { TECHNIQUE_NAMES, buildYearMap, describeYearForAi, getYearMap, yearHighlights, type AreaTheme } from '../../services/analysis/yearMap';
+import { buildYearSky } from '../../services/analysis/yearSky';
 import { areaOf } from '../../services/analysis/lifeAreas';
 import { HOUSE_AREA, formatDayTr } from '../../services/personalSignalEngine';
 import { formatMomentAt } from '../../services/timezoneService';
@@ -48,8 +49,7 @@ export const YearModule: React.FC<ModuleProps & { onPrint: () => void }> = ({ in
       headline: t.headline,
       body: `${t.plain} ${t.advice}`,
       footerNote: t.nextDate ? `Öne çıkan tarih: ${formatDayTr(t.nextDate, true)}` : undefined,
-      sigil: dossier,
-      bars: themes.slice(0, 3).map((x) => ({ label: x.label, support: x.support, effort: x.tension })),
+      scene: { type: 'year', stars: buildYearSky(map) },
     });
 
   return (

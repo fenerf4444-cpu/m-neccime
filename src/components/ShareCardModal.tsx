@@ -68,7 +68,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `muneccime-${payload.kind}-${format}.png`;
+    a.download = `muneccime-${payload.kind}-${format}.jpg`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -78,8 +78,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
   const handleNativeShare = async () => {
     if (!blob || !payload) return;
     hapticTick();
-    const file = new File([blob], `muneccime-${payload.kind}-${format}.png`, {
-      type: 'image/png',
+    const file = new File([blob], `muneccime-${payload.kind}-${format}.jpg`, {
+      type: 'image/jpeg',
     });
 
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -125,14 +125,14 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
             animate={{ scale: 1, y: 0 }}
             exit={{ scale: 0.95, y: 8 }}
             onClick={(e) => e.stopPropagation()}
-            className="glass-panel rounded-2xl border border-[#D4AF37]/45 max-w-md w-full p-4 sm:p-5 space-y-3.5 max-h-[92dvh] overflow-y-auto"
+            className="glass-panel rounded-2xl border border-[#D4AF37]/45 max-w-md w-full p-4 sm:p-5 space-y-3.5 max-h-[94dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-[#F2D680] block">
+                <span className="text-[13px] font-semibold text-[#F2D680] block">
                   Paylaşılabilir Kart
                 </span>
-                <h3 className="font-retro italic text-lg font-bold text-[#F4EFE0] truncate">
+                <h3 className="font-retro text-lg font-bold text-[#F4EFE0] truncate">
                   {payload.headline}
                 </h3>
               </div>
@@ -167,7 +167,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
 
             <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/28 bg-[#050A0E] flex items-center justify-center min-h-[260px]">
               {loading && (
-                <div className="flex flex-col items-center gap-2 text-xs text-[#9AA2A5] py-16">
+                <div className="flex flex-col items-center gap-2 text-[13px] text-[#9AA2A5] py-16">
                   <Loader2 className="w-5 h-5 animate-spin text-[#F2D680]" />
                   <span>Kart hazırlanıyor...</span>
                 </div>
@@ -179,7 +179,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                   className={
                     format === 'square'
                       ? 'w-full max-h-[46dvh] object-contain'
-                      : 'max-h-[48dvh] w-auto object-contain'
+                      : 'max-h-[58dvh] w-auto object-contain'
                   }
                 />
               )}

@@ -108,7 +108,7 @@ export const AskRow: React.FC<{ question: string; disabled: boolean; onAsk: () =
   >
     <span>
       <span className="block text-[13px] text-[#9AA2A5]">Müneccime’ye sor</span>
-      <span className="font-retro italic text-lg leading-snug text-[#F2D680]">{question}</span>
+      <span className="font-retro text-lg leading-snug text-[#F2D680]">{question}</span>
     </span>
     <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
   </button>

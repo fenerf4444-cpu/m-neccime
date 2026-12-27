@@ -389,21 +389,21 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
   return (
     <div className="glass-panel sm:rounded-2xl overflow-hidden flex flex-col">
       {/* Compact Header & Stage Mode Selector */}
-      <div className="px-3 sm:px-4 py-2.5 border-b border-[#D4AF37]/16 flex items-center justify-between gap-2">
+      <div className="px-3 sm:px-4 py-3 border-b border-[#D4AF37]/16 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-[11px] font-semibold text-[#F2D680] block truncate">
+          <span className="font-retro text-lg font-semibold text-[#FFF8E3] block truncate">
             {activeSynastry
               ? `Uyum · ${activeSynastry.personAName} & ${activeSynastry.personBName}`
               : HORIZON_LABELS[horizon]}
           </span>
-          <span className="text-[10px] font-mono text-[#8F9699] block truncate">
+          <span className="text-[13px] text-[#B9B2A0] block">
             {dossier.isTimeApproximate
               ? 'Doğum saati belirsiz · yükselen ve evler tahmini'
               : `ASC ${dossier.ascendantSignTr} ${formatDegree(westernChart.ascendant.degreeInSign, westernChart.ascendant.minutes)} · MC ${westernChart.midheaven.sign.nameTr}`}
           </span>
         </div>
 
-        <div className="flex items-center gap-0.5 p-0.5 bg-[#060B10]/80 border border-[#D4AF37]/20 rounded-lg shrink-0">
+        <div className="flex items-center gap-0.5 p-0.5 bg-[#060B10]/80 border border-[#D4AF37]/20 rounded-full w-full sm:w-auto shrink-0">
           {[
             { id: 'wheel', label: 'Çark', icon: Disc3 },
             { id: 'mirror', label: '3D', icon: Compass },
@@ -419,7 +419,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   hapticTick();
                   setStageMode(m.id as 'wheel' | 'mirror' | 'portrait');
                 }}
-                className={`h-7 px-2 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
+                className={`flex-1 justify-center h-10 px-3.5 rounded-full text-[13px] font-semibold flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'bg-[#D4AF37] text-[#060A0E]'
                     : 'text-[#9AA2A5] hover:text-[#F4EFE0]'
@@ -444,7 +444,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   hapticTick();
                   setShowTransitLayer((v) => !v);
                 }}
-                className={`h-6 px-2 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
+                className={`h-10 px-3.5 rounded-full text-[13px] font-semibold border cursor-pointer transition-colors ${
                   showTransitLayer
                     ? 'bg-[#10B981]/20 text-[#6EE7B7] border-[#34D399]/50'
                     : 'bg-transparent text-[#7F878B] border-[#D4AF37]/15'
@@ -458,7 +458,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   hapticTick();
                   setShowHousesLayer((v) => !v);
                 }}
-                className={`h-6 px-2 rounded text-[10px] font-semibold border cursor-pointer transition-colors ${
+                className={`h-10 px-3.5 rounded-full text-[13px] font-semibold border cursor-pointer transition-colors ${
                   showHousesLayer
                     ? 'bg-[#D4AF37]/20 text-[#F2D680] border-[#D4AF37]/45'
                     : 'bg-transparent text-[#7F878B] border-[#D4AF37]/15'
@@ -468,7 +468,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center gap-0.5 p-0.5 rounded bg-[#05090D] border border-[#D4AF37]/16 shrink-0">
+            <div className="flex items-center gap-0.5 p-0.5 rounded-full bg-[#05090D] border border-[#D4AF37]/16 shrink-0">
               {(
                 [
                   { id: 'all', label: 'Tümü' },
@@ -483,7 +483,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     hapticTick();
                     setAspectFilter(f.id);
                   }}
-                  className={`h-5 px-2 rounded text-[10px] font-semibold cursor-pointer ${
+                  className={`h-9 px-3 rounded-full text-[13px] font-semibold cursor-pointer ${
                     aspectFilter === f.id
                       ? 'bg-[#D4AF37]/25 text-[#F2D680]'
                       : 'text-[#7F878B] hover:text-[#F4EFE0]'
@@ -504,9 +504,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 setIsPlayingTime((v) => !v);
               }}
               aria-label={isPlayingTime ? 'Zaman akışını durdur' : 'Zaman akışını başlat'}
-              className="w-6 h-6 rounded-full bg-[#D4AF37]/18 border border-[#D4AF37]/45 text-[#F2D680] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#D4AF37] hover:text-[#060A0E] transition-colors"
+              className="w-10 h-10 rounded-full bg-[#D4AF37]/18 border border-[#D4AF37]/45 text-[#F2D680] flex items-center justify-center shrink-0 cursor-pointer hover:bg-[#D4AF37] hover:text-[#060A0E] transition-colors"
             >
-              {isPlayingTime ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3 ml-0.5" />}
+              {isPlayingTime ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
             </button>
 
             <input
@@ -524,7 +524,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
             />
 
             <div className="flex items-center gap-1 shrink-0">
-              <span className="font-mono text-[10px] text-[#F2D680] font-semibold whitespace-nowrap">
+              <span className="font-mono text-[13px] text-[#F2D680] font-semibold whitespace-nowrap">
                 {scrubbedDateLabel}
               </span>
               {dayOffset !== 0 && (
@@ -536,9 +536,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     setDayOffset(0);
                   }}
                   title="Bugüne Dön"
-                  className="text-[#6EE7B7] hover:text-[#F4EFE0] p-0.5 cursor-pointer"
+                  className="w-10 h-10 flex items-center justify-center text-[#6EE7B7] hover:text-[#F4EFE0] cursor-pointer" aria-label="Bugüne dön"
                 >
-                  <RotateCcw className="w-3 h-3" />
+                  <RotateCcw className="w-4 h-4" />
                 </button>
               )}
             </div>
@@ -552,7 +552,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
           <div className="relative aspect-square w-full max-w-[460px] mx-auto overflow-hidden">
             <Suspense
               fallback={
-                <div className="w-full h-full flex items-center justify-center text-xs text-[#9AA2A5]">
+                <div className="w-full h-full flex items-center justify-center text-[13px] text-[#9AA2A5]">
                   3D gökyüzü yükleniyor…
                 </div>
               }
@@ -583,7 +583,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 className="w-full h-full object-cover opacity-20"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#060A0E] via-[#071312]/70 to-[#060A0E]/55 flex flex-col justify-center items-center p-4 gap-3.5">
-                <span className="font-retro italic text-sm text-[#F2D680]">
+                <span className="font-retro text-sm text-[#F2D680]">
                   Açık Tarot Seçkisi
                 </span>
                 <div className={activeCards.length === 1 ? 'flex justify-center' : 'grid grid-cols-3 gap-2.5 w-full'}>
@@ -597,11 +597,11 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       }}
                       className="glass-card p-2 rounded-xl flex flex-col items-center text-center gap-1.5 cursor-pointer hover:border-[#D4AF37]/60"
                     >
-                      <span className="text-[10px] text-[#F2D680] font-semibold truncate w-full">
+                      <span className="text-[13px] text-[#F2D680] font-semibold truncate w-full">
                         {dc.position.titleTr}
                       </span>
                       <TarotCardVisual card={dc.card} isReversed={dc.isReversed} size="sm" foilShimmer />
-                      <span className="font-retro italic text-[11px] font-semibold text-[#F4EFE0] truncate w-full">
+                      <span className="font-retro text-[13px] font-semibold text-[#F4EFE0] truncate w-full">
                         {dc.card.nameTr}
                       </span>
                     </button>
@@ -626,10 +626,10 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               />
               <div className="absolute inset-x-0 bottom-0 p-4 flex items-end justify-between gap-3">
                 <div>
-                  <span className="font-retro italic text-lg font-semibold text-[#F4EFE0] block">
+                  <span className="font-retro text-lg font-semibold text-[#F4EFE0] block">
                     Müneccime Zümrüt
                   </span>
-                  <span className="text-[11px] text-[#B9B2A0]">
+                  <span className="text-[13px] text-[#B9B2A0]">
                     Karanlık Zümrüt &amp; Altın Varak Atölyesi
                   </span>
                 </div>
@@ -639,7 +639,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     playOrbChime();
                     onTouchOrb();
                   }}
-                  className="h-9 px-3.5 rounded-lg bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold whitespace-nowrap cursor-pointer"
+                  className="h-11 px-4 rounded-full bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold whitespace-nowrap cursor-pointer"
                 >
                   Küreye Sor
                 </button>
@@ -648,16 +648,16 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
           ) : (
             <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center">
               <Sparkles className="w-8 h-8 text-[#D4AF37] mb-2" />
-              <span className="font-retro italic text-base text-[#F4EFE0]">Müneccime Zümrüt</span>
+              <span className="font-retro text-base text-[#F4EFE0]">Müneccime Zümrüt</span>
             </div>
           )}
         </div>
       ) : (
         /* Interactive Midnight-Emerald & Gold Foil Natal Wheel */
-        <div className="relative bg-gradient-to-b from-[#071313] via-[#070E14] to-[#05090E] p-1.5 sm:p-3 flex flex-col">
-          <div className="relative aspect-square w-full max-w-[460px] mx-auto">
+        <div className="relative p-1 sm:p-3 flex flex-col">
+          <div className="relative aspect-square w-full max-w-[520px] mx-auto">
             <svg
-              viewBox="0 0 500 500"
+              viewBox="-24 -24 548 548"
               className="w-full h-full select-none"
               role="img"
               aria-label="Dinamik ve katmanlı doğum haritası çarkı"
@@ -687,6 +687,17 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               <circle cx={cx} cy={cy} r="236" fill="none" stroke="#D4AF37" strokeOpacity="0.5" strokeWidth="1.2" />
               <circle cx={cx} cy={cy} r="204" fill="none" stroke="#D4AF37" strokeOpacity="0.28" strokeWidth="0.9" />
 
+              {/* The twelve signs around the wheel */}
+              {ZODIAC_SIGNS.map((sign) => {
+                const at = polarToCartesian(cx, cy, 254, lonToSvgAngle(sign.startDegree + 15));
+                return (
+                  <text key={sign.id} x={at.x} y={at.y} textAnchor="middle" dominantBaseline="central" fontSize="20" fill="#F2D680">
+                    {`${sign.symbol}\uFE0E`}
+                    <title>{sign.nameTr}</title>
+                  </text>
+                );
+              })}
+
               {/* 72 Fine Degree Tick Marks */}
               {Array.from({ length: 72 }).map((_, idx) => {
                 const angle = lonToSvgAngle(idx * 5);
@@ -714,7 +725,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   const a1 = lonToSvgAngle(cusp.tropicalLongitude);
                   const a2 = lonToSvgAngle(nextCusp.tropicalLongitude);
                   const midAngle = a2 + ((a1 - a2 + 360) % 360) / 2;
-                  const labelPt = polarToCartesian(cx, cy, 184, midAngle);
+                  const labelPt = polarToCartesian(cx, cy, 190, midAngle);
                   const romanPt = polarToCartesian(cx, cy, 114, midAngle);
                   const strength = houseStrengths.find((h) => h.house === cusp.house);
                   const isSel = selectedHouseNum === cusp.house;
@@ -759,9 +770,9 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                         y={labelPt.y}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fontSize="8.2"
+                        fontSize="13"
                         fontWeight={isSel || isAct ? '700' : '500'}
-                        fill={isSel ? '#FFF4CC' : isAct ? '#F2D680' : isFragile ? '#FDA4AF' : '#94A3B8'}
+                        fill={isSel ? '#FFF4CC' : isAct ? '#F2D680' : isFragile ? '#FDA4AF' : '#C3C9D4'}
                       >
                         {HOUSE_SHORT_TITLES[cusp.house]}
                       </text>
@@ -770,7 +781,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                         y={romanPt.y}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fontSize="7.2"
+                        fontSize="11"
                         fill="#D4AF37"
                         opacity={isSel ? 1 : 0.55}
                       >
@@ -831,20 +842,20 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               })}
 
               {/* Center Gold Emblem */}
-              <circle cx={cx} cy={cy} r="31" fill="#0B161A" stroke="#D4AF37" strokeWidth="1.4" />
+              <circle cx={cx} cy={cy} r="42" fill="#0B1322" stroke="#D4AF37" strokeWidth="1.4" />
               <text
                 x={cx}
-                y={cy - 4}
+                y={cy - 1}
                 textAnchor="middle"
-                fontSize="10.5"
+                fontSize="17"
                 fontWeight="700"
                 fill="#F4EFE0"
-                className="font-retro italic"
+                className="font-retro"
               >
                 {dossier.isTimeApproximate ? dossier.sunSignTr : dossier.ascendantSignTr}
               </text>
-              <text x={cx} y={cy + 9} textAnchor="middle" fontSize="7.2" fill="#F2D680" fontWeight="600">
-                {dayOffset === 0 ? 'BUGÜN' : dayOffset > 0 ? `+${dayOffset}g` : `${dayOffset}g`}
+              <text x={cx} y={cy + 16} textAnchor="middle" fontSize="12" fill="#F2D680" fontWeight="600">
+                {dayOffset === 0 ? 'bugün' : dayOffset > 0 ? `+${dayOffset}g` : `${dayOffset}g`}
               </text>
 
               {/* Outer Dynamic Time-Scrubbed Transit Planets */}
@@ -861,7 +872,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r={isSel ? 12 : 9.5}
+                        r={isSel ? 14 : 12}
                         fill={isSel ? '#065F46' : '#081716'}
                         stroke={tr.isRetrograde ? '#FB7185' : '#34D399'}
                         strokeWidth={isSel ? 1.7 : 1}
@@ -871,10 +882,10 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                         y={pt.y}
                         textAnchor="middle"
                         dominantBaseline="central"
-                        fontSize="10.5"
+                        fontSize="15"
                         fill={tr.isRetrograde ? '#FDA4AF' : '#6EE7B7'}
                       >
-                        {tr.glyph}
+                        {`${tr.glyph}\uFE0E`}
                       </text>
                     </g>
                   );
@@ -885,7 +896,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 const angle = lonToSvgAngle(planet.tropicalLongitude);
                 const radialShift = staggeredPlanetOffsets.get(planet.id) ?? 0;
                 const pt = polarToCartesian(cx, cy, 146 + radialShift, angle);
-                const degPt = polarToCartesian(cx, cy, 146 + radialShift + 16.5, angle);
+                const degPt = polarToCartesian(cx, cy, 146 + radialShift + 25, angle);
                 const isSel = selectedPlanet?.id === planet.id;
                 const isAct = highlightedPlanetIds.includes(planet.id);
                 const isTroubled = planet.dignity === 'Düşüş' || planet.dignity === 'Zararlı';
@@ -899,7 +910,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     <circle
                       cx={pt.x}
                       cy={pt.y}
-                      r={isSel ? 15.5 : isAct ? 13 : 11.2}
+                      r={isSel ? 17 : isAct ? 15 : 13.5}
                       fill={isSel ? '#D4AF37' : isAct ? '#132422' : '#0B1218'}
                       stroke={isSel ? '#FFF4CC' : isTroubled ? '#FB7185' : '#D4AF37'}
                       strokeWidth={isSel ? 1.9 : 1.1}
@@ -909,29 +920,31 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       y={pt.y}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize={isSel ? '13.5' : '11.5'}
+                      fontSize={isSel ? '19' : '17'}
                       fill={isSel ? '#060A0E' : isTroubled ? '#FDA4AF' : '#F4EFE0'}
                     >
-                      {planet.glyph}
+                      {`${planet.glyph}\uFE0E`}
                     </text>
+                    {isSel && (
                     <text
                       x={degPt.x}
                       y={degPt.y}
                       textAnchor="middle"
                       dominantBaseline="central"
-                      fontSize="6.8"
+                      fontSize="13"
                       fontWeight="600"
-                      fill={isSel ? '#FFF4CC' : '#D4AF37'}
+                      fill="#FFF4CC"
                     >
                       {planet.tropicalDegreeInSign}°
                     </text>
+                    )}
                   </g>
                 );
               })}
             </svg>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[10px] text-[#9AA2A5] py-1.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[13px] text-[#9AA2A5] py-1.5">
             <span className="text-[#34D399]">― Uyumlu</span>
             <span className="text-[#FB7185]">-- Zorlayıcı</span>
             <span className="text-[#F2D680]">● Natal</span>
@@ -942,7 +955,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
 
       {/* Quiet Footer Action Strip */}
       <div className="px-3.5 py-2.5 border-t border-[#D4AF37]/14 flex items-center justify-between gap-3">
-        <div className="min-w-0 text-[11px] text-[#B9B2A0] truncate">
+        <div className="min-w-0 text-[13px] text-[#B9B2A0] truncate">
           Yönetici: <strong className="text-[#F4EFE0]">{dossier.hellenisticProfile.chartRulerTr}</strong>
           <span className="mx-1.5">·</span>
           <span>Ev, gezegen veya açıya dokun</span>
@@ -952,7 +965,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
           <button
             type="button"
             onClick={onStopSpeaking}
-            className="h-8 px-3 rounded-lg bg-[#FB7185] text-[#060A0E] text-[11px] font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
+            className="h-11 px-3 rounded-lg bg-[#FB7185] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
           >
             <VolumeX className="w-3.5 h-3.5" />
             <span>Sustur</span>
@@ -965,7 +978,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               playOrbChime();
               onTouchOrb();
             }}
-            className="h-8 px-3 rounded-lg bg-[#D4AF37]/18 hover:bg-[#D4AF37] text-[#F2D680] hover:text-[#060A0E] border border-[#D4AF37]/40 text-[11px] font-semibold whitespace-nowrap cursor-pointer shrink-0 transition-colors disabled:opacity-45"
+            className="h-11 px-4 rounded-full bg-[#D4AF37]/18 hover:bg-[#D4AF37] text-[#F2D680] hover:text-[#060A0E] border border-[#D4AF37]/40 text-[13px] font-semibold whitespace-nowrap cursor-pointer shrink-0 transition-colors disabled:opacity-45"
           >
             Haritayı Tara
           </button>
@@ -990,7 +1003,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 40, opacity: 0 }}
               transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-              className="fixed lg:static inset-x-0 bottom-[52px] lg:bottom-auto z-50 rounded-t-3xl lg:rounded-none border-t border-[#D4AF37]/45 bg-[#081318]/95 backdrop-blur-2xl p-4 sm:p-5 space-y-3 shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
+              className="fixed lg:static inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-auto z-50 rounded-t-3xl lg:rounded-none border-t border-[#D4AF37]/45 bg-[#081318]/95 backdrop-blur-2xl p-4 sm:p-5 space-y-3 shadow-[0_-18px_50px_rgba(0,0,0,0.85)]"
             >
               {/* Mobile Drag Handle */}
               <div className="lg:hidden w-10 h-1 rounded-full bg-[#D4AF37]/40 mx-auto -mt-1 mb-1" />
@@ -999,13 +1012,13 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 <>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="font-retro italic text-base font-bold text-[#F4EFE0] flex items-center gap-2">
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0] flex items-center gap-2">
                         <span className="text-[#F2D680]">{selectedPlanet.glyph}</span>
                         <span>
                           {selectedPlanet.nameTr} · {selectedPlanet.tropicalSign.nameTr}
                         </span>
                       </h3>
-                      <p className="text-[11px] font-mono text-[#9AA2A5] mt-0.5">
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
                         {formatDegree(selectedPlanet.tropicalDegreeInSign, selectedPlanet.tropicalMinutes)} · {selectedPlanet.house}. Ev ({HOUSE_SHORT_TITLES[selectedPlanet.house]}) · {selectedPlanet.dignity}
                         {selectedPlanet.isRetrograde ? ' · Retro ℞' : ''}
                       </p>
@@ -1020,7 +1033,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs text-[#E5DFD0] leading-relaxed">
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
                     {PLANET_PLAIN_ROLE[selectedPlanet.id] || ''} Şu an hayatında en çok{' '}
                     <strong className="text-[#F2D680]">
                       {HOUSE_SHORT_TITLES[selectedPlanet.house]} ({selectedPlanet.house}. Ev)
@@ -1029,7 +1042,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                   </p>
 
                   {selectedPlanetAspects.length > 0 && (
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[#B9B2A0]">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-[#B9B2A0]">
                       {selectedPlanetAspects.map((asp, i) => {
                         const other = asp.planet1.id === selectedPlanet.id ? asp.planet2 : asp.planet1;
                         return (
@@ -1059,7 +1072,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       );
                       clearSelection();
                     }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold cursor-pointer transition-colors"
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer transition-colors"
                   >
                     Bu Yerleşimi Müneccime’ye Sor
                   </button>
@@ -1070,13 +1083,13 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 <>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-retro italic text-base font-bold text-[#6EE7B7] flex items-center gap-2">
+                      <h3 className="font-retro text-base font-bold text-[#6EE7B7] flex items-center gap-2">
                         <span>{selectedTransit.glyph}</span>
                         <span>
                           Canlı Transit · {selectedTransit.nameTr}
                         </span>
                       </h3>
-                      <p className="text-[11px] font-mono text-[#9AA2A5] mt-0.5">
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
                         {scrubbedDateLabel} · {formatDegree(selectedTransit.degInSign, selectedTransit.min)} {selectedTransit.signTr}
                         {selectedTransit.isRetrograde ? ' · Retro ℞' : ' · Düz Seyir'}
                       </p>
@@ -1090,7 +1103,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <p className="text-xs text-[#E5DFD0] leading-relaxed">
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
                     {scrubbedDateLabel} tarihinde {selectedTransit.nameTr}, {selectedTransit.signTr} burcunda{' '}
                     {selectedTransit.isRetrograde
                       ? 'geri harekette olacak; bu alanda eski hesaplar ve gecikmeler öne çıkar.'
@@ -1107,7 +1120,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       );
                       clearSelection();
                     }}
-                    className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-xs font-bold cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#10B981] hover:bg-[#34D399] text-[#060A0E] text-[13px] font-bold cursor-pointer"
                   >
                     Bu Transit Tarihini Yorumlat
                   </button>
@@ -1118,13 +1131,13 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 <>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-retro italic text-base font-bold text-[#F4EFE0]">
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
                         <span className={selectedAspect.nature === 'Zorlayıcı' ? 'text-[#FB7185]' : 'text-[#34D399]'}>
                           {selectedAspect.symbol}
                         </span>{' '}
                         {selectedAspect.planet1.nameTr} – {selectedAspect.planet2.nameTr} ({selectedAspect.typeTr})
                       </h3>
-                      <p className="text-[11px] font-mono text-[#9AA2A5] mt-0.5">
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
                         Keskinlik (Orb): {selectedAspect.orb.toFixed(2)}° · {selectedAspect.nature}
                       </p>
                     </div>
@@ -1137,7 +1150,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <p className="text-xs text-[#E5DFD0] leading-relaxed">
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
                     {selectedAspect.nature === 'Zorlayıcı'
                       ? `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini zorluyor; burada iç çatışma, sabırsızlık ve ani kopma riski yüksektir.`
                       : `${selectedAspect.planet1.nameTr} ile ${selectedAspect.planet2.nameTr} birbirini destekliyor; doğru hamlede doğal akış ve fırsat getirir.`}
@@ -1152,7 +1165,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       );
                       clearSelection();
                     }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
                   >
                     Bu Açıyı Müneccime’ye Sor
                   </button>
@@ -1163,10 +1176,10 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                 <>
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h3 className="font-retro italic text-base font-bold text-[#F4EFE0]">
+                      <h3 className="font-retro text-base font-bold text-[#F4EFE0]">
                         {selectedHouseCusp.house}. Ev · {HOUSE_SHORT_TITLES[selectedHouseCusp.house]}
                       </h3>
-                      <p className="text-[11px] font-mono text-[#9AA2A5] mt-0.5">
+                      <p className="text-[13px] font-mono text-[#9AA2A5] mt-0.5">
                         Kapı: {formatDegree(selectedHouseCusp.degreeInSign, selectedHouseCusp.minutes)} {selectedHouseCusp.sign.nameTr} ·{' '}
                         {inspectedHouseInfo.band}
                         {selectedHouseKp ? ` · KP ${selectedHouseKp.starLord}/${selectedHouseKp.subLord}` : ''}
@@ -1182,7 +1195,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                     </button>
                   </div>
 
-                  <p className="text-xs text-[#E5DFD0] leading-relaxed">
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">
                     {HOUSE_PLAIN_MEANINGS[selectedHouseCusp.house]}
                   </p>
 
@@ -1193,7 +1206,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                           key={pl.id}
                           type="button"
                           onClick={() => handleSelectPlanet(pl)}
-                          className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/14 border border-[#D4AF37]/30 text-[11px] font-semibold text-[#F2D680] cursor-pointer"
+                          className="px-2.5 py-1 rounded-lg bg-[#D4AF37]/14 border border-[#D4AF37]/30 text-[13px] font-semibold text-[#F2D680] cursor-pointer"
                         >
                           {pl.glyph} {pl.nameTr}
                         </button>
@@ -1211,7 +1224,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
                       );
                       clearSelection();
                     }}
-                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-xs font-bold cursor-pointer"
+                    className="w-full h-10 rounded-xl bg-[#D4AF37] hover:bg-[#F2D680] text-[#060A0E] text-[13px] font-bold cursor-pointer"
                   >
                     Bu Evi Müneccime’ye Sor
                   </button>
@@ -1233,7 +1246,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="w-full flex items-center justify-between border-b border-[#D4AF37]/20 pb-2">
-              <span className="text-xs font-semibold text-[#F2D680]">
+              <span className="text-[13px] font-semibold text-[#F2D680]">
                 {inspectedTableCard.position.titleTr}
               </span>
               <button
@@ -1251,10 +1264,10 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
               foilShimmer
               size="xl"
             />
-            <h4 className="font-retro italic text-lg font-bold text-[#F4EFE0]">
+            <h4 className="font-retro text-lg font-bold text-[#F4EFE0]">
               {inspectedTableCard.card.nameTr} ({inspectedTableCard.isReversed ? 'Ters' : 'Düz'})
             </h4>
-            <p className="text-xs text-[#B9B2A0] leading-relaxed">
+            <p className="text-[13px] text-[#B9B2A0] leading-relaxed">
               {inspectedTableCard.isReversed
                 ? inspectedTableCard.card.reversedMeaning
                 : inspectedTableCard.card.uprightMeaning}

@@ -58,7 +58,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   const renderComparisons = (match: CelebrityTwinMatch) => (
     <table className="w-full text-sm">
       <thead>
-        <tr className="text-left text-xs text-[#9AA2A5]">
+        <tr className="text-left text-[13px] text-[#9AA2A5]">
           <th className="py-1.5 font-medium"><span className="sr-only">Yerleşim</span></th>
           <th className="py-1.5 font-medium text-[#F2D680]">Sen</th>
           <th className="py-1.5 font-medium text-[#6EE7B7]">{match.notable.name}</th>
@@ -74,7 +74,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             <td className="py-2 pr-2">{c.mine}</td>
             <td className="py-2">
               {c.theirs}
-              {c.match === 'same' && <span className="ml-1.5 text-xs text-[#6EE7B7]">aynı</span>}
+              {c.match === 'same' && <span className="ml-1.5 text-[13px] text-[#6EE7B7]">aynı</span>}
             </td>
           </tr>
         ))}
@@ -89,16 +89,16 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   ) => (
     <div className="glass-card p-4 rounded-xl flex flex-col justify-between gap-3">
       <div className="space-y-1.5">
-        <span className="text-xs font-semibold text-[#F2D680] flex items-center gap-1.5">
+        <span className="text-[13px] font-semibold text-[#F2D680] flex items-center gap-1.5">
           {icon}
           <span>{kicker}</span>
         </span>
-        <h3 className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+        <h3 className="font-retro text-xl font-bold text-[#F4EFE0]">
           {match.notable.name}
         </h3>
-        <p className="text-xs text-[#9AA2A5]">{match.notable.shortHook}</p>
+        <p className="text-[13px] text-[#9AA2A5]">{match.notable.shortHook}</p>
         <p className="text-sm text-[#E5DFD0] leading-relaxed">{match.magazineVerdict}</p>
-        <p className="text-xs font-medium text-[#6EE7B7]">Ortak: {match.sharedTraits.join(' · ')}</p>
+        <p className="text-[13px] font-medium text-[#6EE7B7]">Ortak: {match.sharedTraits.join(' · ')}</p>
       </div>
 
       <button
@@ -123,10 +123,10 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
           className="w-9 h-9 rounded-full border border-[#D4AF37]/60 object-cover shrink-0"
         />
         <div className="min-w-0">
-          <h2 className="font-retro italic text-lg sm:text-xl font-bold text-[#F4EFE0] leading-tight">
+          <h2 className="font-retro text-lg sm:text-xl font-bold text-[#F4EFE0] leading-tight">
             Ünlü ikizin
           </h2>
-          <p className="text-xs text-[#9AA2A5]">
+          <p className="text-[13px] text-[#9AA2A5]">
             Dünyadan {report.allMatches.length} isim, gerçek doğum tarihleri
           </p>
         </div>
@@ -135,13 +135,13 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
       <div className="p-3.5 sm:p-6 space-y-6">
         <div className="glass-card p-4 sm:p-6 rounded-2xl grid gap-5 md:grid-cols-2 md:gap-y-4">
           <div className="md:col-start-2 md:self-end">
-              <span className="text-xs font-semibold text-[#F2D680] block">Sana en çok benzeyen</span>
-              <h3 className="font-retro italic text-3xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 text-balance">
+              <span className="text-[13px] font-semibold text-[#F2D680] block">Sana en çok benzeyen</span>
+              <h3 className="font-retro text-3xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 text-balance">
                 {top.notable.name}
               </h3>
               <p className="text-sm text-[#E5DFD0] mt-1">{top.notable.shortHook}</p>
-              <p className="text-xs text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
-              {top.notable.dateNote && <p className="text-xs text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
+              <p className="text-[13px] text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
+              {top.notable.dateNote && <p className="text-[13px] text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
             </div>
           <div className="space-y-2 md:col-start-1 md:row-start-1 md:row-span-2">
             <TwinSky
@@ -150,7 +150,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
               theirPlanets={topPlanets}
               className="w-full max-w-[20rem] mx-auto"
             />
-            <p className="flex justify-center gap-4 text-xs text-[#B9B2A0]">
+            <p className="flex justify-center gap-4 text-[13px] text-[#B9B2A0]">
               <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#F2D680]" />Sen</span>
               <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#6EE7B7]" />{top.notable.name}</span>
             </p>
@@ -218,7 +218,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
         </div>
 
         <section className="space-y-3" aria-labelledby="twin-fields">
-          <h3 id="twin-fields" className="font-retro italic text-xl font-bold text-[#F4EFE0]">
+          <h3 id="twin-fields" className="font-retro text-xl font-bold text-[#F4EFE0]">
             Her alandaki ikizin
           </h3>
           <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 sm:flex-wrap">
@@ -257,17 +257,17 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                       %{m.similarityScore}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-retro italic text-lg font-bold text-[#F4EFE0] leading-tight">
+                      <span className="block font-retro text-lg font-bold text-[#F4EFE0] leading-tight">
                         {m.notable.name}
                       </span>
-                      <span className="block text-xs text-[#9AA2A5] mt-0.5">{m.notable.shortHook}</span>
+                      <span className="block text-[13px] text-[#9AA2A5] mt-0.5">{m.notable.shortHook}</span>
                     </span>
                     <ChevronRight className={`w-4 h-4 shrink-0 text-[#D4AF37] transition-transform ${open ? 'rotate-90' : ''}`} />
                   </button>
                   {open && (
                     <div className="px-3.5 sm:px-4 pb-4 space-y-3">
                       <p className="text-sm text-[#E5DFD0] leading-relaxed">{m.magazineVerdict}</p>
-                      <p className="text-xs text-[#9AA2A5]">
+                      <p className="text-[13px] text-[#9AA2A5]">
                         {birthLine(m.notable)}
                         {m.notable.dateNote && ` · ${m.notable.dateNote}`}
                       </p>
@@ -296,7 +296,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
               );
             })}
           </ul>
-          <p className="text-xs text-[#9AA2A5] leading-relaxed">
+          <p className="text-[13px] text-[#9AA2A5] leading-relaxed">
             Yüzde, haritalarınızda aynı burca düşen yerleşimlerin payıdır. Doğum saati bilinmeyen
             isimlerde yükselen ve kesin olmayan Ay sayılmaz. Sonucun değişmez.
           </p>
@@ -305,7 +305,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <Flame className="w-4 h-4 text-[#D4AF37]" />
-            <h3 className="font-retro italic text-lg font-bold text-[#F4EFE0]">
+            <h3 className="font-retro text-lg font-bold text-[#F4EFE0]">
               Özel Magazin Dosyaların
             </h3>
           </div>
@@ -314,14 +314,14 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             {report.magazineCards.map((card) => (
               <div key={card.id} className="glass-card p-4 rounded-xl flex flex-col justify-between gap-3">
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-[#F2D680] block">
+                  <span className="text-[13px] font-semibold text-[#F2D680] block">
                     {card.kicker}
                   </span>
-                  <h4 className="font-retro italic text-base font-bold text-[#F4EFE0]">
+                  <h4 className="font-retro text-base font-bold text-[#F4EFE0]">
                     {card.title}
                   </h4>
-                  <p className="text-xs text-[#E5DFD0] leading-relaxed">{card.body}</p>
-                  <p className="text-[11px] text-[#FDA4AF] pt-1">
+                  <p className="text-[13px] text-[#E5DFD0] leading-relaxed">{card.body}</p>
+                  <p className="text-[13px] text-[#FDA4AF] pt-1">
                     <strong>Sert Not:</strong> {card.bluntTip}
                   </p>
                 </div>
@@ -333,7 +333,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                     playOrbChime();
                     onAskOracle(card.askPrompt);
                   }}
-                  className="h-9 w-full px-3 rounded-lg bg-[#0D1A20] border border-[#D4AF37]/25 hover:bg-[#D4AF37] text-[#F2D680] hover:text-[#060A0E] text-xs font-semibold flex items-center justify-between cursor-pointer disabled:opacity-45 transition-colors"
+                  className="h-11 w-full px-4 rounded-full bg-[#0D1A20] border border-[#D4AF37]/25 hover:bg-[#D4AF37] text-[#F2D680] hover:text-[#060A0E] text-[13px] font-semibold flex items-center justify-between cursor-pointer disabled:opacity-45 transition-colors"
                 >
                   <span>Bu Dosyayı Derinleştir</span>
                   <ChevronRight className="w-4 h-4" />
