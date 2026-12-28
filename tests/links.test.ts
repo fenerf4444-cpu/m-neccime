@@ -216,6 +216,23 @@ describe('Web push', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps notes that were renewed while one was being sent', async () => {
+    const { vapid } = await vapidKeys();
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const status of [201, 503]) {
+      const now = Date.now();
+      await save([{ at: now + HOUR, title: 'Bugün', body: 'Eski' }], endpoint, undefined, now);
+      const send = (async () => {
+        await save([{ at: now + 25 * HOUR, title: 'Bugün', body: 'Yeni' }], endpoint, undefined, now);
+        return new Response(null, { status });
+      }) as unknown as typeof fetch;
+      await sendDueNotes(db, vapid, now + HOUR, send);
+      const row = await db.prepare('SELECT notes FROM push_subscriptions').first<{ notes: string }>();
+      expect(JSON.parse(row!.notes)).toMatchObject([{ body: 'Yeni' }]);
+    }
+    vi.restoreAllMocks();
+  });
+
   it('takes only push services and forgets a phone on request', async () => {
     const notes = [{ at: Date.now() + HOUR, title: 'Bugün', body: 'Not' }];
     for (const bad of ['http://fcm.googleapis.com/x', 'https://evil.example/x', 'https://fcm.googleapis.com.evil.example/x', 'https://127.0.0.1/x', 'yok'])
