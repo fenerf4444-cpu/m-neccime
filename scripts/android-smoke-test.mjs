@@ -64,10 +64,6 @@ try {
 
   const openTab = (name) => nav.getByRole('button', { name, exact: true }).click();
   const active = () => nav.locator('[aria-current=page]').innerText();
-  // The emulator draws the 3D chart without a graphics chip, so slowly that nothing else is measured there.
-  await openTab('Harita');
-  await sleep(20_000);
-  picture('harita');
   for (const name of ['Analiz', 'Fal']) {
     await openTab(name);
     await sleep(3500);
@@ -164,6 +160,11 @@ try {
   picture('invitation');
   shell('input keyevent BACK');
   check('back button closes the invitation', await until(async () => (await page.getByLabel('Daveti kapat').count()) === 0));
+  // Last, because the emulator has no graphics chip and the 3D chart keeps it busy for minutes.
+  await openTab('Harita');
+  check('the 3D chart is drawn', await until(async () => (await page.locator('canvas').count()) > 0, 60_000));
+  await sleep(15_000);
+  picture('harita');
   check('the page has no errors', pageErrors.length === 0, pageErrors.join(' | '));
 } catch (err) {
   picture('failure');
