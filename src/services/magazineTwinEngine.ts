@@ -1,4 +1,5 @@
 import { NOTABLE_FIELDS, NOTABLE_PROFILES, NotableField, NotableProfileEntry } from '../data/notables';
+import { NOTABLE_STORIES } from '../data/notableStories';
 import { BirthInput, FortuneDossier, PlanetId, PlanetPosition, WesternChartResult, ZodiacSignInfo } from '../types';
 import {
   ZODIAC_SIGNS,
@@ -11,7 +12,7 @@ import {
 import { buildNumerologyDossier } from './numerologyEngine';
 import { getBirthUtcOffset } from './timezoneService';
 
-type ComparedBody = 'moon' | 'sun' | 'venus' | 'mars' | 'saturn' | 'mercury';
+export type ComparedBody = 'moon' | 'sun' | 'venus' | 'mars' | 'saturn' | 'mercury';
 export type TwinBodyId = ComparedBody | 'ascendant' | 'lifePath';
 
 export interface TwinComparison {
@@ -30,6 +31,20 @@ export interface CelebrityTwinMatch {
   sharedTraits: string[];
   /** The strongest thing in common, said in two short sentences. */
   magazineVerdict: string;
+  /** What this person is remembered for, and the same side of the user when the sky shares it. */
+  story: TwinStory;
+}
+
+export interface TwinStory {
+  text: string;
+  common?: {
+    /** The placement behind it, such as "Mars ikinizde de Koç". */
+    basis: string;
+    /** Said to the user about both of them. */
+    line: string;
+    /** The same, said by the user on a shared card. */
+    ours: string;
+  };
 }
 
 export interface MagazineFeatureCard {
@@ -101,22 +116,73 @@ function getNotablePlacements() {
   return notablePlacements;
 }
 
-/** What having this placement in common means. */
-const SHARED_MEANING: Record<TwinBodyId, string> = {
-  moon: 'Aynı şeye kırılır, aynı şeyle sakinleşirsiniz.',
-  sun: 'Hayata aynı yerden tutunuyorsunuz.',
-  venus: 'Aynı şeye âşık olursunuz.',
-  mars: 'Aynı şekilde kızar, aynı şekilde savaşırsınız.',
-  saturn: 'Hayat ikinizi de aynı yerden sınıyor.',
-  mercury: 'Kafanız aynı şekilde çalışıyor.',
-  lifePath: 'Doğum tarihleriniz aynı sayıya çıkıyor.',
-  ascendant: 'İlk bakışta aynı izlenimi bırakıyorsunuz.',
+type Said = [line: string, ours: string];
+type Element = ZodiacSignInfo['element'];
+
+/** How a placement shows in an element, so it holds for a shared sign and for a shared element. */
+const IN_COMMON: Record<ComparedBody, Record<Element, Said>> = {
+  sun: {
+    Ateş: ['İkiniz de arka planda kalamazsınız.', 'İkimiz de arka planda kalamayız.'],
+    Toprak: ['İkiniz de lafla değil, işle konuşursunuz.', 'İkimiz de lafla değil, işle konuşuruz.'],
+    Hava: ['İkiniz de fikrinizle fark yaratırsınız.', 'İkimiz de fikrimizle fark yaratırız.'],
+    Su: ['İkiniz de içinizden gelen sese güvenirsiniz.', 'İkimiz de içimizden gelen sese güveniriz.'],
+  },
+  moon: {
+    Ateş: ['İkinizin de duygusu yüzünden okunur.', 'İkimizin de duygusu yüzünden okunur.'],
+    Toprak: ['İkiniz de kırılınca belli etmezsiniz.', 'İkimiz de kırılınca belli etmeyiz.'],
+    Hava: ['İkiniz de derdinizi konuşarak hafifletirsiniz.', 'İkimiz de derdimizi konuşarak hafifletiriz.'],
+    Su: ['İkiniz de başkasının acısını kendinizde hissedersiniz.', 'İkimiz de başkasının acısını kendimizde hissederiz.'],
+  },
+  mercury: {
+    Ateş: ['İkiniz de aklınıza geleni hemen söylersiniz.', 'İkimiz de aklımıza geleni hemen söyleriz.'],
+    Toprak: ['İkiniz de ölçüp biçmeden konuşmazsınız.', 'İkimiz de ölçüp biçmeden konuşmayız.'],
+    Hava: ['İkinizin de kafası hiç durmaz.', 'İkimizin de kafası hiç durmaz.'],
+    Su: ['İkiniz de söylenmeyeni duyarsınız.', 'İkimiz de söylenmeyeni duyarız.'],
+  },
+  venus: {
+    Ateş: ['İkiniz de sevince dolu dizgin seversiniz.', 'İkimiz de sevince dolu dizgin severiz.'],
+    Toprak: ['İkiniz de geç bağlanır, zor bırakırsınız.', 'İkimiz de geç bağlanır, zor bırakırız.'],
+    Hava: ['İkiniz de önce zekâya vurulursunuz.', 'İkimiz de önce zekâya vuruluruz.'],
+    Su: ['İkiniz de sevince kalbinizi ortaya koyarsınız.', 'İkimiz de sevince kalbimizi ortaya koyarız.'],
+  },
+  mars: {
+    Ateş: ['İkiniz de sıkışınca geri çekilmez, üstüne gidersiniz.', 'İkimiz de sıkışınca geri çekilmez, üstüne gideriz.'],
+    Toprak: ['İkinizin de inadını kimse kıramaz.', 'İkimizin de inadını kimse kıramaz.'],
+    Hava: ['İkiniz de kavgayı sözle kazanırsınız.', 'İkimiz de kavgayı sözle kazanırız.'],
+    Su: ['İkiniz de sevdikleriniz için savaşırsınız.', 'İkimiz de sevdiklerimiz için savaşırız.'],
+  },
+  saturn: {
+    Ateş: ['İkiniz de "yapamazsın" lafını yakıta çevirirsiniz.', 'İkimiz de "yapamazsın" lafını yakıta çeviririz.'],
+    Toprak: ['İkiniz de sabırla kazanırsınız.', 'İkimiz de sabırla kazanırız.'],
+    Hava: ['İkiniz de kendi kuralınızı kendiniz koyarsınız.', 'İkimiz de kendi kuralımızı kendimiz koyarız.'],
+    Su: ['İkiniz de yaranızı güce çevirirsiniz.', 'İkimiz de yaramızı güce çeviririz.'],
+  },
 };
 
-const verdictFor = (shared?: TwinComparison) =>
-  shared
-    ? `İkinizde de ${shared.label} ${shared.mine}. ${SHARED_MEANING[shared.id]}`
-    : 'Aynı burçta gezegeniniz yok. Yakınlığınız aynı elementten geliyor.';
+const storyFor = (
+  id: string,
+  mine: Placements['signs'],
+  theirs: Placements['signs'],
+  labelOf: (body: ComparedBody) => string
+): TwinStory => {
+  const stories = NOTABLE_STORIES[id];
+  const same = stories.find(({ about }) => mine[about] && mine[about] === theirs[about]);
+  const near = same ?? stories.find(({ about }) => mine[about] && mine[about]?.element === theirs[about]?.element);
+  if (!near) return { text: stories[0].text };
+  const { nameTr, element } = mine[near.about]!;
+  const [line, ours] = IN_COMMON[near.about][element];
+  const basis = same
+    ? `${labelOf(near.about)} ikinizde de ${nameTr}`
+    : `${labelOf(near.about)} ikinizde de ${element} grubunda`;
+  return { text: near.text, common: { basis, line, ours } };
+};
+
+const verdictFor = (shared: TwinComparison | undefined, signs: Placements['signs']) => {
+  if (!shared) return 'Aynı burçta gezegeniniz yok. Yakınlığınız aynı elementten geliyor.';
+  if (shared.id === 'lifePath') return `İkinizin de yaşam yolu ${shared.mine}. Doğum tarihleriniz aynı sayıya çıkıyor.`;
+  if (shared.id === 'ascendant') return `İkinizin de yükseleni ${shared.mine}. İlk bakışta aynı izlenimi bırakırsınız.`;
+  return `İkinizin de ${shared.label} burcu ${shared.mine}. ${IN_COMMON[shared.id][signs[shared.id]!.element][0]}`;
+};
 
 export function computeMagazineTwinReport(
   userInput: BirthInput,
@@ -181,7 +247,8 @@ export function computeMagazineTwinReport(
         similarityScore: Math.round((score / possible) * 100),
         comparisons,
         sharedTraits: shared.map((c) => `${c.label} ${c.mine}`),
-        magazineVerdict: verdictFor(shared[0]),
+        magazineVerdict: verdictFor(shared[0], user.signs),
+        story: storyFor(notable.id, user.signs, signs, (id) => findSign(userChart, id).nameTr),
       } satisfies CelebrityTwinMatch,
     };
   });
@@ -199,7 +266,7 @@ export function computeMagazineTwinReport(
     const best = ranked
       .filter((m) => !taken.includes(m))
       .reduce((top, m) => (weigh(m) > weigh(top) ? m : top));
-    return { ...best, magazineVerdict: verdictFor(common(best)[0] ?? best.comparisons.find((c) => c.match === 'same')) };
+    return { ...best, magazineVerdict: verdictFor(common(best)[0] ?? best.comparisons.find((c) => c.match === 'same'), user.signs) };
   };
   const loveTwin = twinFor(['venus', 'moon'], [overallTwin]);
   const ambitionTwin = twinFor(
@@ -317,12 +384,14 @@ export function computeMagazineTwinReport(
 
 /** What the AI may rest a comparison on. The chat does not show it. */
 export function buildTwinFacts(match: CelebrityTwinMatch): string {
-  const { notable, comparisons, similarityScore } = match;
+  const { notable, comparisons, similarityScore, story } = match;
   const said = { same: 'aynı', element: 'aynı element', none: 'farklı' };
   return [
     `Kullanıcının haritası ${notable.name} ile karşılaştırıldı (${notable.shortHook}; doğum ${notable.input.birthDate}, ${notable.input.location.city}). Benzerlik %${similarityScore}.`,
     ...comparisons.map((c) => `${c.label}: kullanıcı ${c.mine}, ${notable.name} ${c.theirs} (${said[c.match]}).`),
-    'Yalnızca bu yerleşimlere dayan. Ünlünün özel hayatı hakkında bilgi uydurma, olumsuz iddiada bulunma.',
+    `${notable.name} hakkında bilinen gerçek: ${story.text}`,
+    ...(story.common ? [`Bununla ortak yan: ${story.common.line} (${story.common.basis})`] : []),
+    'Yalnızca bu yerleşimlere ve bu gerçeğe dayan. Ünlünün özel hayatı hakkında bilgi uydurma, olumsuz iddiada bulunma.',
   ].join('\n');
 }
 

@@ -148,7 +148,9 @@ export default defineConfig(({ mode }) => {
               urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/unluler/'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'notable-photos',
+                cacheName: 'notable-photos-2',
+                // While a new version goes out, a missing file is answered with the page itself.
+                cacheableResponse: { headers: { 'content-type': 'image/webp' } },
                 expiration: { maxEntries: 60 },
               },
             },

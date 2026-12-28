@@ -7,7 +7,7 @@ import {
 } from '../services/magazineTwinEngine';
 import { NOTABLE_FIELDS, NOTABLE_PROFILES, NotableField, NotableProfileEntry } from '../data/notables';
 import { NOTABLE_PHOTOS } from '../data/notablePhotos';
-import { NotablePortrait, PhotoCredit } from './NotablePortrait';
+import { NotablePortrait, PhotoCredit, portraitUrl } from './NotablePortrait';
 import { generateWesternChart } from '../services/astronomyEngine';
 import { TwinSky } from './TwinSky';
 import { playOrbChime } from '../services/ambientAudioService';
@@ -49,6 +49,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
   const [field, setField] = useState<NotableField | 'all'>('all');
   const [openId, setOpenId] = useState<string | null>(null);
   const top = report.overallTwin;
+  const photo = NOTABLE_PHOTOS[top.notable.id];
   const topPlanets = useMemo(() => generateWesternChart(top.notable.input).planets, [top]);
   const listed = field === 'all' ? report.allMatches.slice(0, 6) : report.byField[field];
 
@@ -56,6 +57,21 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
     playOrbChime();
     onAskOracle(`${match.notable.name} ile en çok hangi yönümüz benziyor? Kısa anlat.`, buildTwinFacts(match));
   };
+
+  const renderStory = ({ story }: CelebrityTwinMatch, large = false) => (
+    <div className="space-y-3">
+      <p className={`font-retro font-semibold text-[#F4EFE0] leading-snug text-pretty ${large ? 'text-xl sm:text-2xl' : 'text-lg'}`}>
+        {story.text}
+      </p>
+      {story.common && (
+        <div className="rounded-xl bg-[#6EE7B7]/12 px-3.5 py-3">
+          <p className="text-[13px] font-bold text-[#6EE7B7]">Sende de var</p>
+          <p className="text-base font-semibold text-[#F4EFE0] leading-snug mt-0.5">{story.common.line}</p>
+          <p className="text-[13px] text-[#B9B2A0] mt-1">{story.common.basis}</p>
+        </div>
+      )}
+    </div>
+  );
 
   const renderComparisons = (match: CelebrityTwinMatch) => (
     <table className="w-full text-sm">
@@ -95,8 +111,8 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
           {icon}
           <span>{kicker}</span>
         </span>
-        <div className="flex items-center gap-3 py-1">
-          <NotablePortrait notable={match.notable} className="w-16 h-16 text-xl" />
+        <div className="flex items-center gap-3.5 py-1">
+          <NotablePortrait notable={match.notable} className="w-24 h-24 text-3xl" />
           <div className="min-w-0">
             <h3 className="font-retro text-xl font-bold text-[#F4EFE0] leading-tight">
               {match.notable.name}
@@ -104,8 +120,8 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             <p className="text-[13px] text-[#9AA2A5] mt-0.5">{match.notable.shortHook}</p>
           </div>
         </div>
-        <p className="text-sm text-[#E5DFD0] leading-relaxed">{match.magazineVerdict}</p>
-        <p className="text-[13px] font-medium text-[#6EE7B7]">Ortak: {match.sharedTraits.join(' · ')}</p>
+        <p className="text-base font-semibold text-[#F4EFE0] leading-snug">{match.magazineVerdict}</p>
+        <p className="text-sm text-[#E5DFD0] leading-relaxed">{match.story.text}</p>
       </div>
 
       <button
@@ -140,35 +156,23 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
       </div>
 
       <div className="p-3.5 sm:p-6 space-y-6">
-        <div className="glass-card p-4 sm:p-6 rounded-2xl grid gap-5 md:grid-cols-2 md:gap-y-4">
-          <div className="md:col-start-2 md:self-end flex items-center gap-4">
-            <NotablePortrait notable={top.notable} className="w-20 h-20 min-[360px]:w-28 min-[360px]:h-28 sm:w-32 sm:h-32 text-4xl" />
-            <div className="min-w-0">
-              <span className="text-[13px] font-semibold text-[#F2D680] block">Sana en çok benzeyen</span>
-              <h3 className="font-retro text-2xl sm:text-4xl font-bold text-[#F4EFE0] mt-1 leading-tight text-balance">
-                {top.notable.name}
-              </h3>
-              <p className="text-sm text-[#E5DFD0] mt-1">{top.notable.shortHook}</p>
-              <p className="text-[13px] text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
-              {top.notable.dateNote && <p className="text-[13px] text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
-            </div>
-          </div>
-          <div className="space-y-2 md:col-start-1 md:row-start-1 md:row-span-2">
-            <TwinSky
-              match={top}
-              myPlanets={dossier.westernChart.planets}
-              theirPlanets={topPlanets}
-              className="w-full max-w-[20rem] mx-auto"
+        <div className="glass-card p-4 sm:p-6 rounded-2xl space-y-6">
+          <div className="grid gap-5 md:grid-cols-[auto_1fr] md:gap-8 md:items-center">
+            <NotablePortrait
+              notable={top.notable}
+              className="w-36 h-36 sm:w-52 sm:h-52 md:w-64 md:h-64 mx-auto text-7xl shadow-[0_0_60px_-12px_rgba(242,214,128,0.55)]"
             />
-            <p className="flex justify-center gap-4 text-[13px] text-[#B9B2A0]">
-              <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#F2D680]" />Sen</span>
-              <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#6EE7B7]" />{top.notable.name}</span>
-            </p>
-          </div>
-
-          <div className="space-y-4 md:col-start-2">
-            <p className="text-base text-[#F4EFE0] leading-relaxed">{top.magazineVerdict}</p>
-
+            <div className="space-y-4">
+              <div className="text-center md:text-left">
+                <p className="text-sm font-semibold text-[#F2D680]">Ünlü ikizin · %{top.similarityScore} benzerlik</p>
+                <h3 className="font-retro text-3xl sm:text-5xl font-bold text-[#F4EFE0] mt-1 leading-tight text-balance">
+                  {top.notable.name}
+                </h3>
+                <p className="text-base text-[#E5DFD0] mt-1.5">{top.notable.shortHook}</p>
+                <p className="text-[13px] text-[#9AA2A5] mt-1">{birthLine(top.notable)}</p>
+                {top.notable.dateNote && <p className="text-[13px] text-[#9AA2A5] mt-1">{top.notable.dateNote}</p>}
+              </div>
+              {renderStory(top, true)}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -194,12 +198,16 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                   onClick={() =>
                     onShareCard({
                       kind: 'celebrity_twin',
-                      kicker: 'Ünlü ikizim',
+                      kicker: `Haritama göre ünlü ikizim, %${top.similarityScore}`,
                       headline: top.notable.name,
-                      badgeText: `%${top.similarityScore}`,
-                      body: top.magazineVerdict,
-                      footerNote: top.sharedTraits.slice(0, 3).join(' · '),
+                      body: top.story.text,
+                      footerNote: top.story.common?.ours,
                       accentColor: '#F2D680',
+                      scene: photo && {
+                        type: 'portrait',
+                        image: portraitUrl(top.notable),
+                        credit: `Fotoğraf: ${photo.author}, ${photo.license}`,
+                      },
                     })
                   }
                   className="h-11 px-4 flex-1 rounded-xl bg-[#0C171E] border border-[#D4AF37]/38 text-[#F2D680] hover:bg-[#D4AF37]/15 text-sm font-semibold flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
@@ -211,9 +219,26 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
             </div>
           </div>
 
-          <div className="md:col-span-2 space-y-3">
-            {renderComparisons(top)}
-            <p className="text-xs text-[#9AA2A5]"><PhotoCredit notable={top.notable} /></p>
+          </div>
+
+          <div className="grid gap-5 md:grid-cols-2 md:items-center border-t border-[#D4AF37]/14 pt-5">
+            <div className="space-y-2">
+              <TwinSky
+                match={top}
+                myPlanets={dossier.westernChart.planets}
+                theirPlanets={topPlanets}
+                className="w-full max-w-[20rem] mx-auto"
+              />
+              <p className="flex justify-center gap-4 text-[13px] text-[#B9B2A0]">
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#F2D680]" />Sen</span>
+                <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-[#6EE7B7]" />{top.notable.name}</span>
+              </p>
+            </div>
+            <div className="space-y-3">
+              <p className="text-base text-[#F4EFE0] leading-relaxed">{top.magazineVerdict}</p>
+              {renderComparisons(top)}
+              <p className="text-xs text-[#9AA2A5]"><PhotoCredit notable={top.notable} /></p>
+            </div>
           </div>
         </div>
 
@@ -266,7 +291,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                     onClick={() => setOpenId(open ? null : m.notable.id)}
                     className="w-full p-3.5 sm:px-4 flex items-center gap-3 text-left cursor-pointer"
                   >
-                    <NotablePortrait notable={m.notable} className="w-12 h-12 text-base" />
+                    <NotablePortrait notable={m.notable} className="w-16 h-16 text-xl" />
                     <span className="min-w-0 flex-1">
                       <span className="block font-retro text-lg font-bold text-[#F4EFE0] leading-tight">
                         {m.notable.name}
@@ -280,7 +305,7 @@ export const MagazineTwinsView: React.FC<MagazineTwinsViewProps> = ({
                   </button>
                   {open && (
                     <div className="px-3.5 sm:px-4 pb-4 space-y-3">
-                      <p className="text-sm text-[#E5DFD0] leading-relaxed">{m.magazineVerdict}</p>
+                      {renderStory(m)}
                       <p className="text-[13px] text-[#9AA2A5]">
                         {birthLine(m.notable)}
                         {m.notable.dateNote && ` · ${m.notable.dateNote}`}
