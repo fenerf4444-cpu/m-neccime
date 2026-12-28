@@ -158,6 +158,15 @@ export default defineConfig(() => {
               },
             },
             {
+              // The moving sky, fetched whole once the app is on screen.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/vortex-'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'moving-sky',
+                expiration: { maxEntries: 1 },
+              },
+            },
+            {
               // Surfaces of the 3D chart, fetched when it is first opened.
               urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/planet-'),
               handler: 'CacheFirst',
