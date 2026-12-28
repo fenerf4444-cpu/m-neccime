@@ -159,6 +159,17 @@ export function playAstrolabeTick(kind: 'planet' | 'house' = 'planet'): void {
   playSoftBellPartial(ctx, freq * 2, 0.25, 0.01, 0.01, 'sine', 0.02);
 }
 
+/** Three bronze coins landing one after the other. */
+export function playCoinDrop(): void {
+  if (!sfxEnabled) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  [1480, 1720, 1610].forEach((freq, i) => {
+    playSoftBellPartial(ctx, freq, 0.34, 0.03, 0.004, 'triangle', i * 0.075);
+    playSoftBellPartial(ctx, freq * 1.52, 0.2, 0.014, 0.004, 'sine', i * 0.075 + 0.008);
+  });
+}
+
 /**
  * Starts a soft, warm cosmic ambient harmonic drone with periodic soft wind-chime drops.
  */

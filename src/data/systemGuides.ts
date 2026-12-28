@@ -76,7 +76,7 @@ export const SYSTEM_GUIDES: SystemGuide[] = [
     answers: 'Seni içten içe ne yönetiyor, sıkışınca ne yapıyorsun?',
     origin: 'Dokuz tipli bugünkü biçimini 20. yüzyılın ikinci yarısında Oscar Ichazo ve Claudio Naranjo geliştirdi.',
     method: 'Doğum tarihine bakmaz. Tipini korkun, isteğin ve sıkıştığında verdiğin tepki belirler. Oklar, zorlanınca ve rahatlayınca hangi tipe benzediğini gösterir.',
-    limit: 'Tipini en iyi sen tanırsın. Buradaki altı soru hızlı bir başlangıçtır, uzun bir testin yerini tutmaz.',
+    limit: 'Tipini en iyi sen tanırsın. 104 çalışmayı inceleyen bir derleme, Enneagram testlerinin güvenilirliği için karışık sonuç buldu; kanat ve ok bilgisini destekleyen araştırma ise az. Sonucu bir etiket değil, bir ayna olarak kullan.',
   },
   {
     id: 'ebced',

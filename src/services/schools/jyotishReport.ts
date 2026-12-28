@@ -59,7 +59,7 @@ export interface JyotishReport {
   pada: number | null;
   lagnaSign: number | null;
   /** Missing without a birth time: a day of Moon travel can move the periods by years. */
-  dasha: { periods: LifePeriod[]; current: LifePeriod; sub: LifePeriod; next: LifePeriod | null; house: number; subHouse: number } | null;
+  dasha: { periods: LifePeriod[]; current: LifePeriod; sub: LifePeriod; next: LifePeriod | null; nextSub: LifePeriod | null; house: number; subHouse: number } | null;
   saturn: SaturnWalk | null;
   /** Today's Moon star counted from the birth star, 1 to 9. */
   tara: { count: number; star: number; end: Date } | null;
@@ -81,7 +81,7 @@ export function buildJyotish(input: BirthInput, vedic: VedicChartResult, timeUnk
       const subs = vedic.vimshottariDasa[index].subPeriods.map((s) => convert(s.bhuktiLord, s.startDate, s.endDate));
       const sub = periodAt(subs, now) ?? subs[0];
       const houseOf = (lord: LordId) => vedic.d1Chart.find((p) => p.id === lord)!.house;
-      dasha = { periods, current, sub, next: periods[index + 1] ?? null, house: houseOf(current.lord), subHouse: houseOf(sub.lord) };
+      dasha = { periods, current, sub, next: periods[index + 1] ?? null, nextSub: subs[subs.indexOf(sub) + 1] ?? null, house: houseOf(current.lord), subHouse: houseOf(sub.lord) };
     }
   }
 

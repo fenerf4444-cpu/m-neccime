@@ -14,12 +14,20 @@ export const SYSTEM_SOURCES: Record<SystemId, Source[]> = {
     { title: '27 Ay yıldızı: simge, koruyucu, yönetici', url: 'https://en.wikipedia.org/wiki/List_of_Nakshatras' },
     { title: 'Vimshottari dönemleri (Phaladeepika’ya dayanır)', url: 'https://en.wikipedia.org/wiki/Dasha_(astrology)' },
     { title: 'Sade Sati', url: 'https://en.wikipedia.org/wiki/Sade_Sati' },
+    { title: 'Ev yöneticisinin on iki evdeki anlamı', url: 'https://vedicmarga.com/lagna-lord-in-12-houses/' },
+    { title: 'Ruh gezegeni ve öteki göstergeler (Jaimini)', url: 'https://jagannathhora.com/chara-karakas-jaimini-complete-guide/' },
+    { title: 'Beş büyük bağ: kuralları ve zayıflatan durumlar', url: 'https://satyori.com/jyotish/articles/pancha-mahapurusha-yoga/' },
+    { title: 'Gajakesari bağı', url: 'https://dekhopanchang.com/en/learn/yoga/gajakesari' },
     { title: 'Tara Bala, dokuz yıldız adımı', url: 'https://jagannathhora.com/tara-bala-chandra-bala/' },
   ],
   chinese: [
     { title: 'Hong Kong Gözlemevi, 2027 güneş terimleri', url: 'https://www.hko.gov.hk/tc/gts/astron2027/files/HKO_almanac_2027.pdf' },
     { title: 'Dört Sütun hesabının adımları', url: 'https://h4x0r.github.io/stem-branch/algorithms/four-pillars' },
     { title: 'On gün ustasının simgeleri', url: 'https://www.masterseanchan.com/bazi-day-masters/' },
+    { title: 'On tanrı: öz unsurla bağları', url: 'https://www.masterseanchan.com/bazi-ten-gods/' },
+    { title: 'On tanrının anlamları', url: 'https://zodiaczen.pages.dev/learn/bazi/ten-gods/' },
+    { title: 'Dalların içindeki gizli işaretler', url: 'https://zodiaczen.pages.dev/learn/bazi/twelve-earthly-branches/' },
+    { title: 'Öz unsurun gücü nasıl ölçülür', url: 'https://zodiaczen.pages.dev/learn/bazi/strong-weak-day-master/' },
   ],
   maya: [
     { title: 'Smithsonian, Maya takvim sistemi', url: 'https://maya.nmai.si.edu/calendar/calendar-system' },
@@ -34,9 +42,20 @@ export const SYSTEM_SOURCES: Record<SystemId, Source[]> = {
   ],
   numerology: [{ title: 'Numeroloji: yöntemler ve eleştiriler', url: 'https://en.wikipedia.org/wiki/Numerology' }],
   hd: [{ title: 'Human Design: kökeni ve parçaları', url: 'https://en.wikipedia.org/wiki/Human_Design' }],
-  enneagram: [{ title: 'Kişilik Enneagramı: tarihçe ve eleştiriler', url: 'https://en.wikipedia.org/wiki/Enneagram_of_Personality' }],
+  enneagram: [
+    { title: 'Hook ve arkadaşları, 104 çalışmanın derlemesi (2021)', url: 'https://pubmed.ncbi.nlm.nih.gov/33332604/' },
+    { title: 'Enneagram Institute: merkezler, kanatlar ve oklar', url: 'https://enneagraminstitute.com/how-the-enneagram-system-works' },
+    { title: 'Karıştırılan üçlü gruplar', url: 'https://finch-carrot-453p.squarespace.com/articles/the-harmonic-and-hornavian-triads' },
+    { title: 'İlişki kurma üçlüleri', url: 'https://voice2live.substack.com/p/intro-object-relations' },
+    { title: 'Kişilik Enneagramı: tarihçe ve eleştiriler', url: 'https://en.wikipedia.org/wiki/Enneagram_of_Personality' },
+  ],
   ebced: [{ title: 'TDV İslâm Ansiklopedisi, Ebced', url: 'https://islamansiklopedisi.org.tr/ebced' }],
-  iching: [{ title: 'Değişimler Kitabı', url: 'https://en.wikipedia.org/wiki/I_Ching' }],
+  iching: [
+    { title: 'Üç para yöntemi ve olasılıkları', url: 'https://en.wikipedia.org/wiki/I_Ching_divination' },
+    { title: 'Zhu Xi’nin okuma kuralları', url: 'https://russellcottrell.com/VirtualYarrowStalks/ChuHsiRules.htm' },
+    { title: 'Altı çizginin yerleri', url: 'https://www.yijing.nl/structures/lines-2.htm' },
+    { title: 'Ekrandaki para: Kaiyuan Tongbao', url: 'https://en.wikipedia.org/wiki/Kaiyuan_Tongbao' },
+  ],
 };
 
 export const SCIENCE_SOURCE: Source = {

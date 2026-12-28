@@ -135,137 +135,122 @@ export const ENNEAGRAM_TYPES: Record<number, EnneagramTypeInfo> = {
   },
 };
 
-export interface EnneagramQuickQuestion {
-  id: string;
-  text: string;
-  scores: Record<number, number>; // type -> weight
-}
-
-export const ENNEAGRAM_QUICK_QUESTIONS: EnneagramQuickQuestion[] = [
-  {
-    id: 'q1',
-    text: 'Zorlandığımda ilk yaptığım şey nedir?',
-    scores: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 },
-  },
-];
-
-// Clean 6-question forced-choice self-observation test (short, fast on mobile!)
-export interface EnneagramQuizStep {
+/**
+ * Twelve questions of three answers each. The nine types meet in threes so that every pair of types
+ * is compared exactly once and every type is on offer four times. The threes are the known groups
+ * whose members look alike from outside: centres, social stances, ways out of conflict and ways of
+ * relating. Each question therefore asks for the motive, not the behaviour.
+ */
+export interface EnneagramQuestion {
   id: string;
   question: string;
-  options: { label: string; types: number[] }[];
+  options: { type: number; label: string }[];
 }
 
-export const ENNEAGRAM_QUIZ_STEPS: EnneagramQuizStep[] = [
-  {
-    id: 'fear',
-    question: 'Seni içten içe en çok hangisi gerer?',
-    options: [
-      { label: 'Yanlış yapmak veya eleştirilmek', types: [1, 3] },
-      { label: 'Kandırılmak veya desteksiz kalmak', types: [6, 8] },
-      { label: 'Değersiz ve sevgisiz kalmak', types: [2, 4] },
-      { label: 'Sıkışmak veya huzurumun bozulması', types: [7, 9, 5] },
-    ],
-  },
-  {
-    id: 'conflict',
-    question: 'Birisi seni haksız yere zorladığında tepkin?',
-    options: [
-      { label: 'Anında karşılık veririm, geri adım atmam', types: [8, 1] },
-      { label: 'Susar ve mesafemi koyarım', types: [5, 9, 4] },
-      { label: 'Konuyu soğutmaya veya alttan almaya çalışırım', types: [2, 9, 7] },
-      { label: 'İçimde kurarım, kimin haklı olduğunu araştırırım', types: [6, 3] },
-    ],
-  },
-  {
-    id: 'drive',
-    question: 'Bir işe girerken seni asıl ne iter?',
-    options: [
-      { label: 'Sonucu görmek, kazanmak ve öne çıkmak', types: [3, 8] },
-      { label: 'Güvende ve sağlam zeminde olmak', types: [6, 1, 5] },
-      { label: 'İnsanlara dokunmak veya anlam katmak', types: [2, 4] },
-      { label: 'Özgür kalmak ve keyif almak', types: [7, 9] },
-    ],
-  },
-  {
-    id: 'blindspot',
-    question: 'Yakınların sende en sık neyi eleştirir?',
-    options: [
-      { label: 'Fazla sert, inatçı veya kontrolcü olmamı', types: [1, 8] },
-      { label: 'Fazla alıngan, kırılgan veya verici olmamı', types: [2, 4] },
-      { label: 'Fazla kuşkucu veya kararsız olmamı', types: [6, 5] },
-      { label: 'Konuyu geçiştirip ertelememi veya acele etmemi', types: [7, 9, 3] },
-    ],
-  },
-  {
-    id: 'energy',
-    question: 'Enerjin düştüğünde neye sığınırsın?',
-    options: [
-      { label: 'Tek başıma kalıp sessizliğe çekilmeye', types: [5, 4, 9] },
-      { label: 'Yeni plan yapıp ortam değiştirmeye', types: [7, 3] },
-      { label: 'Her şeyi düzene sokup kontrol etmeye', types: [1, 8, 6] },
-      { label: 'Sevdiğim biriyle konuşup destek aramaya', types: [2, 6] },
-    ],
-  },
-  {
-    id: 'decision',
-    question: 'Büyük karar anında en çok neye güvenirsin?',
-    options: [
-      { label: 'Net mantığa ve doğruluğa', types: [1, 5] },
-      { label: 'Kendi içgüdüme ve cesaretime', types: [8, 7] },
-      { label: 'Sezgilerime ve duygusal hislerime', types: [4, 2] },
-      { label: 'Risk hesabına ve güvendiğim kişilere', types: [6, 3, 9] },
-    ],
-  },
+export const ENNEAGRAM_QUESTIONS: EnneagramQuestion[] = [
+  { id: 'heart', question: 'İnsanlar seni nasıl hatırlasın istersin?', options: [
+    { type: 3, label: 'Yaptığı işi başaran biri' }, { type: 2, label: 'Zor günde yanımda olan biri' }, { type: 4, label: 'Kimseye benzemeyen biri' },
+  ] },
+  { id: 'assertive', question: 'Bir şeyi çok istediğinde nasıl gidersin?', options: [
+    { type: 8, label: 'Doğrudan ister, önümdeki engeli iterim' }, { type: 7, label: 'Heyecanla dalarım, yolda yenisini de bulurum' }, { type: 3, label: 'Hedef koyar, sonucu görene kadar çalışırım' },
+  ] },
+  { id: 'frustration', question: 'İçinden en sık hangisi geçer?', options: [
+    { type: 4, label: 'Bende bir şey eksik' }, { type: 1, label: 'Bu daha doğru yapılabilirdi' }, { type: 7, label: 'Başka bir yerde daha güzeli var' },
+  ] },
+  { id: 'head', question: 'Önün belirsizse ilk ne yaparsın?', options: [
+    { type: 6, label: 'Ters gidebilecekleri düşünür, önlem alırım' }, { type: 5, label: 'Geri çekilir, konuyu iyice öğrenirim' }, { type: 7, label: 'Yeni seçenekler bulur, önüme bakarım' },
+  ] },
+  { id: 'positive', question: 'Ortamda tatsızlık çıkınca?', options: [
+    { type: 9, label: 'Büyütmem, kendiliğinden yatışsın isterim' }, { type: 7, label: 'Havayı değiştirir, iyi yanını gösteririm' }, { type: 2, label: 'Kim üzüldüyse onun yanına giderim' },
+  ] },
+  { id: 'dutiful', question: 'Kendinden en çok ne beklersin?', options: [
+    { type: 1, label: 'Doğru olanı yapmayı' }, { type: 6, label: 'Güvenilir olmayı, sözümü tutmayı' }, { type: 2, label: 'Sevdiklerime yetişmeyi' },
+  ] },
+  { id: 'rejection', question: 'Yardıma ihtiyacın olduğunda?', options: [
+    { type: 5, label: 'İhtiyacımı azaltır, kendim çözerim' }, { type: 8, label: 'Zayıf görünmem, yükü sırtlanırım' }, { type: 2, label: 'Söylemem, onun yerine başkasına koşarım' },
+  ] },
+  { id: 'body', question: 'Öfkelendiğinde ne olur?', options: [
+    { type: 1, label: 'Belli etmemeye çalışırım, içim gerilir' }, { type: 9, label: 'Kızdığımı çoğu zaman sonradan anlarım' }, { type: 8, label: 'Hemen söylerim, sonra geçer' },
+  ] },
+  { id: 'reactive', question: 'Güvendiğin biri seni hayal kırıklığına uğratınca?', options: [
+    { type: 4, label: 'Derinden kırılır, beni anlamasını beklerim' }, { type: 8, label: 'Yüzüne söyler, açık bir cevap isterim' }, { type: 6, label: 'Ona bir daha güvenebilir miyim, onu tartarım' },
+  ] },
+  { id: 'withdrawn', question: 'Yalnız kaldığında içinde ne olur?', options: [
+    { type: 9, label: 'Kafam boşalır, rahatlarım' }, { type: 4, label: 'Duygularımın içine dalarım' }, { type: 5, label: 'Düşünür, okur, güç toplarım' },
+  ] },
+  { id: 'competency', question: 'İşler sarpa sarınca duygunu bir yana koyarsın. Neden?', options: [
+    { type: 3, label: 'İş yetişsin diye' }, { type: 5, label: 'Uzaktan bakıp net göreyim diye' }, { type: 1, label: 'Doğru yoldan sapmayayım diye' },
+  ] },
+  { id: 'attachment', question: 'Ne zaman “her şey yolunda” dersin?', options: [
+    { type: 6, label: 'Güvendiğim insanlar arkamdayken' }, { type: 3, label: 'Emeğim görüldüğünde' }, { type: 9, label: 'Çevremde herkes anlaştığında' },
+  ] },
 ];
+
+/** What a person picked: the answer closest to them and the one furthest from them, as type numbers. */
+export type EnneagramAnswers = Record<string, { most: number; least?: number }>;
+
+export interface EnneagramResult {
+  type: number;
+  wing: number;
+  /** Points of types 1 to 9, from -4 to 4. Missing in results saved before this test. */
+  scores?: number[];
+}
+
+const neighbours = (type: number): [number, number] => [type === 1 ? 9 : type - 1, type === 9 ? 1 : type + 1];
+
+/** Points of types 1 to 9: one for each time it was closest, one off for each time it was furthest. */
+export function scoreEnneagram(answers: EnneagramAnswers): number[] {
+  const scores = Array<number>(9).fill(0);
+  for (const { most, least } of Object.values(answers)) {
+    scores[most - 1] += 1;
+    if (least) scores[least - 1] -= 1;
+  }
+  return scores;
+}
+
+/** Types by points. Equal ones are told apart by how often they were the closest answer. */
+export function rankEnneagram(answers: EnneagramAnswers): number[] {
+  const scores = scoreEnneagram(answers);
+  const picked = (type: number) => Object.values(answers).filter((a) => a.most === type).length;
+  return [1, 2, 3, 4, 5, 6, 7, 8, 9].sort((a, b) => scores[b - 1] - scores[a - 1] || picked(b) - picked(a) || a - b);
+}
+
+/** The person chooses among the closest types; the wing is the neighbour with more points. */
+export function finishEnneagram(answers: EnneagramAnswers, type: number): EnneagramResult {
+  const scores = scoreEnneagram(answers);
+  const ranking = rankEnneagram(answers);
+  const wing = neighbours(type).sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b))[0];
+  return { type, wing, scores };
+}
 
 export interface EnneagramDossier {
   type: number;
   wing: number;
   source: 'test' | 'chart_estimate';
+  scores?: number[];
   info: EnneagramTypeInfo;
 }
 
-export function loadSavedEnneagram(input: BirthInput): { type: number; wing: number } | null {
+export function loadSavedEnneagram(input: BirthInput): EnneagramResult | null {
   try {
     const raw = localStorage.getItem(accountKey(ENNEAGRAM_KEY));
     if (!raw) return null;
-    const map = JSON.parse(raw) as Record<string, { type: number; wing: number }>;
+    const map = JSON.parse(raw) as Record<string, EnneagramResult>;
     return map[enneagramProfileKey(input)] || null;
   } catch {
     return null;
   }
 }
 
-export function saveEnneagram(input: BirthInput, type: number, wing: number): void {
+export function saveEnneagram(input: BirthInput, type: number, wing: number, scores?: number[]): void {
   try {
     const raw = localStorage.getItem(accountKey(ENNEAGRAM_KEY));
-    const map = raw ? (JSON.parse(raw) as Record<string, { type: number; wing: number }>) : {};
-    map[enneagramProfileKey(input)] = { type, wing };
+    const map = raw ? (JSON.parse(raw) as Record<string, EnneagramResult>) : {};
+    map[enneagramProfileKey(input)] = { type, wing, scores };
     localStorage.setItem(accountKey(ENNEAGRAM_KEY), JSON.stringify(map));
   } catch {
     // ignore storage errors
   }
-}
-
-export function scoreEnneagramQuiz(answers: Record<string, number>): { type: number; wing: number } {
-  const tallies: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0, 8: 0, 9: 0 };
-  for (const step of ENNEAGRAM_QUIZ_STEPS) {
-    const chosenIdx = answers[step.id];
-    if (typeof chosenIdx === 'number' && step.options[chosenIdx]) {
-      for (const t of step.options[chosenIdx].types) {
-        tallies[t] += 1;
-      }
-    }
-  }
-  const ranked = Object.entries(tallies)
-    .map(([t, s]) => ({ type: Number(t), score: s }))
-    .sort((a, b) => b.score - a.score);
-  const top = ranked[0]?.type || 6;
-  const left = top === 1 ? 9 : top - 1;
-  const right = top === 9 ? 1 : top + 1;
-  const wing = (tallies[left] || 0) >= (tallies[right] || 0) ? left : right;
-  return { type: top, wing };
 }
 
 function estimateEnneagramFromChart(chart: WesternChartResult): { type: number; wing: number } {
@@ -299,8 +284,7 @@ function estimateEnneagramFromChart(chart: WesternChartResult): { type: number; 
     .map(([t, s]) => ({ type: Number(t), score: s }))
     .sort((a, b) => b.score - a.score);
   const top = ranked[0]?.type || 1;
-  const left = top === 1 ? 9 : top - 1;
-  const right = top === 9 ? 1 : top + 1;
+  const [left, right] = neighbours(top);
   const wing = scores[left] >= scores[right] ? left : right;
   return { type: top, wing };
 }
@@ -310,7 +294,7 @@ export function buildEnneagramDossier(
   chart: WesternChartResult
 ): EnneagramDossier {
   const saved = loadSavedEnneagram(input);
-  const chosen = saved || estimateEnneagramFromChart(chart);
+  const chosen: EnneagramResult = saved || estimateEnneagramFromChart(chart);
   const info = ENNEAGRAM_TYPES[chosen.type] || ENNEAGRAM_TYPES[6];
   const source: EnneagramDossier['source'] = saved ? 'test' : 'chart_estimate';
 
@@ -318,6 +302,7 @@ export function buildEnneagramDossier(
     type: info.type,
     wing: chosen.wing,
     source,
+    scores: chosen.scores,
     info,
   };
 }

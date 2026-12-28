@@ -293,3 +293,45 @@ button, a, input, select, summary {
 .chart3d-label-sky { color: #7fd6cb; }
 .chart3d-label-partner { color: #f0b088; }
 .chart3d-label-angle { color: #f2d680; }
+
+/* Moving figures of the ten systems. They wait until they are on screen (see Stage), then play once;
+   `--i` puts the parts in order. Without motion every part simply stands in its final place. */
+.fx-draw, .fx-pop, .fx-rise, .fx-turn, .fx-grow { animation: var(--fx) var(--time, 0.8s) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i, 0) * 70ms + var(--wait, 0ms)) both; }
+.fx-draw { --fx: fxDraw; stroke-dasharray: 1; }
+.fx-pop { --fx: fxPop; --time: 0.55s; transform-box: fill-box; transform-origin: center; }
+.fx-rise { --fx: fxRise; --time: 0.6s; }
+.fx-turn { --fx: fxTurn; --time: 2.2s; transform-box: view-box; transform-origin: center; }
+.fx-grow { --fx: fxGrow; transform-origin: left; }
+.fx-flow { stroke-dasharray: 2 10; animation: fxFlow 1.6s linear infinite; }
+.fx-breathe { animation: fxBreathe 3.6s ease-in-out calc(var(--i, 0) * 260ms) infinite; }
+.fx-orbit { animation: fxOrbit var(--time, 60s) linear infinite; transform-box: view-box; transform-origin: center; }
+[data-stage='wait'] :is(.fx-draw, .fx-pop, .fx-rise, .fx-turn, .fx-grow, .fx-flow, .fx-breathe, .fx-orbit) { animation-play-state: paused; }
+
+@keyframes fxDraw { from { stroke-dashoffset: 1; opacity: 0; } 8% { opacity: 1; } to { stroke-dashoffset: 0; } }
+@keyframes fxPop { from { transform: scale(0.35); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxRise { from { transform: translateY(12px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxTurn { from { transform: rotate(var(--from, -90deg)); } to { transform: rotate(var(--to, 0deg)); } }
+@keyframes fxGrow { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes fxFlow { to { stroke-dashoffset: -24; } }
+@keyframes fxBreathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+@keyframes fxOrbit { to { transform: rotate(360deg); } }
+
+/* The three coins of the I Ching. `--end` is where the last turn stops: face or back. */
+.coin { transform-style: preserve-3d; transform: rotateX(var(--end)) rotateZ(var(--tilt)); }
+.coin-flight.is-flying { animation: coinFlight 1.15s cubic-bezier(0.3, 0, 0.5, 1) var(--late) both; }
+.coin-flight.is-flying .coin { animation: coinSpin 1.15s cubic-bezier(0.2, 0.5, 0.4, 1) var(--late) both; }
+.coin-shadow.is-flying { animation: coinShadow 1.15s cubic-bezier(0.3, 0, 0.5, 1) var(--late) both; }
+@keyframes coinFlight {
+  0% { transform: translateY(0); }
+  38% { transform: translateY(-118px); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
+  76% { transform: translateY(0); animation-timing-function: ease-out; }
+  87% { transform: translateY(-15px); animation-timing-function: ease-in; }
+  100% { transform: translateY(0); }
+}
+@keyframes coinSpin { from { transform: rotateX(var(--start)) rotateZ(0deg); } }
+@keyframes coinShadow { 0%, 76%, 100% { transform: none; opacity: 0.55; } 38% { transform: scale(0.55); opacity: 0.18; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-draw, .fx-pop, .fx-rise, .fx-turn, .fx-grow, .fx-flow, .fx-breathe, .fx-orbit, .is-flying, .is-flying .coin { animation: none !important; }
+  .fx-turn { transform: rotate(var(--to, 0deg)); }
+}
