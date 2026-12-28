@@ -1,42 +1,42 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown } from 'lucide-react';
 import { BirthInput, FortuneDossier } from '../types';
-import { MANSION_GUIDE } from '../data/schoolGuides';
+import { YEAR_THEME } from '../data/depthGuides';
+import { MANSION_GUIDE, YEAR_BOND_GUIDE } from '../data/schoolGuides';
 import { HD_CENTER_GUIDE, SIGN_ROLES, SYSTEM_GUIDES, SystemId } from '../data/systemGuides';
 import { SCIENCE_SOURCE, SYSTEM_SOURCES, type Source } from '../data/systemSources';
 import { NAKSHATRAS } from '../services/astronomyEngine';
 import type { DailyPulse } from '../services/dailyPulseEngine';
-import { redirectFor } from '../services/decisionEngine';
 import { calculateEbced } from '../services/ebcedEngine';
-import {
-  ENNEAGRAM_QUIZ_STEPS,
-  ENNEAGRAM_TYPES,
-  saveEnneagram,
-  scoreEnneagramQuiz,
-} from '../services/enneagramEngine';
+import { ENNEAGRAM_QUESTIONS, ENNEAGRAM_TYPES, type EnneagramResult, saveEnneagram } from '../services/enneagramEngine';
 import { HD_CENTER_NAMES_TR } from '../services/humanDesignEngine';
-import { castIChingReading, IChingReading } from '../services/iChingEngine';
+import type { IChingReading } from '../services/iChingEngine';
 import { explainNumerology } from '../services/numerologyEngine';
 import {
   PACE_LABEL,
+  PACE_STEP,
   explainEbced,
   explainEnneagram,
   explainHumanDesign,
   readCross,
   readSystemToday,
-  readTrigrams,
 } from '../services/systemInsightEngine';
 import { formatDayTr } from '../services/personalSignalEngine';
-import { SCHOOL_IDS, type SchoolId, buildSchoolReports, readRulersNow, readSchools } from '../services/schools/schoolReadings';
+import { SCHOOL_IDS, type SchoolId, buildSchoolReports, readPortrait, readRulersNow, readSchools } from '../services/schools/schoolReadings';
 import { birthMs, nextLocalMidnight } from '../services/schools/moment';
 import { describeCastForAi } from '../services/systemFacts';
 import { playOrbChime, playAstrolabeTick } from '../services/ambientAudioService';
+import { moonPhaseAt } from '../services/moonPhase';
 import { hapticSelect, hapticTick } from '../services/hapticService';
 import { Legend } from './analysis/AnalysisCharts';
 import { ChartSigil } from './ChartSigil';
 import { NameFigure } from './NameFigure';
 import { FIELD, Facts, More, PRIMARY, Section } from './ReadingParts';
-import { LifeBands, MayaWheel, MoonRing, PillarsFigure } from './schools/SchoolDiagrams';
+import { CoinOracle } from './systems/CoinOracle';
+import { EnneagramQuiz } from './systems/EnneagramQuiz';
+import { Stage, nth } from './systems/Stage';
+import { SystemEmblem } from './systems/SystemEmblem';
+import { KundliFigure, LifeBands, MayaWheel, MoonRing, PillarsFigure, YearsAhead } from './schools/SchoolDiagrams';
 import { AgreementFigure, BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
 export type SubTab = 'overview' | SystemId;
@@ -107,11 +107,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   onAskOracle,
 }) => {
   const [word, setWord] = useState('');
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizSaved, setQuizSaved] = useState(false);
-  const [question, setQuestion] = useState('');
-  const [redirect, setRedirect] = useState<string | null>(null);
+  const [openVote, setOpenVote] = useState<SystemId | null>(null);
   const [cast, setCast] = useState<IChingReading | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -122,9 +120,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const eb = wordResult ?? dossier.ebced;
   const hasNoLetters = dossier.ebced.letters.length === 0;
   const [now, setNow] = useState(() => new Date());
-  const { reports, schools, rulers } = useMemo(() => {
+  const { reports, schools, rulers, portrait } = useMemo(() => {
     const built = buildSchoolReports(birthInput, dossier, now);
-    return { reports: built, schools: readSchools(birthInput, dossier, now, built), rulers: readRulersNow(built, dossier, birthInput, now) };
+    return { reports: built, schools: readSchools(birthInput, dossier, now, built), rulers: readRulersNow(built, dossier, birthInput, now), portrait: readPortrait(built, dossier, birthInput) };
   }, [birthInput, dossier, now]);
   const today = subTab === 'overview' || (subTab === 'ebced' && hasNoLetters) ? null : isSchool(subTab) ? schools[subTab].today : readSystemToday(subTab, dossier, pulse);
 
@@ -159,26 +157,22 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     if (top < 0) window.scrollBy({ top: top - 72, behavior: 'instant' });
   };
 
-  const finishQuiz = () => {
-    const result = scoreEnneagramQuiz(quizAnswers);
-    saveEnneagram(birthInput, result.type, result.wing);
+  /** Brings the start of the page back under the bar when its content is swapped. */
+  const toTop = () => window.setTimeout(() => topRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' }), 0);
+
+  const finishQuiz = ({ type, wing, scores, ranking }: EnneagramResult) => {
+    saveEnneagram(birthInput, type, wing, scores, ranking);
     setQuizSaved(true);
     setQuizOpen(false);
     hapticSelect();
     playOrbChime();
     onEnneagramUpdated();
+    toTop();
   };
 
-  const throwCoins = (e: React.FormEvent) => {
-    e.preventDefault();
-    const text = question.trim();
-    if (!text) return;
-    hapticSelect();
-    // Health, danger, law and bets are not for a coin toss.
-    const answer = redirectFor(text);
-    setRedirect(answer);
-    setCast(answer ? null : castIChingReading(text));
-    if (!answer) playOrbChime();
+  const toggleVote = (id: SystemId) => {
+    hapticTick();
+    setOpenVote((current) => (current === id ? null : id));
   };
 
   const planet = (id: 'sun' | 'moon') => dossier.westernChart.planets.find((p) => p.id === id)!;
@@ -200,7 +194,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       ? { result: 'Adını bekliyor', line: 'Bilgilerine adını yazdığında burada hesaplanır.' }
       : { result: `${dossier.ebced.kebirTotal}, ${dossier.ebced.dominantElement}`, line: dossier.ebced.elementVerdict },
     iching: cast
-      ? { result: `${cast.primary.number}. ${cast.primary.nameTr}`, line: cast.primary.bluntVerdict }
+      ? { result: `${cast.answer.number}. ${cast.answer.nameTr}`, line: cast.answer.bluntVerdict }
       : { result: 'Sorunu bekliyor', line: 'Aklındaki tek soruyu yaz, üç parayı at, cevabı gör.' },
   };
 
@@ -217,12 +211,14 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   };
 
   const born = new Date(birthMs(birthInput));
-  const { jyotish, nucum } = reports;
+  const { jyotish, jyotishDepth, nucum } = reports;
+  const phase = useMemo(() => moonPhaseAt(now), [now]);
   const schoolFigure: Record<SchoolId, () => React.ReactNode> = {
     vedic: () => (
       <>
+        {jyotishDepth && <KundliFigure depth={jyotishDepth} className="w-[min(86vw,340px)] mx-auto" />}
         {jyotish.tara && (
-          <MoonRing count={27} birth={jyotish.stars} now={jyotish.tara.star} names={NAKSHATRA_NAMES} label="Hint geleneğinde Ay’ın 27 yıldızı" className="w-[min(80vw,320px)] mx-auto" />
+          <MoonRing count={27} birth={jyotish.stars} now={jyotish.tara.star} names={NAKSHATRA_NAMES} label="Hint geleneğinde Ay’ın 27 yıldızı" phase={phase} className="w-[min(80vw,320px)] mx-auto" />
         )}
         {jyotish.dasha && <LifeBands rows={[{ name: 'Dönemlerin, yaşına göre', periods: jyotish.dasha.periods }]} born={born} now={now} />}
       </>
@@ -231,7 +227,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
     maya: () => <MayaWheel maya={reports.maya} className="w-[min(86vw,340px)] mx-auto" />,
     nucum: () => (
       <>
-        <MoonRing count={28} birth={nucum.birthMansions} now={nucum.todayMansion.index} names={MANSION_NAMES} label="Ay’ın 28 menzili" className="w-[min(80vw,320px)] mx-auto" />
+        <MoonRing count={28} birth={nucum.birthMansions} now={nucum.todayMansion.index} names={MANSION_NAMES} label="Ay’ın 28 menzili" phase={phase} className="w-[min(80vw,320px)] mx-auto" />
         {nucum.firdaria && <LifeBands rows={[{ name: 'Dönemlerin, yaşına göre', periods: nucum.firdaria.periods }]} born={born} now={now} />}
       </>
     ),
@@ -242,9 +238,15 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       {schools[id].sections.map((s) => (
         <Section key={s.title} title={s.title}><Facts items={s.facts} /></Section>
       ))}
+      {id === 'chinese' && (
+        <Section title="Önündeki on yıl">
+          <YearsAhead years={reports.baziDepth.years} bondText={(y) => `${YEAR_THEME[y.relation].text}${y.bond === 'none' ? '' : ` ${YEAR_BOND_GUIDE[y.bond]}`}`} />
+        </Section>
+      )}
       {schools[id].notes.map((n) => (
         <p key={n} className="text-[15px] leading-relaxed text-[#B9B2A0] max-w-prose">{n}</p>
       ))}
+      {isTimeApproximate && id !== 'maya' && <button type="button" onClick={onEditBirth} className={PRIMARY}>Doğum saatimi ekle</button>}
     </>
   );
 
@@ -410,73 +412,48 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           </p>
         )}
         {quizOpen ? (
-          <div className="space-y-8">
-            {ENNEAGRAM_QUIZ_STEPS.map((step, i) => (
-              <fieldset key={step.id} className="space-y-3">
-                <legend className="font-retro text-lg font-semibold text-[#F4EFE0]">{i + 1}. {step.question}</legend>
-                <div className="grid sm:grid-cols-2 gap-2">
-                  {step.options.map((opt, o) => {
-                    const selected = quizAnswers[step.id] === o;
-                    return (
-                      <button
-                        key={opt.label}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => {
-                          hapticTick();
-                          setQuizAnswers((prev) => ({ ...prev, [step.id]: o }));
-                        }}
-                        className={`min-h-12 px-4 py-3 rounded-xl border text-left text-[15px] leading-snug cursor-pointer ${
-                          selected
-                            ? 'bg-[#D4AF37] border-[#D4AF37] text-[#060A0E] font-semibold'
-                            : 'border-[#D4AF37]/30 text-[#E5DFD0] hover:border-[#D4AF37]/60'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ))}
-            <div className="flex flex-wrap gap-3">
-              <button
-                type="button"
-                disabled={!ENNEAGRAM_QUIZ_STEPS.every((s) => quizAnswers[s.id] !== undefined)}
-                onClick={finishQuiz}
-                className={PRIMARY}
-              >
-                Tipimi göster
-              </button>
-              <button type="button" onClick={() => setQuizOpen(false)} className="min-h-12 px-3 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
-                Vazgeç
-              </button>
-            </div>
-          </div>
+          <EnneagramQuiz onDone={finishQuiz} onLastStep={toTop} onCancel={() => setQuizOpen(false)} />
         ) : (
           <>
             <div className="space-y-3">
               {en.source !== 'test' && (
                 <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
-                  Bu tip burçlarından tahmin edildi. Altı soruyu cevaplarsan sonuç sana daha yakın olur.
+                  Bu tip burçlarından tahmin edildi, seni tanımıyor. Testte her soruda sana en yakın ve en uzak cevabı seçersin, son sözü yine sen söylersin. Yaklaşık üç dakika sürer.
                 </p>
               )}
               <button
                 type="button"
                 onClick={() => {
-                  setQuizAnswers({});
                   setQuizSaved(false);
                   setQuizOpen(true);
+                  toTop();
                 }}
                 className={en.source === 'test' ? 'min-h-11 text-[15px] font-semibold text-[#F2D680] cursor-pointer' : PRIMARY}
               >
-                {en.source === 'test' ? 'Testi yeniden çöz' : 'Altı soruyu cevapla'}
+                {en.source === 'test' ? 'Testi yeniden çöz' : 'Tipimi bul'}
               </button>
             </div>
             <figure className="space-y-4">
               <EnneagramFigure enneagram={en} className="w-[min(80vw,310px)] mx-auto" />
-              <figcaption className="flex justify-center"><Legend effort="sıkışınca" support="rahatlayınca" /></figcaption>
+              <figcaption className="space-y-2 text-center text-sm text-[#B9B2A0]">
+                <span className="flex justify-center"><Legend effort="sıkışınca" support="rahatlayınca" /></span>
+                {en.scores && <span className="block">Renkli alan hangi sayıya uzanıyorsa cevapların o tipe yakın.</span>}
+              </figcaption>
             </figure>
+            {en.scores && en.ranking && (
+              <Section title="Sana en yakın üç tip">
+                <Facts
+                  items={[en.type, ...en.ranking.filter((type) => type !== en.type)]
+                    .slice(0, 3)
+                    .map((type) => ({ type, score: en.scores![type - 1] }))
+                    .map(({ type, score }) => ({
+                      term: `Tip ${type}, ${ENNEAGRAM_TYPES[type].titleTr}`,
+                      value: `${score > 0 ? '+' : ''}${score}`,
+                      text: type === en.type ? `Seçtiğin tip. ${en.info.futureRule}` : ENNEAGRAM_TYPES[type].blindSpot,
+                    }))}
+                />
+              </Section>
+            )}
             <Section title="Seni ne yönetiyor?">
               <Facts
                 items={[
@@ -530,72 +507,17 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
         )}
       </>
     ),
-    iching: () => {
-      const halves = cast && readTrigrams(cast.tosses);
-      return (
-        <>
-          <form onSubmit={throwCoins} className="space-y-3">
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              maxLength={200}
-              aria-label="Aklındaki soru"
-              placeholder="Bu teklifi kabul edeyim mi?"
-              className={FIELD}
-            />
-            <button type="submit" disabled={!question.trim()} className={PRIMARY}>
-              {cast ? 'Yeniden at' : 'Üç parayı at'}
-            </button>
-          </form>
-          {redirect && <p aria-live="polite" className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{redirect}</p>}
-          {cast && halves && (
-            <div aria-live="polite" className="space-y-10">
-              <div className="flex items-center gap-6">
-                <HexagramFigure tosses={cast.tosses} className="w-28 shrink-0" />
-                <div className="space-y-1.5 min-w-0">
-                  <p className="text-sm text-[#B9B2A0]">{cast.question}</p>
-                  <p className="font-retro text-[26px] leading-tight font-semibold text-[#FFF8E3]">
-                    {cast.primary.number}. {cast.primary.nameTr}
-                  </p>
-                </div>
-              </div>
-              <Section title="Cevabın">
-                <Facts
-                  items={[
-                    { term: 'Durum', text: cast.primary.bluntVerdict },
-                    { term: 'Yap', text: cast.primary.actionRule, color: '#7FD6CB' },
-                    { term: 'Dikkat et', text: cast.primary.watchOut, color: '#F0B088' },
-                    {
-                      term: 'Neden bu heksagram?',
-                      text: `Altta ${halves.lower.name} var: ${halves.lower.meaning}. Bu senin içinde olan. Üstte ${halves.upper.name} var: ${halves.upper.meaning}. Bu da dışarıda karşılaştığın.`,
-                    },
-                    cast.future
-                      ? {
-                          term: 'Neye dönüşüyor?',
-                          value: `${cast.future.number}. ${cast.future.nameTr}`,
-                          text: `Değişen çizgi: ${cast.changingLineNumbers.join(', ')}. ${cast.future.bluntVerdict} ${cast.future.actionRule}`,
-                        }
-                      : { term: 'Neye dönüşüyor?', text: 'Değişen çizgi yok. Durum şimdilik böyle kalıyor.' },
-                  ]}
-                />
-              </Section>
-              <button
-                type="button"
-                disabled={isThinking}
-                onClick={() => onAskOracle(
-                    `I Ching’e “${cast.question}” diye sordum, ${cast.primary.number}. ${cast.primary.nameTr} çıktı. Haritamla birlikte ne diyor?`,
-                    describeCastForAi(cast.promptSummary)
-                  )}
-                className={PRIMARY}
-              >
-                Haritamla birlikte yorumla
-              </button>
-            </div>
-          )}
-        </>
-      );
-    },
+    iching: () => (
+      <CoinOracle
+        cast={cast}
+        onCast={setCast}
+        isThinking={isThinking}
+        onInterpret={(c) => onAskOracle(
+          `I Ching’e “${c.question}” diye sordum, ${c.primary.number}. ${c.primary.nameTr} çıktı. Haritamla birlikte ne diyor?`,
+          describeCastForAi(c.promptSummary)
+        )}
+      />
+    ),
   };
 
   const steps: Record<SystemId, () => string[]> = {
@@ -617,7 +539,9 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       cast
         ? [
             `Alttan yukarı atışların: ${cast.tosses.join(', ')}.`,
-            'Tek sayılar düz, çift sayılar kesik çizgi olur. 6 ve 9 değişen çizgidir.',
+            'Yazı 2, tura 3 sayılır. Tek toplamlar düz, çift toplamlar kesik çizgi olur. 6 ve 9 değişen çizgidir.',
+            'Kaç çizgi değiştiyse ona göre hangi heksagramın okunacağını Zhu Xi’nin kuralı belirler.',
+            'Çizgilerin eski metinleri değil, heksagram içindeki yerleri yorumlandı.',
           ]
         : ['Her parada yazı 2, tura 3 sayılır. Üç paranın toplamı 6, 7, 8 ya da 9 olur ve bir çizgi verir.'],
   };
@@ -625,9 +549,10 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const renderSystem = (id: SystemId) => {
     const guide = guideOf(id);
     const next = SYSTEM_GUIDES[(SYSTEM_GUIDES.indexOf(guide) + 1) % SYSTEM_GUIDES.length];
+    const isQuiz = id === 'enneagram' && quizOpen;
     return (
       <article key={id} className="space-y-11">
-        <header className="space-y-3">
+        {!isQuiz && <header className="space-y-3">
           <p className="text-[15px] text-[#B9B2A0]">{guide.answers}</p>
           <h2 className="font-retro text-[32px] leading-[1.14] font-semibold text-[#FFF8E3]">
             {id === 'iching' ? 'Üç para, tek soru' : summary[id].result}
@@ -636,8 +561,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           {(id === 'hd' || id === 'enneagram') && (
             <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{summary[id].line}</p>
           )}
-        </header>
-        {today && (
+        </header>}
+        {today && !isQuiz && (
           <section className="border-l-2 border-[var(--accent)] pl-5 space-y-2">
             <h3 className="text-sm font-semibold text-[var(--accent)]">Bugün sana ne diyor?</h3>
             <p className="font-retro text-[19px] leading-snug text-[#F4EFE0] max-w-prose">{today.text}</p>
@@ -645,7 +570,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           </section>
         )}
         {body[id]()}
-        {id !== 'iching' && !(id === 'enneagram' && quizOpen) && !(id === 'hd' && isTimeApproximate) && (
+        {id !== 'iching' && !isQuiz && !(id === 'hd' && isTimeApproximate) && (
           <button
             type="button"
             disabled={isThinking}
@@ -656,7 +581,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
             <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
           </button>
         )}
-        <div>
+        {!isQuiz && <div>
           <More label="Nasıl hesaplandı?">
             <ul className="space-y-2 break-words">
               {steps[id]().map((line) => <li key={line}>{line}</li>)}
@@ -670,42 +595,83 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           <More label="Kaynaklar">
             <SourceList sources={SYSTEM_SOURCES[id]} />
           </More>
-        </div>
-        <button type="button" onClick={() => open(next.id)} className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
+        </div>}
+        {!isQuiz && <button type="button" onClick={() => open(next.id)} className="min-h-12 flex items-center gap-2 text-[15px] font-semibold text-[#F2D680] cursor-pointer">
           Sıradaki: {next.name} <ArrowRight className="w-4 h-4" />
-        </button>
+        </button>}
       </article>
     );
   };
 
+  const voteName = (id: string) => guideOf(id as SystemId).name;
   const overview = (
-    <div className="space-y-11">
+    <div className="space-y-12">
       <header className="space-y-3">
-        <p className="text-[15px] text-[#B9B2A0]">
-          {cross.shared
-            ? `Sayılan ${cross.votes.length} sistemden ${cross.agreeing} tanesi aynı şeyi söylüyor`
-            : `Sayılan ${cross.votes.length} sistem tek bir cevapta birleşmiyor`}
-        </p>
+        <p className="text-[15px] text-[#B9B2A0]">On sistemin ortak portresi</p>
         <h2 className="font-retro text-[32px] leading-[1.14] font-semibold text-[#FFF8E3]">{cross.headline}</h2>
         <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{cross.text}</p>
       </header>
 
-      <Section title="Hangi sistem ne diyor?">
-        <AgreementFigure cross={cross} answer={cross.shared ? PACE_LABEL[cross.shared] : 'Ortak cevap yok'} nameOf={(id) => guideOf(id as SystemId).name} className="w-full max-w-md mx-auto" />
-        <ul className="divide-y divide-[#D4AF37]/16">
-          {cross.votes.map((v) => (
-            <li key={v.id} className="py-3 flex items-baseline justify-between gap-4 text-[15px]">
-              <span className="text-[#E5DFD0]">
-                <span className="font-semibold text-[#FFF8E3]">{guideOf(v.id).name}</span>
-                <span className="block text-[13px] text-[#9AA2A5]">{v.reason}</span>
-              </span>
-              <span className={`shrink-0 font-semibold ${v.pace === cross.shared ? 'text-[var(--accent)]' : 'text-[#B9B2A0]'}`}>
-                {PACE_LABEL[v.pace]}
-              </span>
-            </li>
-          ))}
+      <Section title="Kısaca sen">
+        <Stage>
+          <ul className="space-y-7">
+            {portrait.map((p, i) => (
+              <li key={p.label} className="fx-rise" style={nth(i * 2)}>
+                <button type="button" onClick={() => open(p.id)} className="group w-full grid grid-cols-[56px_1fr] gap-4 items-start text-left cursor-pointer">
+                  <SystemEmblem id={p.id} className="w-14 h-14" />
+                  <span className="space-y-1 min-w-0">
+                    <span className="block text-sm font-semibold text-[var(--accent)]">{p.label}</span>
+                    <span className="block font-retro text-[20px] leading-snug text-[#FFF8E3]">{p.text}</span>
+                    <span className="inline-flex items-center gap-1.5 text-[13px] text-[#B9B2A0]">{p.source} <ArrowRight className="w-3.5 h-3.5 text-[#F2D680] transition-transform group-hover:translate-x-1" /></span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Stage>
+        {en.source !== 'test' && (
+          <div className="space-y-3 border-l-2 border-[var(--accent)] pl-5">
+            <p className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">Burada bir şey eksik: kör noktan. Onu doğum tarihin değil, {ENNEAGRAM_QUESTIONS.length} soruya vereceğin cevap gösterir.</p>
+            <button type="button" onClick={() => { setQuizSaved(false); setQuizOpen(true); open('enneagram'); toTop(); }} className={PRIMARY}>Kör noktamı bul</button>
+          </div>
+        )}
+      </Section>
+
+      <Section title="Yeni bir işe nasıl girmelisin?">
+        <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">
+          {cross.shared
+            ? `${cross.votes.length} sisteme aynı soru soruldu, ${cross.agreeing} tanesi “${PACE_LABEL[cross.shared].toLocaleLowerCase('tr-TR')}” dedi.`
+            : `${cross.votes.length} sisteme aynı soru soruldu, tek bir cevapta birleşmediler.`} Nedenini görmek için bir sisteme dokun.
+        </p>
+        <AgreementFigure cross={cross} answer={cross.shared ? PACE_LABEL[cross.shared] : 'Ortak cevap yok'} nameOf={voteName} selected={openVote} onSelect={toggleVote} className="w-full max-w-md mx-auto" />
+        <ul className="divide-y divide-[#D4AF37]/16 border-y border-[#D4AF37]/16">
+          {cross.votes.map((v) => {
+            const isOpen = openVote === v.id;
+            return (
+              <li key={v.id}>
+                <button type="button" aria-expanded={isOpen} aria-controls={`vote-${v.id}`} onClick={() => toggleVote(v.id)} className="w-full min-h-14 py-3 flex items-center justify-between gap-3 text-left text-[15px] cursor-pointer">
+                  <span className="font-semibold text-[#FFF8E3]">{voteName(v.id)}</span>
+                  <span className="flex items-center gap-2 shrink-0">
+                    <span className={`font-semibold ${v.pace === cross.shared ? 'text-[var(--accent)]' : 'text-[#B9B2A0]'}`}>{PACE_LABEL[v.pace]}</span>
+                    <ChevronDown className={`w-5 h-5 text-[#F2D680] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+                  </span>
+                </button>
+                {isOpen && (
+                  <div id={`vote-${v.id}`} className="fx-rise pb-5 space-y-3 text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+                    <p><strong className="text-[#FFF8E3]">{v.reason}.</strong> {v.why}</p>
+                    <p><strong className="text-[#7FD6CB]">Bunu dene:</strong> {PACE_STEP[v.pace]}</p>
+                    <button type="button" onClick={() => open(v.id)} className="min-h-11 inline-flex items-center gap-2 font-semibold text-[#F2D680] cursor-pointer">
+                      {voteName(v.id)} sayfasını aç <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
-        <p className="text-[13px] leading-relaxed text-[#9AA2A5] max-w-prose">{cross.left.join(' ')}</p>
+        <More label="Öteki sistemler neden burada yok?">
+          <ul className="space-y-2">{cross.left.map((l) => <li key={l}>{l}</li>)}</ul>
+        </More>
       </Section>
 
       {rulers && (
@@ -734,23 +700,21 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       )}
 
       <Section title="On sistemde sen">
-        <ul className="divide-y divide-[#D4AF37]/16 border-y border-[#D4AF37]/16">
-          {SYSTEM_GUIDES.map((g) => (
-            <li key={g.id}>
-              <button type="button" onClick={() => open(g.id)} className="group w-full py-4 flex items-center gap-4 text-left cursor-pointer">
-                {pictureOf(g.id) && (
-                  <img src={pictureOf(g.id)} alt="" loading="lazy" className="w-18 h-18 rounded-xl object-cover shrink-0" />
-                )}
-                <span className="flex-1 min-w-0 space-y-1">
-                  <span className="block text-sm font-semibold text-[var(--accent)]">{g.name}</span>
-                  <span className="block font-retro text-[19px] leading-snug font-semibold text-[#FFF8E3]">{summary[g.id].result}</span>
-                  <span className="block text-[15px] leading-relaxed text-[#D8D2C2]">{summary[g.id].line}</span>
-                </span>
-                <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <Stage>
+          <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {SYSTEM_GUIDES.map((g, i) => (
+              <li key={g.id} className="fx-rise" style={nth(i)}>
+                <button type="button" onClick={() => open(g.id)} className="w-full h-full min-h-44 p-4 flex flex-col items-start gap-3 rounded-2xl bg-[#0A1319]/70 border border-[#D4AF37]/22 hover:border-[#D4AF37]/60 text-left cursor-pointer">
+                  <SystemEmblem id={g.id} className="w-16 h-16" />
+                  <span className="space-y-1">
+                    <span className="block text-[13px] font-semibold text-[var(--accent)]">{g.name}</span>
+                    <span className="block font-retro text-[17px] leading-snug font-semibold text-[#FFF8E3]">{summary[g.id].result}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Stage>
       </Section>
 
       <button
@@ -774,7 +738,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   );
 
   return (
-    <div ref={topRef} className="max-w-3xl mx-auto pb-12">
+    <div ref={topRef} className="max-w-3xl mx-auto pb-12 scroll-mt-16">
       <div className="px-5 sm:px-2 pt-5 pb-3">
         <h1 className="text-sm font-semibold text-[#B9B2A0]">10 Sistem</h1>
       </div>
@@ -793,7 +757,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
           </button>
         ))}
       </div>
-      <Picture id={subTab} />
+      {!(subTab === 'enneagram' && quizOpen) && <Picture id={subTab} />}
       <div className="px-5 sm:px-2 pt-3">{subTab === 'overview' ? overview : renderSystem(subTab)}</div>
     </div>
   );

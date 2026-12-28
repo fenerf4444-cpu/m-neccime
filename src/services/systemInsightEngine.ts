@@ -198,10 +198,42 @@ const DESIGN_PACE: Record<FortuneDossier['humanDesign']['energyType'], Pace> = {
   Manifestör: 'start', 'Manifesting Jeneratör': 'start', Jeneratör: 'weigh', Projektör: 'weigh', Reflektör: 'weigh',
 };
 
+/** Why a result points to that answer, in the terms of its own system. */
+const ELEMENT_WHY: Record<string, string> = {
+  Ateş: 'Ateş hareketle canlanır, bekledikçe söner.',
+  Toprak: 'Toprak acele etmez, önce zeminin sağlam olduğunu görmek ister.',
+  Hava: 'Hava konuştukça netleşir. Fikrin birine anlatınca yerine oturur.',
+  Su: 'Su duyguya göre yön bulur. Yanındaki insanın iyi gelmesi işin yarısıdır.',
+};
+const NUMBER_WHY: Record<Pace, string> = {
+  start: 'Bu sayı öne geçmeyi ve değişimi anlatır. Yolunu yürürken bulur.',
+  weigh: 'Bu sayı düzeni ve derin düşünmeyi anlatır. Hazırlık onu güçlendirir.',
+  people: 'Bu sayı bağ kurmayı ve paylaşmayı anlatır. Başkalarıyla büyür.',
+};
+const DESIGN_WHY: Record<FortuneDossier['humanDesign']['energyType'], string> = {
+  Manifestör: 'Bu tip kimseyi beklemeden başlatır. Yalnız etkileneceklere önceden haber vermesi istenir.',
+  'Manifesting Jeneratör': 'Bu tip içinden evet gelince hızla girer, yolda düzeltir.',
+  Jeneratör: 'Bu tip önce gelen teklife içinden evet gelip gelmediğine bakar, sonra başlar.',
+  Projektör: 'Bu tip davet edildiğinde en iyi sonucu alır, bu yüzden önce doğru daveti bekler.',
+  Reflektör: 'Bu tip büyük kararda bir Ay turu, yaklaşık 28 gün bekler.',
+};
+const TYPE_WHY: Record<Pace, string> = {
+  start: 'Bu tip isteğine doğrudan yürür. Harekete geçince rahatlar.',
+  weigh: 'Bu tip önce geri çekilip kendi içinde toplar, sonra adım atar.',
+  people: 'Bu tip başkalarına verdiği sözle harekete geçer. Sorumluluk onu iter.',
+};
+
 export const PACE_LABEL: Record<Pace, string> = {
   start: 'Hemen başla',
   weigh: 'Önce tart',
   people: 'İnsanlarla ilerle',
+};
+
+/** One thing to try, so that the answer can be used today. */
+export const PACE_STEP: Record<Pace, string> = {
+  start: 'Ertelediğin bir iş için bugün on beş dakikalık ilk adımı at. Kusursuz olmasını bekleme.',
+  weigh: 'Önündeki karar için bir gün süre iste. Lehine ve aleyhine üçer madde yaz, sonra cevap ver.',
+  people: 'Takıldığın konuyu bugün güvendiğin bir kişiye anlat ve ona tek bir soru sor.',
 };
 
 const PACE_TEXT: Record<Pace, { headline: string; text: string }> = {
@@ -220,7 +252,7 @@ const PACE_TEXT: Record<Pace, { headline: string; text: string }> = {
 };
 
 export interface CrossReading {
-  votes: { id: SystemId; pace: Pace; reason: string }[];
+  votes: { id: SystemId; pace: Pace; reason: string; why: string }[];
   /** The shared answer, or null when no answer has more votes than the others. */
   shared: Pace | null;
   agreeing: number;
@@ -234,11 +266,12 @@ export function readCross(dossier: FortuneDossier): CrossReading {
   const { numerology, humanDesign, enneagram, ebced } = dossier;
   const element = strongestElement(dossier);
   const votes: CrossReading['votes'] = [
-    { id: 'western', pace: ELEMENT_PACE[element], reason: `Haritanda ${element} ağır basıyor` },
+    { id: 'western', pace: ELEMENT_PACE[element], reason: `Haritanda ${element} ağır basıyor`, why: ELEMENT_WHY[element] },
     {
       id: 'numerology',
       pace: NUMBER_PACE[numerology.numbers.lifePath],
       reason: `Yaşam yolu sayın ${numerology.numbers.lifePath}`,
+      why: NUMBER_WHY[NUMBER_PACE[numerology.numbers.lifePath]],
     },
   ];
   const left = [
@@ -246,12 +279,12 @@ export function readCross(dossier: FortuneDossier): CrossReading {
     'Hint, Çin, Maya ve müneccim gelenekleri tempo değil dönem anlatır, bu yüzden oy vermez.',
   ];
   if (ebced.letters.length > 0) {
-    votes.push({ id: 'ebced', pace: ELEMENT_PACE[ebced.dominantElement], reason: `Adında ${ebced.dominantElement} ağır basıyor` });
+    votes.push({ id: 'ebced', pace: ELEMENT_PACE[ebced.dominantElement], reason: `Adında ${ebced.dominantElement} ağır basıyor`, why: ELEMENT_WHY[ebced.dominantElement] });
   } else left.push('Ebced, adın yazılmadığı için sayılmadı.');
   if (dossier.isTimeApproximate) left.push('Human Design, doğum saatin bilinmediği için sayılmadı.');
-  else votes.splice(2, 0, { id: 'hd', pace: DESIGN_PACE[humanDesign.energyType], reason: `Tipin ${humanDesign.energyType}` });
+  else votes.splice(2, 0, { id: 'hd', pace: DESIGN_PACE[humanDesign.energyType], reason: `Tipin ${humanDesign.energyType}`, why: DESIGN_WHY[humanDesign.energyType] });
   // The estimate is made from the same chart, so counting it would let the chart vote twice.
-  if (enneagram.source === 'test') votes.push({ id: 'enneagram', pace: TYPE_PACE[enneagram.type], reason: `Test sonucun Tip ${enneagram.type}` });
+  if (enneagram.source === 'test') votes.push({ id: 'enneagram', pace: TYPE_PACE[enneagram.type], reason: `Test sonucun Tip ${enneagram.type}`, why: TYPE_WHY[TYPE_PACE[enneagram.type]] });
   else left.push('Enneagram, testi çözene kadar sayılmaz.');
 
   const count = (pace: Pace) => votes.filter((v) => v.pace === pace).length;
@@ -298,9 +331,13 @@ export function explainEbced(e: EbcedResult): string[] {
 export function explainEnneagram(dossier: FortuneDossier): string[] {
   const { enneagram: en, westernChart: chart } = dossier;
   if (en.source === 'test') {
+    if (!en.scores) return [`Önceki testte cevapların en çok Tip ${en.type} ile örtüştü. Test yenilendi; tekrar çözersen dokuz tipin puanını da görürsün.`];
+    const points = en.scores.map((score, i) => ({ type: i + 1, score })).sort((a, b) => b.score - a.score);
     return [
-      `Altı soruda seçtiğin cevaplar en çok Tip ${en.type} ile örtüştü.`,
-      `Yandaki iki tipten Tip ${en.wing} daha çok puan aldı, kanadın o.`,
+      'On iki soruda dokuz tip üçer üçer karşılaştırıldı. Her tip dört kez çıktı, her ikili bir kez yan yana geldi.',
+      `En yakın seçtiğin bir puan aldı, en uzak seçtiğin bir puan kaybetti: ${points.map((p) => `Tip ${p.type} ${p.score > 0 ? '+' : ''}${p.score}`).join(', ')}.`,
+      `En yüksek üç tipten Tip ${en.type} seni en iyi anlatan olarak senin seçtiğin.`,
+      `Yandaki iki tipten Tip ${en.wing} daha yakın çıktı, kanadın o.`,
     ];
   }
   const sign = (id: PlanetId) => chart.planets.find((p) => p.id === id)!.tropicalSign.nameTr;

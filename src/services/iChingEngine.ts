@@ -84,18 +84,73 @@ export interface IChingReading {
   primary: IChingHexagram;
   future: IChingHexagram | null;
   changingLineNumbers: number[]; // 1..6
+  focus: IChingFocus;
+  /** The hexagram whose words are the answer. */
+  answer: IChingHexagram;
   promptSummary: string;
 }
 
-export function castIChingReading(question: string): IChingReading {
-  const tosses: number[] = [];
-  for (let i = 0; i < 6; i++) {
-    // Authentic 3-coin toss with cryptographic entropy: heads=3, tails=2 -> sum in {6,7,8,9}
-    const c1 = cryptoRandomBool(0.5) ? 2 : 3;
-    const c2 = cryptoRandomBool(0.5) ? 2 : 3;
-    const c3 = cryptoRandomBool(0.5) ? 2 : 3;
-    tosses.push(c1 + c2 + c3);
+/** One coin: 2 for the inscribed side (yazı), 3 for the other (tura). */
+export type Coin = 2 | 3;
+export type Throw = [Coin, Coin, Coin];
+
+export const throwCoins = (): Throw => [0, 1, 2].map(() => (cryptoRandomBool(0.5) ? 2 : 3)) as Throw;
+
+/** What each sum draws. */
+export const LINE_OF_SUM: Record<number, { name: string; changes: boolean }> = {
+  6: { name: 'değişen kesik çizgi', changes: true },
+  7: { name: 'düz çizgi', changes: false },
+  8: { name: 'kesik çizgi', changes: false },
+  9: { name: 'değişen düz çizgi', changes: true },
+};
+
+/** The six places of a hexagram from the bottom, after Wilhelm. */
+export const LINE_PLACES: { name: string; text: string }[] = [
+  { name: 'Başlangıç', text: 'Konunun en başı. Henüz kimse görmüyor; temeli şimdi düzeltmek kolay.' },
+  { name: 'Yakın çevre', text: 'Sana yakın olanlar ve onlarla ilişkin. Cevap günlük davranışında.' },
+  { name: 'Geçiş', text: 'İçeriden dışarıya geçtiğin yer. Hırs ve acele en çok burada yanıltır.' },
+  { name: 'Karar eşiği', text: 'Söz sahibi olana çok yakınsın. Seçimini ölçülü yap.' },
+  { name: 'Yönetim', text: 'Asıl söz burada. Sorumluluğu alırsan sonucu sen belirlersin.' },
+  { name: 'Son', text: 'Konu sonuna geldi. Geri çekilip bakmak, yeni bir hamleden iyidir.' },
+];
+
+export interface IChingFocus {
+  /** Which hexagram has the last word. */
+  lead: 'primary' | 'both' | 'future';
+  /** The line to look at, 1 to 6. */
+  line: number | null;
+  text: string;
+}
+
+/** Zhu Xi's rule: the number of changing lines decides what to read. */
+export function readFocus(changing: number[]): IChingFocus {
+  const still = [1, 2, 3, 4, 5, 6].filter((n) => !changing.includes(n));
+  switch (changing.length) {
+    case 0:
+      return { lead: 'primary', line: null, text: 'Hiçbir çizgi değişmiyor. Cevabın tamamı bu heksagramda.' };
+    case 1:
+      return { lead: 'primary', line: changing[0], text: 'Tek çizgi değişiyor. Asıl söz ilk heksagramda, dikkatin o çizgide olsun.' };
+    case 2:
+      return { lead: 'primary', line: changing[1], text: 'İki çizgi değişiyor. Asıl söz ilk heksagramda, iki çizgiden üstteki ağır basar.' };
+    case 3:
+      return {
+        lead: 'both', line: null,
+        text: changing[0] === 1
+          ? 'Üç çizgi değişiyor. İki heksagram birlikte okunur, ağırlık bugünkü durumda.'
+          : 'Üç çizgi değişiyor. İki heksagram birlikte okunur, ağırlık gidilen yönde.',
+      };
+    case 4:
+      return { lead: 'future', line: still[0], text: 'Dört çizgi değişiyor. Durum hızla dönüyor, asıl söz ikinci heksagramda. Yerinde kalan iki çizgiden alttaki ağır basar.' };
+    case 5:
+      return { lead: 'future', line: still[0], text: 'Beş çizgi değişiyor. Asıl söz ikinci heksagramda, dikkatin yerinde kalan tek çizgide olsun.' };
+    default:
+      return { lead: 'future', line: null, text: 'Altı çizginin hepsi değişiyor. Asıl söz ikinci heksagramda.' };
   }
+}
+
+/** Reads six throws, the first one at the bottom. */
+export function readCast(question: string, throws: Throw[]): IChingReading {
+  const tosses = throws.map((coins) => coins[0] + coins[1] + coins[2]);
 
   const primaryBits = tosses.map((v) => (v === 7 || v === 9 ? '1' : '0')).join('');
   const futureBits = tosses
@@ -113,6 +168,9 @@ export function castIChingReading(question: string): IChingReading {
   const primary = HEXAGRAMS[primaryBits] || HEXAGRAMS['111111'];
   const future = changingLineNumbers.length > 0 ? HEXAGRAMS[futureBits] || null : null;
 
+  const focus = readFocus(changingLineNumbers);
+  // With three changing lines both are read; the first hexagram weighs more only when the bottom line changes.
+  const answer = future && (focus.lead === 'future' || (focus.lead === 'both' && changingLineNumbers[0] !== 1)) ? future : primary;
   const cleanQ = question.trim() || 'Şu anki durumum';
   const promptSummary = `I CHING OKUMASI (GERÇEK 3 PARA / 6 ÇİZGİ DÖKÜMÜ):
 - Odaklanılan Soru: "${cleanQ}"
@@ -121,7 +179,8 @@ ${
   future
     ? `- Değişen Çizgiler: ${changingLineNumbers.join(', ')} -> Dönüşen Gelecek Heksagram: #${future.number} ${future.nameTr} (${future.symbol}) — ${future.bluntVerdict} | Yapılacak: ${future.actionRule}`
     : '- Değişen Çizgi Yok: Durum şimdilik sabit, kısa vadede yön değiştirmez.'
-}`;
+}
+- Okuma kuralı (Zhu Xi): ${focus.text}${focus.line ? ` Odak ${focus.line}. çizgi, ${LINE_PLACES[focus.line - 1].name}: ${LINE_PLACES[focus.line - 1].text}` : ''}`;
 
   return {
     question: cleanQ,
@@ -129,6 +188,8 @@ ${
     primary,
     future,
     changingLineNumbers,
+    focus,
+    answer,
     promptSummary,
   };
 }
