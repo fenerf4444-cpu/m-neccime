@@ -47,7 +47,6 @@ export interface PredictionAccuracyStats {
   weakestDomain: DomainAccuracyStat | null;
 }
 
-const DAILY_ALERT_KEY = 'muneccime_last_daily_alert_date_v1';
 
 export function inferPredictionDomain(title: string, text: string): PredictionDomain {
   const hay = `${title} ${text}`.toLocaleLowerCase('tr-TR');
@@ -270,60 +269,6 @@ ${
 }${recentMisses ? `\nYakın Dönem Iskalar / Kısmi Tutmalar:\n${recentMisses}` : ''}`;
 }
 
-export function isNotificationSupported(): boolean {
-  return typeof window !== 'undefined' && 'Notification' in window;
-}
-
-export async function requestReminderNotifications(): Promise<'granted' | 'denied' | 'unsupported'> {
-  if (!isNotificationSupported()) return 'unsupported';
-  try {
-    const perm = await Notification.requestPermission();
-    return perm === 'granted' ? 'granted' : 'denied';
-  } catch {
-    return 'denied';
-  }
-}
-
-export function notifyDuePrediction(reminder: PredictionReminder): void {
-  if (!isNotificationSupported() || Notification.permission !== 'granted') return;
-  try {
-    new Notification('Müneccime · Tahmin Kontrol Zamanı', {
-      body: `${reminder.title}: "${reminder.predictionText.slice(0, 120)}" — Tuttu mu?`,
-      icon: '/pwa-192x192.png',
-    });
-  } catch {
-    // ignore browser notification restrictions
-  }
-}
-
-export function maybeSendDailyCosmicAlert(params: {
-  dueReminders: PredictionReminder[];
-  moonPhaseName: string;
-  activeRetroCount: number;
-}): void {
-  if (!isNotificationSupported() || Notification.permission !== 'granted') return;
-  const today = getTodayIsoDate();
-  try {
-    if (localStorage.getItem(DAILY_ALERT_KEY) === today) return;
-
-    const isKeyMoon = /dolunay|yeni ay|yeniay/i.test(params.moonPhaseName);
-    if (params.dueReminders.length > 0) {
-      localStorage.setItem(DAILY_ALERT_KEY, today);
-      notifyDuePrediction(params.dueReminders[0]);
-      return;
-    }
-
-    if (isKeyMoon || params.activeRetroCount >= 2) {
-      localStorage.setItem(DAILY_ALERT_KEY, today);
-      const summary = isKeyMoon
-        ? `Bugün ${params.moonPhaseName.split('·')[0].trim()} var — kararlarını aceleye getirmeden haritana göz at.`
-        : `Gökyüzünde ${params.activeRetroCount} gezegen geri harekette — eski konular ve ertelemelere dikkat et.`;
-      new Notification('Müneccime · Günlük Gökyüzü Uyarısı', {
-        body: summary,
-        icon: '/pwa-192x192.png',
-      });
-    }
-  } catch {
-    // ignore storage/notification errors
-  }
-}
+/** Days on which something the person follows is due. */
+export const dueDatesOf = (reminders: PredictionReminder[]): string[] =>
+  [...new Set(reminders.filter((r) => r.status === 'pending').map((r) => r.dueDate))].sort();

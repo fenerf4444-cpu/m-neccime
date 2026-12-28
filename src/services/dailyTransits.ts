@@ -117,15 +117,7 @@ export function getCosmicWeatherForDate(
   const moonPhaseAngle = normalizeDegrees(moonPos.tropical - sunPos.tropical);
   const illumination = Math.round((1 - Math.cos(moonPhaseAngle * (Math.PI / 180))) * 50);
 
-  let moonPhaseName = 'Yeni Ay';
-  if (moonPhaseAngle >= 337.5 || moonPhaseAngle < 22.5) moonPhaseName = 'Yeni Ay · Niyet Başlangıcı';
-  else if (moonPhaseAngle < 67.5) moonPhaseName = 'Hilal · İlk Filizlenme';
-  else if (moonPhaseAngle < 112.5) moonPhaseName = 'İlk Dördün · Eyleme Geçiş';
-  else if (moonPhaseAngle < 157.5) moonPhaseName = 'Büyüyen Ay · Gelişim';
-  else if (moonPhaseAngle < 202.5) moonPhaseName = 'Dolunay · Zirve ve Aydınlanma';
-  else if (moonPhaseAngle < 247.5) moonPhaseName = 'Küçülen Ay · Paylaşım';
-  else if (moonPhaseAngle < 292.5) moonPhaseName = 'Son Dördün · Arınma';
-  else moonPhaseName = 'Balsamik Ay · Dinlenme ve Teslimiyet';
+  const moonPhaseName = phaseNameOf(moonPhaseAngle);
 
   const elementsCount: Record<string, number> = { Ateş: 0, Toprak: 0, Hava: 0, Su: 0 };
   (['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn'] as PlanetId[]).forEach((p) => {
@@ -239,6 +231,18 @@ export function getCosmicWeatherForDate(
     dailyTransits,
     liveAspects,
   };
+}
+
+/** Name of the Moon's phase from its distance to the Sun, in degrees. */
+export function phaseNameOf(angle: number): string {
+  if (angle >= 337.5 || angle < 22.5) return 'Yeni Ay · Niyet Başlangıcı';
+  if (angle < 67.5) return 'Hilal · İlk Filizlenme';
+  if (angle < 112.5) return 'İlk Dördün · Eyleme Geçiş';
+  if (angle < 157.5) return 'Büyüyen Ay · Gelişim';
+  if (angle < 202.5) return 'Dolunay · Zirve ve Aydınlanma';
+  if (angle < 247.5) return 'Küçülen Ay · Paylaşım';
+  if (angle < 292.5) return 'Son Dördün · Arınma';
+  return 'Balsamik Ay · Dinlenme ve Teslimiyet';
 }
 
 export function getDailyCosmicWeather(

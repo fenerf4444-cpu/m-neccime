@@ -129,8 +129,9 @@ export default defineConfig(({ mode }) => {
           ],
         },
         workbox: {
+          importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*'],
+          globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*'],
           navigateFallbackDenylist: [/^\/api\//, /^\/(gizlilik|hesap-silme)/],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [

@@ -223,6 +223,20 @@ function pickWeekEvents(
     );
 }
 
+/** For a run of days: the strongest contacts of each one, the strongest first. Nothing the person told is used. */
+export function rankDays(dossier: Pick<FortuneDossier, 'westernChart' | 'isTimeApproximate'>, from: Date, days: number): Expectation[][] {
+  const points = getNatalPoints(dossier.westernChart, dossier.isTimeApproximate);
+  const until = addDays(from, days);
+  const windows = [
+    ...findTransitWindows(points, ['sun', 'mercury', 'venus', 'mars'], addDays(from, -6), addDays(until, 6), 0.25, 1.5),
+    ...findTransitWindows(points, ['moon'], addDays(from, -1), addDays(until, 1), 1 / 24, 2),
+  ];
+  return Array.from({ length: days }, (_, i) => {
+    const date = addDays(from, i);
+    return rankDay(windows, date).map((x, n) => toExpectation(`g${n + 1}`, x.w, date));
+  });
+}
+
 function buildDay(windows: TransitWindow[], date: Date): DayPulse {
   const dayStart = startOfDay(date);
   const dayEnd = new Date(addDays(dayStart, 1).getTime() - 1);

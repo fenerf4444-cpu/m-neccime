@@ -33,7 +33,7 @@ export function formatLocationDisplay(loc: LocationCoordinates): string {
   if (loc.district && !loc.district.toLowerCase().includes(loc.city.toLowerCase())) {
     return `${loc.district}, ${loc.city} (${loc.country})`;
   }
-  return `${loc.city} (${loc.country})`;
+  return loc.city ? `${loc.city} (${loc.country})` : '';
 }
 
 export function formatCoordinatesShort(loc: LocationCoordinates): string {

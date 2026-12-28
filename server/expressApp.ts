@@ -2,6 +2,7 @@ import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { MAX_BODY_BYTES, SSE_HEADERS, runApi } from './apiApp.ts';
 import type { ApiHandlerResult } from './apiApp.ts';
+import type { Database } from './database.ts';
 import { asRecord, corsHeaders } from './requestGuard.ts';
 
 async function pipeExpressStream(res: Response, run: NonNullable<ApiHandlerResult['stream']>) {
@@ -44,7 +45,7 @@ function sendExpressResult(res: Response, result: ApiHandlerResult) {
   res.status(result.status).json(result.json ?? {});
 }
 
-export function createApiExpressApp(): express.Express {
+export function createApiExpressApp(db?: Database): express.Express {
   const app = express();
   app.disable('x-powered-by');
   app.use((_req: Request, res: Response, next: NextFunction) => {
@@ -70,6 +71,7 @@ export function createApiExpressApp(): express.Express {
         getHeader: (name) => req.get(name),
         socketAddress: req.socket.remoteAddress,
         readBody: async () => req.body,
+        db,
       })
     );
   });

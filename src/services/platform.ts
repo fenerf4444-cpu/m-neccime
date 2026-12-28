@@ -63,9 +63,9 @@ async function toBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-export type ShareResult = 'shared' | 'copied' | 'failed';
+export type ShareResult = 'shared' | 'copied' | 'cancelled' | 'failed';
 
-/** Opens the phone's share sheet; without one the text is copied. Closing the sheet counts as shared. */
+/** Opens the phone's share sheet; without one the text is copied. Closing the sheet is a choice, not a failure. */
 export async function shareText(content: { title: string; text: string; url?: string }): Promise<ShareResult> {
   try {
     if (isNativeApp()) {
@@ -78,7 +78,7 @@ export async function shareText(content: { title: string; text: string; url?: st
       return 'shared';
     }
   } catch (err) {
-    if (isCancelled(err)) return 'shared';
+    if (isCancelled(err)) return 'cancelled';
   }
   try {
     await navigator.clipboard.writeText([content.text, content.url].filter(Boolean).join('\n'));

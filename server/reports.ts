@@ -46,11 +46,6 @@ export async function handleReport(request: Request, db: ReportDatabase | undefi
   }
   try {
     await db
-      .prepare(
-        'CREATE TABLE IF NOT EXISTS ai_reports (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, reason TEXT NOT NULL, answer TEXT NOT NULL, note TEXT NOT NULL)'
-      )
-      .run();
-    await db
       .prepare('INSERT INTO ai_reports (created_at, reason, answer, note) VALUES (?, ?, ?, ?)')
       .bind(new Date().toISOString(), reason, answer, cleanText(body.note, 1000))
       .run();

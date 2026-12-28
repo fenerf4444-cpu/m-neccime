@@ -136,7 +136,7 @@ export async function loadUserCloudBundle(userId: string): Promise<CloudUserBund
   try {
     const [profSnap, arcSnap, remSnap] = await Promise.all([
       getDocs(query(collection(db, profilesPath), where('ownerId', '==', userId), limit(50))),
-      getDocs(query(collection(db, archivePath), where('ownerId', '==', userId), limit(120))),
+      getDocs(query(collection(db, archivePath), where('ownerId', '==', userId), limit(400))),
       getDocs(query(collection(db, remindersPath), where('ownerId', '==', userId), limit(120))),
     ]);
 

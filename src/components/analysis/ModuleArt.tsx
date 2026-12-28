@@ -41,6 +41,17 @@ export const ModuleArt: React.FC<ModuleArtProps> = ({ id, dossier, map, age, bir
         </>
       );
     }
+    if (id === 'days') {
+      return (
+        <>
+          <rect x="15" y="18" width="50" height="46" rx="9" fill={INK} fillOpacity="0.06" stroke={GOLD} strokeOpacity="0.7" strokeWidth="1.4" />
+          <path d="M15 31H65M28 13V22M52 13V22" stroke={GOLD} strokeOpacity="0.7" strokeWidth="1.6" strokeLinecap="round" />
+          {Array.from({ length: 10 }, (_, i) => (
+            <circle key={i} cx={24 + (i % 4) * 10.6} cy={40 + Math.floor(i / 4) * 8.5} r={i === 6 ? 5 : 1.8} fill={i === 6 ? SUPPORT : INK} fillOpacity={i === 6 ? 1 : 0.6} />
+          ))}
+        </>
+      );
+    }
     if (id === 'horary') {
       // The sky of this moment: the same seven bodies a question chart reads.
       const now = new Date();

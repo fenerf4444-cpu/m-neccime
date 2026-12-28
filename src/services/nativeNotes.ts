@@ -1,16 +1,11 @@
+import type { DailyNote } from './dailyNotes';
+import { DENIED, type NotesChannel } from './notesChannel';
 import { loadLocalNotifications } from './platform';
 
 /**
  * Daily notes in the Android app: the texts are worked out on the phone and handed to Android,
  * which shows them at their time. Nothing is sent to a server.
  */
-
-export interface TimedNote {
-  /** Moment to show it, in milliseconds. */
-  at: number;
-  title: string;
-  body: string;
-}
 
 const ENABLED_KEY = 'muneccime_native_notes_v1';
 const CHANNEL_ID = 'gunluk';
@@ -25,7 +20,7 @@ async function cancelAll(): Promise<void> {
   if (notifications.length > 0) await plugin.cancel({ notifications: notifications.map(({ id }) => ({ id })) });
 }
 
-async function schedule(notes: TimedNote[]): Promise<void> {
+async function schedule(notes: DailyNote[]): Promise<void> {
   const { plugin } = await loadLocalNotifications();
   await cancelAll();
   const upcoming = notes.filter((note) => note.at > Date.now());
@@ -45,25 +40,24 @@ async function schedule(notes: TimedNote[]): Promise<void> {
   });
 }
 
-export const nativeNotes = {
-  async state(): Promise<'on' | 'off' | 'denied'> {
+export const nativeNotes: NotesChannel = {
+  async state() {
     const { plugin } = await loadLocalNotifications();
     const { display } = await plugin.checkPermissions();
     if (display === 'denied') return 'denied';
     return display === 'granted' && isEnabled() ? 'on' : 'off';
   },
-  async enable(notes: TimedNote[]): Promise<'on' | 'denied'> {
+  async enable(notes) {
     const { plugin } = await loadLocalNotifications();
     const { display } = await plugin.requestPermissions();
-    if (display !== 'granted') return 'denied';
+    if (display !== 'granted') throw new Error(DENIED);
     await schedule(notes);
     localStorage.setItem(ENABLED_KEY, '1');
-    return 'on';
   },
-  async update(notes: TimedNote[]): Promise<void> {
+  async update(notes) {
     if (isEnabled()) await schedule(notes);
   },
-  async disable(): Promise<void> {
+  async disable() {
     localStorage.removeItem(ENABLED_KEY);
     await cancelAll();
   },

@@ -10,12 +10,13 @@ export const PROFILES_KEY = 'kozmik_portal_profiles_v2';
 export const TAROT_JOURNAL_KEY = 'kozmik_portal_tarot_journal_v1';
 export const ARCHIVE_KEY = 'muneccime_archive_v1';
 export const REMINDERS_KEY = 'muneccime_prediction_reminders_v1';
+export const INVITES_KEY = 'muneccime_invites_v1';
 export const ENNEAGRAM_KEY = 'muneccime_enneagram_v1';
 const DECLINED_KEY = 'muneccime_guest_import_declined_v1';
 
 export const SEED_PROFILE_IDS = ['default-istanbul', 'ankara-chart'];
 
-const LIST_KEYS = [PROFILES_KEY, ARCHIVE_KEY, REMINDERS_KEY, TAROT_JOURNAL_KEY] as const;
+const LIST_KEYS = [PROFILES_KEY, ARCHIVE_KEY, REMINDERS_KEY, TAROT_JOURNAL_KEY, INVITES_KEY] as const;
 type ListKey = (typeof LIST_KEYS)[number];
 type StoredItem = { id: string; input?: { name?: string; birthDate?: string } };
 
