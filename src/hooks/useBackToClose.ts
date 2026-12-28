@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { setLayerSteps } from '../services/backSteps';
 
 const openLayers: (() => void)[] = [];
 
@@ -17,8 +18,10 @@ export function useBackToClose(open: boolean, onClose: () => void): void {
     if (!open) return;
     const close = () => latest.current();
     openLayers.push(close);
+    setLayerSteps(openLayers.length);
     return () => {
       openLayers.splice(openLayers.indexOf(close), 1);
+      setLayerSteps(openLayers.length);
     };
   }, [open]);
 }

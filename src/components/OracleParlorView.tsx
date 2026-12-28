@@ -18,6 +18,7 @@ import { TarotCardVisual } from './TarotCardVisual';
 import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
+import type { SubTab as SystemsSubTab } from './SystemsHubView';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
 import { ASK_AGAIN, LifeQuestion } from '../services/lifeProfileService';
 import { AskAboutYou } from './AskAboutYou';
@@ -52,6 +53,12 @@ const AnalysisLink = lazy(() =>
   import('./analysis/AnalysisLink').then((m) => ({ default: m.AnalysisLink }))
 );
 const DreamView = lazy(() => import('./DreamView').then((m) => ({ default: m.DreamView })));
+/** Which page is open inside the two tabs that have pages of their own. */
+export interface SubViews {
+  analysis: 'overview' | AnalysisModuleId;
+  systems: SystemsSubTab;
+}
+
 const SystemsHubView = lazy(() =>
   import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView }))
 );
@@ -130,6 +137,9 @@ interface OracleParlorViewProps {
   onSkipLife: (question: LifeQuestion) => void;
   activeTab: WorkspaceTabId;
   onChangeTab: (tab: WorkspaceTabId) => void;
+  /** The page open inside Analiz and inside Sistem. */
+  subViews: SubViews;
+  onOpenView: (next: Partial<SubViews>) => void;
   birthInput: BirthInput;
   dossier: FortuneDossier;
   messages: OracleMessage[];
@@ -204,6 +214,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onSkipLife,
   activeTab,
   onChangeTab,
+  subViews,
+  onOpenView,
   birthInput,
   dossier,
   messages,
@@ -237,13 +249,11 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onRememberReading,
   onTellDream,
 }) => {
-  const [analysisView, setAnalysisView] = useState<'overview' | AnalysisModuleId>('overview');
   const [dayTopic, setDayTopic] = useState<DecisionTopic>('sign');
   const openAnalysis = (module: AnalysisModuleId, topic?: DecisionTopic) => {
     hapticTick();
     if (topic) setDayTopic(topic);
-    setAnalysisView(module);
-    onChangeTab('analysis');
+    onOpenView({ analysis: module });
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const [activeQuestionCat, setActiveQuestionCat] = useState<QuestionCategoryId>('chart_hooks');
@@ -867,8 +877,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             input={birthInput}
             dossier={dossier}
             people={people}
-            view={analysisView}
-            onView={setAnalysisView}
+            view={subViews.analysis}
+            onView={(analysis) => onOpenView({ analysis })}
             topic={dayTopic}
             onTopic={setDayTopic}
             actions={{
@@ -897,6 +907,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       {activeTab === 'systems' && (
         <Suspense fallback={<TabLoadingFallback />}>
           <SystemsHubView
+            view={subViews.systems}
+            onView={(systems) => onOpenView({ systems })}
             birthInput={birthInput}
             dossier={dossier}
             pulse={todayProps.pulse}

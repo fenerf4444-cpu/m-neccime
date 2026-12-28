@@ -1,3 +1,4 @@
+import type { Database } from './database.ts';
 import {
   asRecord,
   cleanText,
@@ -8,13 +9,8 @@ import {
 
 const REASONS = new Set(['offensive', 'harmful', 'wrong', 'other']);
 
-/** The part of a Cloudflare D1 database used here. */
-export interface ReportDatabase {
-  prepare(sql: string): { bind(...values: unknown[]): { run(): Promise<unknown> }; run(): Promise<unknown> };
-}
-
 /** Stores a reported AI answer. Only the reported text is kept, never who sent it. */
-export async function handleReport(request: Request, db: ReportDatabase | undefined, client: string): Promise<Response> {
+export async function handleReport(request: Request, db: Database | undefined, client: string): Promise<Response> {
   const getHeader = (name: string) => request.headers.get(name);
   const headers = corsHeaders(getHeader('origin'));
   const reply = (status: number, body: unknown) => Response.json(body, { status, headers });

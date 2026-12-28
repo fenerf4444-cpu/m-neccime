@@ -73,6 +73,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenPrivacy,
 }) => {
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
   useBackToClose(open, () => setOpen(false));
 

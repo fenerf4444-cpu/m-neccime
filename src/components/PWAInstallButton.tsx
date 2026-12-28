@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { hapticTick } from '../services/hapticService';
 import { isNativeApp } from '../services/platform';
 
@@ -16,6 +17,7 @@ interface PWAInstallButtonProps {
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ menuRow }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  useBackToClose(showIOSGuide, () => setShowIOSGuide(false));
 
   if (isInstalled || isNativeApp()) {
     return null;

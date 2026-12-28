@@ -20,12 +20,12 @@ type Target = 'account' | 'device';
 const TEXTS: Record<Target, { button: string; warning: string; confirm: string }> = {
   account: {
     button: 'Hesabımı sil',
-    warning: 'Hesabın, buluttaki haritaların, arşivin ve hatırlatıcıların kalıcı olarak silinir. Google hesabına dokunulmaz.',
+    warning: 'Hesabın, buluttaki haritaların, arşivin, hatırlatıcıların ve ilişki davetlerin kalıcı olarak silinir. Google hesabına dokunulmaz.',
     confirm: 'Evet, hesabımı sil',
   },
   device: {
     button: 'Bu cihazdaki verileri sil',
-    warning: 'Bu cihazdaki haritalar, arşiv, notlar ve ayarlar kalıcı olarak silinir. Buluttaki kayıtlar kalır.',
+    warning: 'Bu cihazdaki haritalar, arşiv, rüyalar, davetler ve ayarlar kalıcı olarak silinir, günlük bildirim kapanır. Buluttaki kayıtlar kalır.',
     confirm: 'Evet, cihazdakileri sil',
   },
 };

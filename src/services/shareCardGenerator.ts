@@ -155,11 +155,29 @@ const MARGIN = 84;
  * Where things go in each format. In a story the phone covers about 250 px at the top and
  * 340 px at the bottom, so everything that must be read, the link included, stays between.
  */
-const LAYOUT = {
+interface Layout {
+  height: number;
+  sceneTop: number;
+  sceneBottom: number;
+  textBottom: number;
+  link: number;
+  scale: number;
+  /** Puts the text beside the picture instead of under it: where it starts, across and down. */
+  beside?: { left: number; top: number };
+}
+
+const LAYOUT: Record<ShareCardFormat, Layout> = {
   story: { height: 1920, sceneTop: 250, sceneBottom: 900, textBottom: 1440, link: 1540, scale: 1 },
   post: { height: 1350, sceneTop: 70, sceneBottom: 610, textBottom: 1160, link: 1264, scale: 0.88 },
   square: { height: 1080, sceneTop: 56, sceneBottom: 470, textBottom: 920, link: 1012, scale: 0.74 },
-} as const;
+};
+
+/** A tarot card is the picture itself, so it takes most of the page. */
+const CARD_LAYOUT: Record<ShareCardFormat, Layout> = {
+  story: { height: 1920, sceneTop: 170, sceneBottom: 1200, textBottom: 1550, link: 1650, scale: 0.9 },
+  post: { height: 1350, sceneTop: 40, sceneBottom: 890, textBottom: 1180, link: 1276, scale: 0.76 },
+  square: { height: 1080, sceneTop: 44, sceneBottom: 930, textBottom: 880, link: 1036, scale: 0.8, beside: { left: 620, top: 210 } },
+};
 
 const WHEEL_BODIES: PlanetId[] = ['sun', 'moon', 'mercury', 'venus', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto'];
 
@@ -496,8 +514,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
-  const { height, sceneTop, sceneBottom, textBottom, link, scale: base } = LAYOUT[format];
   const { scene, kind } = payload;
+  const { height, sceneTop, sceneBottom, textBottom, link, scale: base, beside } = (scene?.type === 'card' ? CARD_LAYOUT : LAYOUT)[format];
   // A canvas does not wait for a font on its own and would fall back to another one.
   const fonts = [['600 40px "Fraunces"', payload.headline], ['500 40px "Plus Jakarta Sans"', payload.body], ['700 40px "Plus Jakarta Sans"', SITE_LABEL]];
   const [sky, art] = await Promise.all([
@@ -527,7 +545,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, WIDTH, height);
 
-  const box: Box = { cx: WIDTH / 2, cy: (sceneTop + sceneBottom) / 2, w: WIDTH - 2 * MARGIN - 20, h: sceneBottom - sceneTop };
+  const box: Box = { cx: beside ? (beside.left + 20) / 2 : WIDTH / 2, cy: (sceneTop + sceneBottom) / 2, w: WIDTH - 2 * MARGIN - 20, h: sceneBottom - sceneTop };
   if (scene?.type === 'year') drawYear(ctx, scene.stars, box, base);
   else if (scene?.type === 'life') drawLife(ctx, scene, box, base);
   else if (scene?.type === 'pair') drawPair(ctx, scene, box, base);
@@ -538,7 +556,8 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
   else if (payload.sigil) drawWheel(ctx, payload.sigil, box.cx, box.cy, box.h * 0.46);
   else drawMysticEye(ctx, box.cx, box.cy, 3.4 * base, SUPPORT);
 
-  const textWidth = WIDTH - 2 * MARGIN;
+  const textLeft = beside?.left ?? MARGIN;
+  const textWidth = WIDTH - MARGIN - textLeft;
   /** Lays the text out at one size; draws only when asked, so the best size is found first. */
   const compose = (scale: number, startY: number | null): number => {
     let y = startY ?? 0;
@@ -548,7 +567,7 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
       ctx.textAlign = 'left';
       for (const row of maxLines ? fitSentences(ctx, text, textWidth, maxLines) : wrapBalanced(ctx, text, textWidth)) {
         y += size * scale * leading;
-        if (startY !== null) ctx.fillText(row, MARGIN, y);
+        if (startY !== null) ctx.fillText(row, textLeft, y);
       }
     };
     write(payload.kicker, 34, `600 %px ${SANS}`, '#D8D2C2', 1.3);
@@ -559,21 +578,21 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
     y += 12 * scale;
     write(payload.headline, 100, `600 %px ${SERIF}`, IVORY, 1.08);
     y += 26 * scale;
-    write(payload.body, 42, `500 %px ${SANS}`, '#EDE7D8', 1.42, 3);
+    write(payload.body, 42, `500 %px ${SANS}`, '#EDE7D8', 1.42, beside ? 9 : 3);
     if (payload.footerNote) {
       y += 18 * scale;
       write(payload.footerNote, 34, `700 %px ${SANS}`, GOLD, 1.4);
     }
     return y - (startY ?? 0);
   };
-  const areaTop = sceneBottom + 26 * base;
+  const areaTop = beside?.top ?? sceneBottom + 26 * base;
   let scale: number = base;
   while (scale > 0.4 && compose(scale, null) > textBottom - areaTop) scale -= 0.03;
   compose(scale, areaTop);
 
   // The address is the one thing a viewer can act on.
   ctx.fillStyle = '#D4AF3780';
-  ctx.fillRect(MARGIN, link - 72 * base, textWidth, 2);
+  ctx.fillRect(MARGIN, link - 72 * base, WIDTH - 2 * MARGIN, 2);
   drawMysticEye(ctx, MARGIN + 42 * base, link - 12 * base, 0.7 * base, SUPPORT);
   ctx.textAlign = 'left';
   ctx.fillStyle = GOLD;

@@ -26,7 +26,7 @@ const check = (name, ok, detail = '') => {
   if (!ok) failures.push(name);
 };
 const focusedWindow = () => shell('dumpsys window | grep mCurrentFocus') || '';
-async function until(test, ms = 15_000) {
+async function until(test, ms = 30_000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) {
     if (await test()) return true;
   }
@@ -43,7 +43,7 @@ try {
   const page = await (await device.webView({ pkg: PACKAGE })).page();
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(e.message));
-  page.setDefaultTimeout(30_000);
+  page.setDefaultTimeout(60_000);
   console.log('WebView:', await page.evaluate(() => navigator.userAgent));
   check('runs as the app', await page.evaluate(() => window.Capacitor.isNativePlatform()));
 
@@ -62,16 +62,19 @@ try {
   await sleep(9000);
   picture('today');
 
-  const tabs = await nav.locator('button').allInnerTexts();
-  for (let i = 1; i < tabs.length - 1; i++) {
-    await nav.locator('button').nth(i).click();
-    await sleep(3500);
-    picture(`tab-${i}`);
-  }
+  const openTab = (name) => nav.getByRole('button', { name, exact: true }).click();
   const active = () => nav.locator('[aria-current=page]').innerText();
-  const last = await active();
+  // The emulator draws the 3D chart without a graphics chip, so slowly that nothing else is measured there.
+  await openTab('Harita');
+  await sleep(20_000);
+  picture('harita');
+  for (const name of ['Analiz', 'Fal']) {
+    await openTab(name);
+    await sleep(3500);
+    picture(name.toLowerCase());
+  }
   shell('input keyevent BACK');
-  check('back button goes to the previous tab', await until(async () => (await active()) !== last));
+  check('back button goes to the previous tab', await until(async () => (await active()).trim() === 'Analiz'));
   await nav.locator('button').last().click();
   await page.locator('#nav-more').waitFor();
   shell('input keyevent BACK');
@@ -100,6 +103,15 @@ try {
     'the gallery holds the picture',
     shell('content query --uri content://media/external/images/media --projection _display_name:relative_path').includes('deneme')
   );
+  // The person's own way: the offer on the first page, planned on the phone for two weeks.
+  await openTab('Bugün');
+  await page.getByRole('button', { name: 'Bildirimi aç' }).click();
+  const waiting = async () => (await page.evaluate(() => window.Capacitor.nativePromise('LocalNotifications', 'getPending', {}))).notifications;
+  check('daily notes are planned for two weeks', await until(async () => (await waiting()).length === 14));
+  const [first] = await waiting();
+  console.log('First note:', first?.title, '|', first?.body);
+  picture('daily-notes');
+
   const soon = Date.now() + 8000;
   await page.evaluate(
     (at) =>
@@ -110,8 +122,7 @@ try {
       }),
     soon
   );
-  const pending = await native(() => window.Capacitor.nativePromise('LocalNotifications', 'getPending', {}));
-  check('a notification is waiting', pending.notifications.length === 1);
+  check('a notification is waiting', (await waiting()).some((n) => n.id === 1));
   check('the permission for exact alarms is not asked', !shell(`dumpsys package ${PACKAGE}`).includes('SCHEDULE_EXACT_ALARM'));
   // Without exact alarms Android may hold a notification back for some minutes.
   const shown = await until(() => shell('dumpsys notification --noredact').includes('Deneme bildirimi'), 150_000);
@@ -146,9 +157,13 @@ try {
   shell('input keyevent BACK');
   await sleep(1500);
 
-  shell(`am start -W -a android.intent.action.VIEW -d "https://muneccime.pages.dev/davet/deneme" -p ${PACKAGE}`);
-  await sleep(2000);
+  const invitation = `https://muneccime.pages.dev/davet/${'a'.repeat(22)}#${'b'.repeat(43)}`;
+  shell(`am start -W -a android.intent.action.VIEW -d "${invitation}" -p ${PACKAGE}`);
+  await page.getByText('İlişki uyumu', { exact: true }).waitFor();
   check('an invitation link opens the app', focusedWindow().includes(PACKAGE), focusedWindow());
+  picture('invitation');
+  shell('input keyevent BACK');
+  check('back button closes the invitation', await until(async () => (await page.getByLabel('Daveti kapat').count()) === 0));
   check('the page has no errors', pageErrors.length === 0, pageErrors.join(' | '));
 } catch (err) {
   picture('failure');
