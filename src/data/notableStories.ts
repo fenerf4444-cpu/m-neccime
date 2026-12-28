@@ -9,6 +9,9 @@ export interface NotableStory {
 /**
  * Two well-known facts about every notable. A fact is offered as something in common only when the
  * placement it stands for is really shared; otherwise it is told as a fact about them alone.
+ *
+ * Checked in December 2026 against Wikipedia and, where it was silent, news and museum pages. Check a
+ * new or changed fact the same way before adding it.
  */
 export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   'ataturk': [
@@ -28,7 +31,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'mars', text: 'Millî takımı bıraktım dedi, geri döndü ve Dünya Kupası\'nı aldı.' },
   ],
   'monroe': [
-    { about: 'sun', text: 'Yetimhanede büyüdü, dünyanın en ünlü yüzü oldu.' },
+    { about: 'sun', text: 'Çocukluğu yetimhanede ve koruyucu ailelerde geçti. Dünyanın en ünlü yüzü oldu.' },
     { about: 'mars', text: 'Stüdyoya kafa tuttu, kendi yapım şirketini kurdu.' },
   ],
   'tesla': [
@@ -37,10 +40,10 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'abraham-lincoln': [
     { about: 'saturn', text: 'Seçim üstüne seçim kaybetti. Sonunda başkan oldu.' },
-    { about: 'mercury', text: 'Gettysburg\'da iki dakika konuştu. O konuşma hâlâ ezbere biliniyor.' },
+    { about: 'mercury', text: 'Gettysburg\'da birkaç dakika konuştu. O konuşma tarihe geçti.' },
   ],
   'winston-churchill': [
-    { about: 'mars', text: 'Herkes pazarlık derken "Asla teslim olmayacağız" dedi.' },
+    { about: 'mars', text: 'Savaşın en karanlık günlerinde "Asla teslim olmayacağız" dedi.' },
     { about: 'mercury', text: 'Hem ülke yönetti hem yazdı. Nobel Edebiyat Ödülü aldı.' },
   ],
   'franklin-d-roosevelt': [
@@ -72,7 +75,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'saturn', text: 'Bakkal kızıydı. 11 yıl başbakan kaldı.' },
   ],
   'mikhail-gorbachev': [
-    { about: 'mercury', text: 'Soğuk Savaş\'ı silahla değil, konuşarak bitirdi.' },
+    { about: 'mercury', text: 'Reagan\'la masaya oturdu. Soğuk Savaş\'ın bitmesinde payı büyük.' },
     { about: 'sun', text: 'Kimsenin dokunamadığı düzeni değiştirmeye cesaret etti.' },
   ],
   'angela-merkel': [
@@ -85,10 +88,10 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'elizabeth-ii': [
     { about: 'saturn', text: '25 yaşında tahta çıktı. 70 yıl boyunca görevini bırakmadı.' },
-    { about: 'mars', text: 'Savaşta kamyon sürdü, motor tamir etti.' },
+    { about: 'mars', text: 'Savaşta orduya katıldı, şoförlük ve motor tamirciliği öğrendi.' },
   ],
   'diana-princess-of-wales': [
-    { about: 'moon', text: 'AIDS hastasının elini eldivensiz sıktı. Dünyanın korkusu o gün değişti.' },
+    { about: 'moon', text: 'AIDS hastasının elini eldivensiz sıktı. Hastalığa bakış değişmeye başladı.' },
     { about: 'mars', text: 'Mayın tarlasında yürüdü, bütün kameraları oraya çevirdi.' },
   ],
   'martin-luther-king-jr': [
@@ -96,7 +99,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'mars', text: 'Şiddete şiddetle değil, yürüyerek cevap verdi.' },
   ],
   'eva-peron': [
-    { about: 'sun', text: 'Yoksul bir kasabadan çıktı, ülkenin en sevilen kadını oldu.' },
+    { about: 'sun', text: 'Yoksul bir köyden çıktı, ülkenin first lady\'si oldu.' },
     { about: 'moon', text: 'Yoksullar ona "Evita" dedi, kendinden saydı.' },
   ],
   'benazir-bhutto': [
@@ -108,11 +111,11 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'venus', text: 'Aşkını laboratuvarda buldu, ilk Nobel\'ini eşiyle paylaştı.' },
   ],
   'charles-darwin': [
-    { about: 'saturn', text: 'Kuramını 20 yıl bekletti. Emin olmadan yayımlamadı.' },
+    { about: 'saturn', text: 'Kuramını yaklaşık 20 yıl bekletti. Başkası aynı fikri yazınca yayımladı.' },
     { about: 'mercury', text: 'Beş yıllık gemi yolculuğunda gördüğü her şeyi not aldı.' },
   ],
   'louis-pasteur': [
-    { about: 'mars', text: 'Isırılan bir çocuğa hiç denenmemiş aşıyı yaptı. Çocuk yaşadı.' },
+    { about: 'mars', text: 'Kuduz köpeğin ısırdığı çocuğa yeni aşısını yaptı. Çocuk yaşadı.' },
     { about: 'saturn', text: '"Şans, hazır olan zihne güler" derdi.' },
   ],
   'thomas-edison': [
@@ -132,7 +135,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'sun', text: 'Hocası Freud\'la yollarını ayırdı, kendi yolunu çizdi.' },
   ],
   'niels-bohr': [
-    { about: 'mercury', text: 'Einstein\'la yıllarca tartıştı. İkisi de bundan keyif aldı.' },
+    { about: 'mercury', text: 'Einstein\'la yıllarca tartıştı. Dostlukları sürdü.' },
     { about: 'moon', text: 'Nobel madalyasını, savaşta Finlandiya\'ya yardım için bağışladı.' },
   ],
   'erwin-schrodinger': [
@@ -149,14 +152,14 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'richard-feynman': [
     { about: 'venus', text: 'Nobelli fizikçiydi, boş vaktinde bongo çalardı.' },
-    { about: 'mercury', text: 'Zor konuyu çocuğa anlatır gibi anlatırdı.' },
+    { about: 'mercury', text: 'Zor fiziği derslerinde anlattı. O dersler kitap oldu.' },
   ],
   'rosalind-franklin': [
-    { about: 'saturn', text: 'DNA\'yı ele veren fotoğraf onun sabırlı emeğiydi.' },
+    { about: 'saturn', text: 'DNA\'yı ele veren ünlü fotoğraf onun çalışmasından çıktı.' },
     { about: 'sun', text: 'Hakkı geç teslim edildi, ama adı silinmedi.' },
   ],
   'jane-goodall': [
-    { about: 'moon', text: 'Şempanzelere numara değil isim verdi. Bilim dünyası şaşırdı.' },
+    { about: 'moon', text: 'Şempanzelere numara değil isim verdi. O yıllarda bu yüzden eleştirildi.' },
     { about: 'saturn', text: 'Üniversite okumadan ormana gitti, on yıllarca orada çalıştı.' },
   ],
   'carl-sagan': [
@@ -208,12 +211,12 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'saturn', text: 'Savaşta aç büyüdü. İtalyanca bir rolle Oscar aldı.' },
   ],
   'brigitte-bardot': [
-    { about: 'venus', text: '39 yaşında sinemayı bıraktı, hayatını hayvanlara verdi.' },
+    { about: 'venus', text: '1973\'te sinemayı bıraktı, hayatını hayvanlara verdi.' },
     { about: 'sun', text: 'Kimseye benzemeye çalışmadı. Herkes ona benzemeye çalıştı.' },
   ],
   'bruce-lee': [
     { about: 'mars', text: '"Su gibi ol" dedi. Dövüşün kurallarını yeniden yazdı.' },
-    { about: 'saturn', text: 'Beli sakatlandı, bir daha dövüşemezsin dediler. Daha güçlü döndü.' },
+    { about: 'saturn', text: 'Beli sakatlandı. Bir daha yüksek tekme atamazsın dediler. Attı.' },
   ],
   'al-pacino': [
     { about: 'mars', text: 'Stüdyo onu "Baba"da istemedi. Rolü bırakmadı.' },
@@ -249,7 +252,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'keanu-reeves': [
     { about: 'moon', text: 'Metroda yerini bir yolcuya verdi. O görüntü dünyayı dolaştı.' },
-    { about: 'mars', text: 'John Wick için aylarca silah ve dövüş çalıştı.' },
+    { about: 'mars', text: 'John Wick için gerçek silah ve dövüş eğitimi aldı.' },
   ],
   'will-smith': [
     { about: 'mars', text: 'Vergi borcu yüzünden dibi gördü, diziyle yeniden başladı.' },
@@ -265,19 +268,19 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'angelina-jolie': [
     { about: 'moon', text: 'Yıllarca mülteci kamplarını dolaştı.' },
-    { about: 'mars', text: 'Aksiyon sahnelerinin çoğunu kendi oynadı.' },
+    { about: 'mars', text: 'Birçok aksiyon sahnesinde dublör yerine kendi oynadı.' },
   ],
   'heath-ledger': [
     { about: 'mercury', text: 'Joker için odaya kapandı, karakterin günlüğünü tuttu.' },
     { about: 'sun', text: 'Seçimi eleştirildi. Rol, sinema tarihine geçti.' },
   ],
   'scarlett-johansson': [
-    { about: 'mars', text: 'Sözleşmesi için Disney\'le mahkemelik oldu, geri adım atmadı.' },
+    { about: 'mars', text: 'Sözleşmesi için Disney\'e dava açtı. Sonunda anlaştılar.' },
     { about: 'mercury', text: 'Bir filmde hiç görünmedi. Sadece sesiyle âşık etti.' },
   ],
   'natalie-portman': [
     { about: 'mercury', text: 'Star Wars\'ta oynarken Harvard\'da psikoloji okudu.' },
-    { about: 'saturn', text: '"Siyah Kuğu" için yaklaşık bir yıl bale çalıştı.' },
+    { about: 'saturn', text: '"Siyah Kuğu" için çekimden önce aylarca bale çalıştı.' },
   ],
   'emma-watson': [
     { about: 'mercury', text: 'Hermione gibi çıktı: çekimler arasında üniversite bitirdi.' },
@@ -289,7 +292,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'soray': [
     { about: 'sun', text: 'Kendi kurallarını koydu. Adı "Şoray Kanunları" kaldı.' },
-    { about: 'venus', text: 'Gözleri konuştu, Yeşilçam sustu.' },
+    { about: 'saturn', text: '222 filmle dünyada en çok film çeviren kadın oyuncu diye anılır.' },
   ],
   'sunal': [
     { about: 'moon', text: 'Saf, dürüst adamı oynadı. Herkes ailesinden saydı.' },
@@ -356,11 +359,11 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'mars', text: 'Çok zayıf dediler. Real Madrid\'in beyni oldu.' },
   ],
   'mohamed-salah': [
-    { about: 'saturn', text: 'Antrenman için her gün saatlerce otobüs değiştirdi.' },
+    { about: 'saturn', text: 'Çocukken antrenmana gitmek için saatlerce yol giderdi.' },
     { about: 'moon', text: 'Kazandığıyla köyüne okul ve sağlık desteği verdi.' },
   ],
   'kylian-mbappe': [
-    { about: 'sun', text: 'Odasını Ronaldo posterleriyle doldurdu. 19\'unda dünya şampiyonu oldu.' },
+    { about: 'sun', text: 'Çocukken Ronaldo\'ya hayrandı. 19\'unda dünya şampiyonu oldu.' },
     { about: 'moon', text: 'Dünya Kupası primini çocuklara bağışladı.' },
   ],
   'muhammad-ali': [
@@ -405,11 +408,11 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'elvis-presley': [
     { about: 'sun', text: 'Müzik öğretmeni sesini beğenmedi. Kral oldu.' },
-    { about: 'moon', text: 'Annesine hediye olsun diye ilk plağını cebinden ödedi.' },
+    { about: 'moon', text: 'İlk plağının parasını cebinden ödedi. Annesine hediye olduğunu söylerdi.' },
   ],
   'john-lennon': [
-    { about: 'venus', text: 'Yoko ile evliliğini barış eylemine çevirdi.' },
-    { about: 'mars', text: 'Herkes sussun derken "Barışa bir şans verin" dedi.' },
+    { about: 'venus', text: 'Yoko ile balayını barış eylemine çevirdi.' },
+    { about: 'mars', text: 'Savaşa karşı otel odasında "Barışa bir şans verin"i kaydetti.' },
   ],
   'paul-mccartney': [
     { about: 'moon', text: '"Let It Be"yi rüyasında gördüğü annesi için yazdı.' },
@@ -428,8 +431,8 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'saturn', text: 'Son albümünü doğum gününde çıkardı, veda gibi.' },
   ],
   'michael-jackson': [
-    { about: 'saturn', text: 'Beş yaşında sahnedeydi. Her adımı binlerce kez çalıştı.' },
-    { about: 'sun', text: '1983\'te televizyonda moonwalk yaptı. Ertesi gün herkes onu konuştu.' },
+    { about: 'saturn', text: 'Çocuk yaşta kardeşleriyle sahneye çıktı. Tarihin en çok satan albümünü yaptı.' },
+    { about: 'sun', text: '1983\'te televizyonda moonwalk yaptı. O dans imzası oldu.' },
   ],
   'madonna': [
     { about: 'sun', text: 'New York\'a cebinde 35 dolarla geldiğini anlatır.' },
@@ -445,19 +448,19 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'kurt-cobain': [
     { about: 'moon', text: 'Kimsenin söylemediği öfkeyi ve yalnızlığı söyledi.' },
-    { about: 'sun', text: 'Ünlü olmak istemedi. Bir kuşağın sesi oldu.' },
+    { about: 'sun', text: 'Bir kuşağın sesi ilan edildi. Bu rolden hoşlanmadı.' },
   ],
   'eminem': [
-    { about: 'saturn', text: 'Rap yarışmalarında kaybetti. Yine çıktı.' },
+    { about: 'saturn', text: 'Rap yarışmasında ikinci kaldı. Ama orada keşfedildi.' },
     { about: 'mercury', text: 'Bir şarkıya 6 dakikada 1.500\'den fazla kelime sığdırdı.' },
   ],
   'shakira': [
     { about: 'sun', text: 'Okul korosu sesini keçiye benzetti. Dünya yıldızı oldu.' },
-    { about: 'mercury', text: 'İngilizceyi şarkı yazmak için öğrendi.' },
+    { about: 'mercury', text: 'İngilizce albüm yapmak için İngilizce öğrendi.' },
   ],
   'beyonce': [
     { about: 'saturn', text: 'Çocukken yetenek yarışmasını kaybetti. Grammy rekorunu kırdı.' },
-    { about: 'sun', text: 'Albümünü haber vermeden çıkardı. İnternet durdu.' },
+    { about: 'sun', text: 'Albümünü haber vermeden çıkardı. Yine liste başı oldu.' },
   ],
   'rihanna': [
     { about: 'mars', text: 'Ünlü olmadan önce Barbados\'ta askerî öğrenciydi.' },
@@ -477,7 +480,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
   ],
   'lana-del-rey': [
     { about: 'venus', text: 'Eski Hollywood havasını pop müziğe taşıdı.' },
-    { about: 'saturn', text: 'İlk albümü tutmadı. Kendi videosuyla patladı.' },
+    { about: 'saturn', text: 'İlk albümü satıştan kalktı. Kendi yaptığı videoyla patladı.' },
   ],
   'aksu': [
     { about: 'moon', text: 'Aşk acısını söyledi, herkes kendi acısını duydu.' },
@@ -496,7 +499,7 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'venus', text: 'Kalabalık salon sevmez, dostlarına çalardı.' },
   ],
   'pyotr-ilyich-tchaikovsky': [
-    { about: 'moon', text: 'İçine kapanıktı. Duygularını müziğe anlattı.' },
+    { about: 'moon', text: 'Depresyonla boğuştu. Unutulmaz eserler bıraktı.' },
     { about: 'saturn', text: '"Kuğu Gölü" ilk çıktığında tutmadı. Bugün en ünlü bale.' },
   ],
   'vincent-van-gogh': [
@@ -504,8 +507,8 @@ export const NOTABLE_STORIES: Record<string, NotableStory[]> = {
     { about: 'moon', text: 'Kardeşine yüzlerce mektup yazdı, içini ona döktü.' },
   ],
   'claude-monet': [
-    { about: 'saturn', text: 'Aynı nilüferleri yüzlerce kez çizdi.' },
-    { about: 'venus', text: '"En güzel eserim bahçem" derdi.' },
+    { about: 'saturn', text: 'Bahçesindeki nilüferleri yaklaşık 250 tabloda çizdi.' },
+    { about: 'venus', text: '"En güzel eserim bahçem" sözü onunla anılır.' },
   ],
   'pablo-picasso': [
     { about: 'sun', text: 'Kural öğrendi, sonra hepsini bozdu.' },
