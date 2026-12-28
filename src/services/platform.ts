@@ -11,7 +11,7 @@ import { SITE_URL } from '../config/site';
 interface MuneccimeNativePlugin {
   signInWithGoogle(options: { serverClientId: string }): Promise<{ idToken: string }>;
   signOutOfGoogle(): Promise<void>;
-  saveImage(options: { data: string; fileName: string }): Promise<{ saved: boolean }>;
+  saveImage(options: { data: string; fileName: string; mimeType: string }): Promise<{ saved: boolean }>;
   print(options: { title: string }): Promise<void>;
 }
 
@@ -121,12 +121,12 @@ export async function shareImage({ blob, fileName, title, text }: ShareableImage
   }
 }
 
-/** Saves a picture: to the phone's gallery in the app, to the downloads in a browser. */
+/** Saves a picture or a video: to the phone's gallery in the app, to the downloads in a browser. */
 export async function saveImage(blob: Blob, fileName: string): Promise<boolean> {
   if (isNativeApp()) {
     try {
       const { plugin } = await loadNative();
-      return (await plugin.saveImage({ data: await toBase64(blob), fileName })).saved;
+      return (await plugin.saveImage({ data: await toBase64(blob), fileName, mimeType: blob.type || 'image/jpeg' })).saved;
     } catch {
       return false;
     }

@@ -12,13 +12,13 @@ const PACKAGE = 'dev.pages.muneccime';
 const [appFolder, outFolder] = process.argv.slice(2);
 fs.mkdirSync(outFolder, { recursive: true });
 
-const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 60_000 });
 const shell = (command) => adb('shell', command).trim();
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let step = 0;
 const picture = (name) => {
   const file = path.join(outFolder, `${String(++step).padStart(2, '0')}-${name}.png`);
-  fs.writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
+  fs.writeFileSync(file, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024, timeout: 60_000 }));
 };
 const failures = [];
 const check = (name, ok, detail = '') => {

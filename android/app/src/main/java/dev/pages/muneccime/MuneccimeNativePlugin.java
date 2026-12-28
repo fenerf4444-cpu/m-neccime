@@ -104,6 +104,7 @@ public class MuneccimeNativePlugin extends Plugin {
     public void saveImage(PluginCall call) {
         String data = call.getString("data");
         String fileName = call.getString("fileName");
+        String mimeType = call.getString("mimeType", "image/jpeg");
         if (data == null || fileName == null) {
             call.reject("data and fileName are required");
             return;
@@ -117,11 +118,14 @@ public class MuneccimeNativePlugin extends Plugin {
 
         ContentResolver resolver = getContext().getContentResolver();
         ContentValues values = new ContentValues();
-        values.put(MediaStore.Images.Media.DISPLAY_NAME, fileName);
-        values.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
-        values.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Müneccime");
-        values.put(MediaStore.Images.Media.IS_PENDING, 1);
-        Uri uri = resolver.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values);
+        boolean isVideo = mimeType.startsWith("video/");
+        values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+        values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+        values.put(MediaStore.MediaColumns.RELATIVE_PATH, (isVideo ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Müneccime");
+        values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+        String volume = MediaStore.VOLUME_EXTERNAL_PRIMARY;
+        Uri gallery = isVideo ? MediaStore.Video.Media.getContentUri(volume) : MediaStore.Images.Media.getContentUri(volume);
+        Uri uri = resolver.insert(gallery, values);
         if (uri == null) {
             call.reject("The gallery did not accept the picture");
             return;
@@ -135,7 +139,7 @@ public class MuneccimeNativePlugin extends Plugin {
             return;
         }
         values.clear();
-        values.put(MediaStore.Images.Media.IS_PENDING, 0);
+        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
         resolver.update(uri, values, null, null);
         result.put("saved", true);
         call.resolve(result);
