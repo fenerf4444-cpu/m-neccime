@@ -433,6 +433,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
 
   // On a phone the sheet leaves the panel: its blur would pin the sheet to the panel, not the screen.
   const isWide = window.matchMedia('(min-width: 1024px)').matches;
+  useBackToClose(hasSheet && !isWide, clearSelection);
   const sheet = (
       <AnimatePresence>
         {hasSheet && (
