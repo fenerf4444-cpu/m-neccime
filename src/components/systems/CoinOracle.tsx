@@ -235,14 +235,14 @@ export const CoinOracle: React.FC<{
           </Stage>
           <Section title="Cevabın">
             <p className="font-retro text-[22px] leading-snug text-[#FFF8E3]">
-              {focus.lead === 'future' && cast.future ? cast.future.bluntVerdict : cast.primary.bluntVerdict}
+              {cast.answer.bluntVerdict}
             </p>
             <Facts
               items={[
-                { term: 'Yap', text: focus.lead === 'future' && cast.future ? cast.future.actionRule : cast.primary.actionRule, color: '#7FD6CB' },
-                { term: 'Dikkat et', text: focus.lead === 'future' && cast.future ? cast.future.watchOut : cast.primary.watchOut, color: '#F0B088' },
+                { term: 'Yap', text: cast.answer.actionRule, color: '#7FD6CB' },
+                { term: 'Dikkat et', text: cast.answer.watchOut, color: '#F0B088' },
                 ...(cast.future
-                  ? [focus.lead === 'future'
+                  ? [cast.answer === cast.future
                       ? { term: 'Geride kalan', value: cast.primary.nameTr, text: cast.primary.bluntVerdict }
                       : { term: 'Neye dönüşüyor?', value: cast.future.nameTr, text: `${cast.future.bluntVerdict} ${cast.future.actionRule}` }]
                   : []),

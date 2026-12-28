@@ -85,6 +85,8 @@ export interface IChingReading {
   future: IChingHexagram | null;
   changingLineNumbers: number[]; // 1..6
   focus: IChingFocus;
+  /** The hexagram whose words are the answer. */
+  answer: IChingHexagram;
   promptSummary: string;
 }
 
@@ -167,6 +169,8 @@ export function readCast(question: string, throws: Throw[]): IChingReading {
   const future = changingLineNumbers.length > 0 ? HEXAGRAMS[futureBits] || null : null;
 
   const focus = readFocus(changingLineNumbers);
+  // With three changing lines both are read; the first hexagram weighs more only when the bottom line changes.
+  const answer = future && (focus.lead === 'future' || (focus.lead === 'both' && changingLineNumbers[0] !== 1)) ? future : primary;
   const cleanQ = question.trim() || 'Şu anki durumum';
   const promptSummary = `I CHING OKUMASI (GERÇEK 3 PARA / 6 ÇİZGİ DÖKÜMÜ):
 - Odaklanılan Soru: "${cleanQ}"
@@ -185,6 +189,7 @@ ${
     future,
     changingLineNumbers,
     focus,
+    answer,
     promptSummary,
   };
 }

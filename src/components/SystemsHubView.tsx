@@ -160,8 +160,8 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   /** Brings the start of the page back under the bar when its content is swapped. */
   const toTop = () => window.setTimeout(() => topRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' }), 0);
 
-  const finishQuiz = ({ type, wing, scores }: EnneagramResult) => {
-    saveEnneagram(birthInput, type, wing, scores);
+  const finishQuiz = ({ type, wing, scores, ranking }: EnneagramResult) => {
+    saveEnneagram(birthInput, type, wing, scores, ranking);
     setQuizSaved(true);
     setQuizOpen(false);
     hapticSelect();
@@ -194,7 +194,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
       ? { result: 'Adını bekliyor', line: 'Bilgilerine adını yazdığında burada hesaplanır.' }
       : { result: `${dossier.ebced.kebirTotal}, ${dossier.ebced.dominantElement}`, line: dossier.ebced.elementVerdict },
     iching: cast
-      ? { result: `${cast.primary.number}. ${cast.primary.nameTr}`, line: cast.primary.bluntVerdict }
+      ? { result: `${cast.answer.number}. ${cast.answer.nameTr}`, line: cast.answer.bluntVerdict }
       : { result: 'Sorunu bekliyor', line: 'Aklındaki tek soruyu yaz, üç parayı at, cevabı gör.' },
   };
 
@@ -440,13 +440,12 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
                 {en.scores && <span className="block">Renkli alan hangi sayıya uzanıyorsa cevapların o tipe yakın.</span>}
               </figcaption>
             </figure>
-            {en.scores && (
+            {en.scores && en.ranking && (
               <Section title="Sana en yakın üç tip">
                 <Facts
-                  items={en.scores
-                    .map((score, i) => ({ type: i + 1, score }))
-                    .sort((a, b) => Number(b.type === en.type) - Number(a.type === en.type) || b.score - a.score)
+                  items={[en.type, ...en.ranking.filter((type) => type !== en.type)]
                     .slice(0, 3)
+                    .map((type) => ({ type, score: en.scores![type - 1] }))
                     .map(({ type, score }) => ({
                       term: `Tip ${type}, ${ENNEAGRAM_TYPES[type].titleTr}`,
                       value: `${score > 0 ? '+' : ''}${score}`,

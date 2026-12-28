@@ -61,6 +61,14 @@ describe('I Ching throw', () => {
     expect(read([1, 2, 3, 4, 6])).toEqual(['future', 5]);
     expect(read([1, 2, 3, 4, 5, 6])).toEqual(['future', null]);
   });
+
+  it('answers with the hexagram the rule points to', () => {
+    const still: Throw = [2, 2, 3];
+    const moving: Throw = [3, 3, 3];
+    const cast = (changing: number[]) => readCast('', [1, 2, 3, 4, 5, 6].map((n) => (changing.includes(n) ? moving : still)));
+    for (const c of [[], [2], [2, 5], [1, 2, 3]]) expect(cast(c).answer).toBe(cast(c).primary);
+    for (const c of [[2, 3, 4], [1, 2, 4, 6], [1, 2, 3, 4, 5, 6]]) expect(cast(c).answer).toBe(cast(c).future);
+  });
 });
 
 describe('Chinese depth', () => {

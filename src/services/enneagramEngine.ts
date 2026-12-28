@@ -194,6 +194,8 @@ export interface EnneagramResult {
   wing: number;
   /** Points of types 1 to 9, from -4 to 4. Missing in results saved before this test. */
   scores?: number[];
+  /** Types from closest to furthest, ties already settled. Saved together with the points. */
+  ranking?: number[];
 }
 
 const neighbours = (type: number): [number, number] => [type === 1 ? 9 : type - 1, type === 9 ? 1 : type + 1];
@@ -220,7 +222,7 @@ export function finishEnneagram(answers: EnneagramAnswers, type: number): Enneag
   const scores = scoreEnneagram(answers);
   const ranking = rankEnneagram(answers);
   const wing = neighbours(type).sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b))[0];
-  return { type, wing, scores };
+  return { type, wing, scores, ranking };
 }
 
 export interface EnneagramDossier {
@@ -228,6 +230,7 @@ export interface EnneagramDossier {
   wing: number;
   source: 'test' | 'chart_estimate';
   scores?: number[];
+  ranking?: number[];
   info: EnneagramTypeInfo;
 }
 
@@ -242,11 +245,11 @@ export function loadSavedEnneagram(input: BirthInput): EnneagramResult | null {
   }
 }
 
-export function saveEnneagram(input: BirthInput, type: number, wing: number, scores?: number[]): void {
+export function saveEnneagram(input: BirthInput, type: number, wing: number, scores?: number[], ranking?: number[]): void {
   try {
     const raw = localStorage.getItem(accountKey(ENNEAGRAM_KEY));
     const map = raw ? (JSON.parse(raw) as Record<string, EnneagramResult>) : {};
-    map[enneagramProfileKey(input)] = { type, wing, scores };
+    map[enneagramProfileKey(input)] = { type, wing, scores, ranking };
     localStorage.setItem(accountKey(ENNEAGRAM_KEY), JSON.stringify(map));
   } catch {
     // ignore storage errors
@@ -303,6 +306,7 @@ export function buildEnneagramDossier(
     wing: chosen.wing,
     source,
     scores: chosen.scores,
+    ranking: chosen.ranking,
     info,
   };
 }
