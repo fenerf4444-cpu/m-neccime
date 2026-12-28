@@ -7,6 +7,7 @@ import { buildDeepSynthesis } from '../src/services/deepSynthesisEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { buildLocalReading } from '../src/services/localReadingEngine';
 import { NOTABLE_PHOTOS } from '../src/data/notablePhotos';
+import { NOTABLE_STORIES } from '../src/data/notableStories';
 import { NOTABLE_FIELDS, NOTABLE_PROFILES } from '../src/data/notables';
 import { PRESET_LOCATIONS } from '../src/services/locationService';
 import { readQuestion } from '../src/services/localQuestionEngine';
@@ -269,4 +270,26 @@ it('credits every photo of a notable and ships its file', () => {
     expect(photo.source).toMatch(/^https:\/\/commons\.wikimedia\.org\//);
     if (photo.license.startsWith('CC BY')) expect(photo.licenseUrl).toMatch(/^https:/);
   }
+});
+
+describe('what a notable is known for', () => {
+  it('is written for everybody, on two different sides', () => {
+    expect(Object.keys(NOTABLE_STORIES).sort()).toEqual(NOTABLE_PROFILES.map((n) => n.id).sort());
+    for (const [a, b] of Object.values(NOTABLE_STORIES)) expect(a.about).not.toBe(b.about);
+  });
+
+  it('is called common only when that placement is shared', () => {
+    let common = 0;
+    for (const [i, dossier] of dossiers.entries()) {
+      const { allMatches, overallTwin } = computeMagazineTwinReport(people[i], dossier);
+      for (const { notable, story, comparisons } of allMatches) {
+        const { about } = NOTABLE_STORIES[notable.id].find((s) => s.text === story.text)!;
+        const match = comparisons.find((c) => c.id === about)?.match ?? 'none';
+        if (story.common) expect(match).not.toBe('none');
+        else expect(NOTABLE_STORIES[notable.id].every((s) => (comparisons.find((c) => c.id === s.about)?.match ?? 'none') === 'none')).toBe(true);
+      }
+      if (overallTwin.story.common) common++;
+    }
+    expect(common).toBeGreaterThan(30);
+  });
 });

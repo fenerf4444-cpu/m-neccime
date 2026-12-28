@@ -13,7 +13,8 @@ export type ShareScene =
   | { type: 'life'; age: number; points: { age: number; lead: boolean }[] }
   | { type: 'pair'; strong: ScenePlanet; heavy?: ScenePlanet }
   | { type: 'compass'; lean: 'for' | 'mixed' | 'against' }
-  | { type: 'card'; image: string; isReversed: boolean };
+  | { type: 'card'; image: string; isReversed: boolean }
+  | { type: 'portrait'; image: string; credit: string };
 
 interface ScenePlanet {
   label: string;
@@ -504,6 +505,34 @@ function drawTwins(ctx: CanvasRenderingContext2D, { cx, cy, w, h }: Box, accent:
   drawStar(ctx, b[0], b[1], 30, accent, true);
 }
 
+/** The look-alike's photo on the orbit, with the person as the star beside it. */
+function drawPortrait(ctx: CanvasRenderingContext2D, photo: HTMLImageElement, credit: string, { cx, cy, w, h }: Box, scale: number) {
+  const r = h * 0.4;
+  const y = cy - h * 0.06;
+  drawGlow(ctx, cx, y, r * 1.6, GOLD, 0.45);
+  ctx.save();
+  ctx.strokeStyle = `${GOLD}70`;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(cx, y, w * 0.46, r * 0.62, -0.35, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, y, r, 0, Math.PI * 2);
+  ctx.save();
+  ctx.clip();
+  ctx.drawImage(photo, cx - r, y - r, r * 2, r * 2);
+  ctx.restore();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 7 * scale;
+  ctx.stroke();
+  ctx.restore();
+  const me = [cx - w * 0.43, y + r * 0.42] as const;
+  drawStar(ctx, ...me, 30 * scale, GOLD, true);
+  label(ctx, 'ben', me[0], me[1] + 136 * scale, 34 * scale);
+  // Free licences ask for the name wherever the photo goes.
+  label(ctx, credit, cx, cy + h / 2 + 4 * scale, 22, '#C9C3B4', 500);
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -524,7 +553,7 @@ async function drawPage(ctx: CanvasRenderingContext2D, sky: HTMLImageElement | n
   // A canvas does not wait for a font on its own and would fall back to another one.
   const fonts = [['600 40px "Fraunces"', payload.headline], ['500 40px "Plus Jakarta Sans"', payload.body], ['700 40px "Plus Jakarta Sans"', SITE_LABEL]];
   const [art] = await Promise.all([
-    scene?.type === 'card' ? loadImage(scene.image).catch(() => null) : null,
+    scene?.type === 'card' || scene?.type === 'portrait' ? loadImage(scene.image).catch(() => null) : null,
     ...fonts.map(([font, text]) => document.fonts.load(font, text).catch(() => undefined)),
   ] as const);
 
@@ -563,6 +592,7 @@ async function drawPage(ctx: CanvasRenderingContext2D, sky: HTMLImageElement | n
   else if (scene?.type === 'pair') drawPair(ctx, scene, box, base);
   else if (scene?.type === 'compass') drawCompass(ctx, scene.lean, box, base);
   else if (scene?.type === 'card' && art) drawTarot(ctx, art, scene.isReversed, box);
+  else if (scene?.type === 'portrait' && art) drawPortrait(ctx, art, scene.credit, box, base);
   else if (kind === 'mirror' && sky) drawMirror(ctx, sky, box);
   else if (kind === 'celebrity_twin' || kind === 'synastry') drawTwins(ctx, box, accent === GOLD ? '#9AD5F0' : accent);
   else if (payload.sigil) drawWheel(ctx, payload.sigil, box.cx, box.cy, box.h * 0.46);
