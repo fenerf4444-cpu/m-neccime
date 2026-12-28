@@ -42,6 +42,8 @@ jobs:
       fail-fast: false
       matrix:
         api-level: [35, 36]
+        gpu: [swiftshader_indirect, swangle_indirect]
+        cores: [2, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -64,12 +66,12 @@ jobs:
           arch: x86_64
           target: google_apis
           profile: pixel_6
-          cores: 4
+          cores: ${{ matrix.cores }}
           ram-size: 4096M
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: node scripts/android-smoke-test.mjs app-files phone-${{ matrix.api-level }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim
+          script: node scripts/android-smoke-test.mjs app-files phone-${{ matrix.api-level }}-${{ matrix.gpu }}-${{ matrix.cores }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: phone-${{ matrix.api-level }}
-          path: phone-${{ matrix.api-level }}
+          name: phone-${{ matrix.api-level }}-${{ matrix.gpu }}-${{ matrix.cores }}
+          path: phone-${{ matrix.api-level }}-${{ matrix.gpu }}-${{ matrix.cores }}
