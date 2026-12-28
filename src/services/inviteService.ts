@@ -30,6 +30,31 @@ export function parseInviteUrl(url: string): InviteLink | null {
   return match && { id: match[1], key: match[2] };
 }
 
+const OPEN_KEY = 'muneccime_open_invite_v1';
+
+/**
+ * The invitation this page was opened with. Its key is taken out of the address bar and the history,
+ * and kept for this tab only, so a page the phone reloads in the background still knows it.
+ */
+export function takeOpenInvite(): InviteLink | null {
+  const link = parseInviteUrl(window.location.href);
+  if (link) window.history.replaceState(window.history.state, '', '/');
+  try {
+    if (link) sessionStorage.setItem(OPEN_KEY, JSON.stringify(link));
+    return link ?? JSON.parse(sessionStorage.getItem(OPEN_KEY) || 'null');
+  } catch {
+    return link;
+  }
+}
+
+export function forgetOpenInvite(): void {
+  try {
+    sessionStorage.removeItem(OPEN_KEY);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
 export const inviteUrl = ({ id, key }: InviteLink) => `${SITE_URL}/davet/${id}#${key}`;
 
 const personKey = (input: BirthInput) => `${input.name.trim().toLocaleLowerCase('tr-TR')}|${input.birthDate}`;

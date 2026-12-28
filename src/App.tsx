@@ -111,10 +111,10 @@ import {
   watchAccount,
 } from './services/cloudClient';
 import { refreshDailyNotes, turnOffDailyNotes } from './services/dailyNotes';
-import { deleteAllInvites, parseInviteUrl, type InviteLink } from './services/inviteService';
+import { deleteAllInvites, forgetOpenInvite, parseInviteUrl, takeOpenInvite, type InviteLink } from './services/inviteService';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { DELETE_ACCOUNT_QUERY } from './config/site';
-import { closeTopLayer } from './hooks/useBackToClose';
+import { closeTopLayer, useBackToClose } from './hooks/useBackToClose';
 import { OPEN_URL_EVENT, connectNativeApp } from './services/platform';
 import { connectBrowserBack, setTabSteps } from './services/backSteps';
 import { buildDailyOpening, recentOpenings, rememberOpening } from './services/dailyOpening';
@@ -260,7 +260,7 @@ export const App: React.FC = () => {
   );
   const [enneagramVersion, setEnneagramVersion] = useState<number>(0);
   /** A relationship invitation that was opened from its link. */
-  const [invite, setInvite] = useState<InviteLink | null>(() => parseInviteUrl(window.location.href));
+  const [invite, setInvite] = useState<InviteLink | null>(takeOpenInvite);
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
 
   // Firebase Auth & Cloud Sync State
@@ -345,20 +345,14 @@ export const App: React.FC = () => {
     refreshDailyNotes(birthInput, dueDatesOf(reminders)).catch((err) => console.error('Daily notes not renewed:', err));
   }, [hasStartedReading, birthInput, reminders, skyDay]);
 
-  // The phone app hands over a link it was opened with; on the website only the part after # may change.
+  // The phone app hands over a link it was opened with.
   useEffect(() => {
-    const open = (url: string) => {
-      const link = parseInviteUrl(url);
+    const onOpenUrl = (e: Event) => {
+      const link = parseInviteUrl(String((e as CustomEvent).detail));
       if (link) setInvite(link);
     };
-    const onOpenUrl = (e: Event) => open(String((e as CustomEvent).detail));
-    const onHash = () => open(window.location.href);
     window.addEventListener(OPEN_URL_EVENT, onOpenUrl);
-    window.addEventListener('hashchange', onHash);
-    return () => {
-      window.removeEventListener(OPEN_URL_EVENT, onOpenUrl);
-      window.removeEventListener('hashchange', onHash);
-    };
+    return () => window.removeEventListener(OPEN_URL_EVENT, onOpenUrl);
   }, []);
 
   const latestContextRef = useRef({
@@ -1372,11 +1366,11 @@ export const App: React.FC = () => {
   const endReveal = useCallback(() => setIsRevealing(false), []);
 
   const closeInvite = () => {
-    // The key must not stay in the address bar or the history.
-    window.history.replaceState(window.history.state, '', '/');
+    forgetOpenInvite();
     setInvite(null);
     window.scrollTo(0, 0);
   };
+  useBackToClose(invite !== null, closeInvite);
 
   const showingWorkspace = hasStartedReading && !isEditingBirth;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
@@ -1384,10 +1378,6 @@ export const App: React.FC = () => {
   const phoneBackRef = useRef<() => boolean>(() => false);
   phoneBackRef.current = () => {
     if (closeTopLayer()) return true;
-    if (invite) {
-      closeInvite();
-      return true;
-    }
     if (canGoBack) handleGoBack();
     return canGoBack;
   };

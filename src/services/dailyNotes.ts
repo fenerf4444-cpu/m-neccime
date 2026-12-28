@@ -90,7 +90,7 @@ export function saveNoteSettings(settings: NoteSettings): void {
 const nameOf = (input: BirthInput) => input.name.trim().toLocaleLowerCase('tr-TR');
 
 const signature = (input: BirthInput, hour: number, dueDates: string[]) =>
-  [isoOf(new Date()), input.name, input.birthDate, input.birthTime, input.location.latitude, input.location.longitude, hour, ...dueDates].join('|');
+  [isoOf(new Date()), input.name, input.birthDate, input.birthTime, Boolean(input.timeUnknown), input.location.latitude, input.location.longitude, hour, ...dueDates].join('|');
 
 const notesFor = (input: BirthInput, hour: number, dueDates: string[]) =>
   buildDailyNotes({ input, from: new Date(), days: NOTE_DAYS, hour, dueDates });

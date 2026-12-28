@@ -55,11 +55,13 @@ describe('Daily notes', () => {
     expect(channel.update).not.toHaveBeenCalled();
     await refreshDailyNotes(input, ['2027-01-05']);
     expect(channel.update).toHaveBeenCalledOnce();
+    await refreshDailyNotes({ ...input, timeUnknown: true }, ['2027-01-05']);
+    expect(channel.update).toHaveBeenCalledTimes(2);
     await turnOffDailyNotes();
     expect(channel.disable).toHaveBeenCalledOnce();
     expect(loadNoteSettings().on).toBe(false);
     await refreshDailyNotes(input, ['2027-01-06']);
-    expect(channel.update).toHaveBeenCalledOnce();
+    expect(channel.update).toHaveBeenCalledTimes(2);
   });
 
   it('stays off when the phone refuses', async () => {
