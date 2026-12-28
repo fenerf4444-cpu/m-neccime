@@ -82,6 +82,24 @@ function disableViteClientWsPlugin(): Plugin {
   };
 }
 
+/**
+ * The moving sky has no known licence yet, so the app for the store keeps the free photograph
+ * in src/assets/sky/magaza and gets no video. Remove this once the licence is settled.
+ */
+function storeSkyPlugin(): Plugin {
+  const NO_VIDEO = '\0no-sky-video';
+  return {
+    name: 'store-sky',
+    enforce: 'pre',
+    resolveId(source) {
+      const name = /\/assets\/sky\/([\w-]+\.(webp|mp4))$/.exec(source);
+      if (!name) return null;
+      return name[2] === 'mp4' ? NO_VIDEO : path.resolve(__dirname, 'src/assets/sky/magaza', name[1]);
+    },
+    load: (id) => (id === NO_VIDEO ? "export default ''" : null),
+  };
+}
+
 /** `--mode android` builds the files that travel inside the Android app (see capacitor.config.ts). */
 export default defineConfig(({ mode }) => {
   const isAndroid = mode === 'android';
@@ -91,6 +109,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       aistudioMediaPlugin(),
       disableViteClientWsPlugin(),
+      isAndroid && storeSkyPlugin(),
       // The app already has every file on the phone, so it needs no service worker.
       !isAndroid && VitePWA({
         registerType: 'autoUpdate',
@@ -158,6 +177,15 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: 'system-pictures',
                 expiration: { maxEntries: 14 },
+              },
+            },
+            {
+              // The moving sky, fetched whole once the app is on screen.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/vortex-'),
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'moving-sky',
+                expiration: { maxEntries: 1 },
               },
             },
             {

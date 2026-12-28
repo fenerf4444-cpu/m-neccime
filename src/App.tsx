@@ -1391,7 +1391,7 @@ export const App: React.FC = () => {
       className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip"
       style={{ '--accent': accent } as React.CSSProperties}
     >
-      <SkyBackdrop />
+      <SkyBackdrop still={shareCardPayload !== null} />
       <AnimatePresence>
         {isRevealing && <ChartReveal dossier={dossier} onDone={endReveal} />}
       </AnimatePresence>

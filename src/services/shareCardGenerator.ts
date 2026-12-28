@@ -1,6 +1,7 @@
 import type { FortuneDossier, PlanetId } from '../types';
 import { SITE_LABEL, SITE_URL } from '../config/site';
 import skyImage from '../assets/sky/share-sky.webp';
+import { hasMovingSky } from './movingSky';
 import { LIFE_SPAN, lifeArcPoint, type MonthStar } from './analysis/yearSky';
 import { ZODIAC_SIGNS } from './astronomyEngine';
 
@@ -513,37 +514,49 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
+/** Lifts the sky so that the light and the figure stand behind the scene, not behind the text. */
+const SKY_HEIGHT = 1920;
+const SKY_TOP: Record<ShareCardFormat, number> = { story: -300, post: -570, square: -600 };
+
+/** Draws everything but the sky, so the same page can lie over a picture or over a moving sky. */
+async function drawPage(ctx: CanvasRenderingContext2D, sky: HTMLImageElement | null, payload: ShareCardPayload, format: ShareCardFormat): Promise<void> {
   const { scene, kind } = payload;
   const { height, sceneTop, sceneBottom, textBottom, link, scale: base, beside } = (scene?.type === 'card' ? CARD_LAYOUT : LAYOUT)[format];
   // A canvas does not wait for a font on its own and would fall back to another one.
   const fonts = [['600 40px "Fraunces"', payload.headline], ['500 40px "Plus Jakarta Sans"', payload.body], ['700 40px "Plus Jakarta Sans"', SITE_LABEL]];
-  const [sky, art] = await Promise.all([
-    loadImage(skyImage).catch(() => null),
+  const [art] = await Promise.all([
     scene?.type === 'card' ? loadImage(scene.image).catch(() => null) : null,
     ...fonts.map(([font, text]) => document.fonts.load(font, text).catch(() => undefined)),
   ] as const);
 
-  const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Kart görseli oluşturulamadı.');
   const accent = payload.accentColor ?? (kind === 'synastry' ? '#FB7185' : GOLD);
 
-  ctx.fillStyle = '#060A14';
-  ctx.fillRect(0, 0, WIDTH, height);
-  // The sky of the app, with the horizon always in the picture.
-  if (sky) ctx.drawImage(sky, 0, height - 1920, WIDTH, 1920);
   const shade = ctx.createLinearGradient(0, 0, 0, height);
   const from = sceneBottom / height;
-  shade.addColorStop(0, '#060A1459');
-  shade.addColorStop(from * 0.6, '#060A1440');
-  shade.addColorStop(from, '#060A14A8');
+  shade.addColorStop(0, '#060A1430');
+  shade.addColorStop(from * 0.6, '#060A142E');
+  shade.addColorStop(from, '#060A14A0');
   shade.addColorStop(textBottom / height, '#060A14C4');
   shade.addColorStop(1, '#060A1480');
   ctx.fillStyle = shade;
   ctx.fillRect(0, 0, WIDTH, height);
+  const skyEnd = SKY_TOP[format] + SKY_HEIGHT;
+  if (skyEnd < height) {
+    const fade = ctx.createLinearGradient(0, skyEnd - 320, 0, skyEnd);
+    fade.addColorStop(0, '#060A1400');
+    fade.addColorStop(1, '#060A14');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, skyEnd - 320, WIDTH, height - skyEnd + 320);
+  }
+
+  if (beside) {
+    // The text stands right in front of the light here.
+    const veil = ctx.createLinearGradient(beside.left - 160, 0, beside.left, 0);
+    veil.addColorStop(0, '#060A1400');
+    veil.addColorStop(1, '#060A14A8');
+    ctx.fillStyle = veil;
+    ctx.fillRect(beside.left - 160, 0, WIDTH - beside.left + 160, height);
+  }
 
   const box: Box = { cx: beside ? (beside.left + 20) / 2 : WIDTH / 2, cy: (sceneTop + sceneBottom) / 2, w: WIDTH - 2 * MARGIN - 20, h: sceneBottom - sceneTop };
   if (scene?.type === 'year') drawYear(ctx, scene.stars, box, base);
@@ -598,8 +611,47 @@ export async function renderShareCardBlob(payload: ShareCardPayload, format: Sha
   ctx.fillStyle = GOLD;
   ctx.font = `700 ${Math.round(46 * base)}px ${SANS}`;
   ctx.fillText(SITE_LABEL, MARGIN + 104 * base, link + 4 * base);
+}
+
+function createPage(format: ShareCardFormat): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const canvas = document.createElement('canvas');
+  canvas.width = WIDTH;
+  canvas.height = LAYOUT[format].height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Kart görseli oluşturulamadı.');
+  return [canvas, ctx];
+}
+
+export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
+  const [canvas, ctx] = createPage(format);
+  const sky = await loadImage(skyImage).catch(() => null);
+  ctx.fillStyle = '#060A14';
+  ctx.fillRect(0, 0, WIDTH, canvas.height);
+  if (sky) ctx.drawImage(sky, 0, SKY_TOP[format], WIDTH, SKY_HEIGHT);
+  await drawPage(ctx, sky, payload, format);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Görsel çıktısı üretilemedi.'))), 'image/jpeg', 0.93);
   });
+}
+
+/** Whether this device can write an MP4 that phones and social apps open. */
+export async function canMakeShareVideo(): Promise<boolean> {
+  if (!hasMovingSky) return false;
+  if (typeof VideoEncoder === 'undefined' || typeof VideoDecoder === 'undefined') return false;
+  const { supported } = await VideoEncoder.isConfigSupported({ codec: 'avc1.640028', width: WIDTH, height: 1920, framerate: 24, bitrate: 6_000_000 });
+  return supported === true;
+}
+
+/** The same page over the moving sky, as an MP4 made on the person's own device. */
+export async function renderShareCardVideo(
+  payload: ShareCardPayload,
+  format: ShareCardFormat,
+  signal: AbortSignal,
+  onProgress: (share: number) => void,
+): Promise<Blob> {
+  const [page, pageCtx] = createPage(format);
+  const sky = await loadImage(skyImage).catch(() => null);
+  const [{ encodeOverSky }] = await Promise.all([import('./shareVideo'), drawPage(pageCtx, sky, payload, format)]);
+  return encodeOverSky(page, { top: SKY_TOP[format], height: SKY_HEIGHT }, signal, onProgress);
 }

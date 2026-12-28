@@ -3,7 +3,9 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Download, Share2, Copy, Check, X, Loader2 } from 'lucide-react';
 import {
   buildShareText,
+  canMakeShareVideo,
   renderShareCardBlob,
+  renderShareCardVideo,
   ShareCardFormat,
   ShareCardPayload,
 } from '../services/shareCardGenerator';
@@ -18,6 +20,18 @@ const FORMATS: { id: ShareCardFormat; label: string }[] = [
   { id: 'square', label: 'Kare' },
 ];
 
+type Media = 'video' | 'image';
+
+const MEDIA: { id: Media; label: string }[] = [
+  { id: 'video', label: 'Hareketli' },
+  { id: 'image', label: 'Resim' },
+];
+
+interface Output {
+  blob: Blob;
+  url: string;
+}
+
 interface ShareCardModalProps {
   payload: ShareCardPayload | null;
   onClose: () => void;
@@ -25,49 +39,63 @@ interface ShareCardModalProps {
 
 export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose }) => {
   const [format, setFormat] = useState<ShareCardFormat>('story');
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [media, setMedia] = useState<Media>('video');
+  /** null until the device has answered. */
+  const [canMove, setCanMove] = useState<boolean | null>(null);
+  const [picture, setPicture] = useState<Output | null>(null);
+  const [video, setVideo] = useState<Output | null>(null);
+  const [progress, setProgress] = useState(0);
+  const [failed, setFailed] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [saveNote, setSaveNote] = useState<string | null>(null);
+  const moving = canMove === true && media === 'video';
+  const blob = (moving ? video : picture)?.blob ?? null;
+  const fileName = payload ? `muneccime-${payload.kind}-${format}.${moving ? 'mp4' : 'jpg'}` : '';
   useBackToClose(payload !== null, onClose);
 
   useEffect(() => {
-    if (!payload) {
-      setBlob(null);
-      setPreviewUrl((prev) => {
-        if (prev) URL.revokeObjectURL(prev);
-        return null;
-      });
-      return;
-    }
+    canMakeShareVideo().then(setCanMove, () => setCanMove(false));
+  }, []);
 
-    let cancelled = false;
+  useEffect(() => setFailed(null), [payload]);
+
+  useEffect(() => {
+    if (!payload || canMove === null) return;
+
+    const stop = new AbortController();
+    const urls: string[] = [];
+    const show = (blob: Blob): Output => {
+      const url = URL.createObjectURL(blob);
+      urls.push(url);
+      return { blob, url };
+    };
+    setPicture(null);
+    setVideo(null);
+    setProgress(0);
     setSaveNote(null);
-    setLoading(true);
-    renderShareCardBlob(payload, format)
-      .then((nextBlob) => {
-        if (cancelled) return;
-        const url = URL.createObjectURL(nextBlob);
-        setBlob(nextBlob);
-        setPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return url;
-        });
-      })
-      .catch(() => {
-        if (!cancelled) setBlob(null);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    (async () => {
+      const still = await renderShareCardBlob(payload, format);
+      if (stop.signal.aborted) return;
+      setPicture(show(still));
+      if (!moving) return;
+      try {
+        const clip = await renderShareCardVideo(payload, format, stop.signal, setProgress);
+        if (!stop.signal.aborted) setVideo(show(clip));
+      } catch {
+        if (stop.signal.aborted) return;
+        // The picture is already there, so there is still something to share.
+        setCanMove(false);
+        setFailed('Video bu telefonda hazırlanamadı. Resim olarak paylaşabilirsin.');
+      }
+    })().catch(() => {
+      if (!stop.signal.aborted) setFailed('Kart hazırlanamadı. Kapatıp yeniden dene.');
+    });
 
     return () => {
-      cancelled = true;
+      stop.abort();
+      urls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [payload, format]);
-
-  const fileName = payload ? `muneccime-${payload.kind}-${format}.jpg` : '';
+  }, [payload, format, canMove, moving]);
 
   const handleDownload = async () => {
     if (!blob || !payload) return;
@@ -100,6 +128,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
       // ignore clipboard errors
     }
   };
+
+  const previewClass = format === 'square' ? 'w-full max-h-[46dvh] object-contain' : 'max-h-[50dvh] w-auto object-contain';
 
   return (
     <AnimatePresence>
@@ -137,6 +167,27 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
               </button>
             </div>
 
+            {canMove && (
+              <div role="group" aria-label="Paylaşım türü" className="grid grid-cols-2 gap-1.5 rounded-full bg-[#0C171E] p-1">
+                {MEDIA.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={media === m.id}
+                    onClick={() => {
+                      hapticTick();
+                      setMedia(m.id);
+                    }}
+                    className={`min-h-11 rounded-full text-sm font-semibold cursor-pointer transition-colors ${
+                      media === m.id ? 'bg-[#F4EFE0]/14 text-[#F4EFE0]' : 'text-[#9AA2A5]'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div role="group" aria-label="Görsel boyutu" className="grid grid-cols-3 gap-1.5">
               {FORMATS.map((f) => (
                 <button
@@ -157,29 +208,36 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
             </div>
 
             <div className="relative rounded-xl overflow-hidden border border-[#D4AF37]/28 bg-[#050A0E] flex items-center justify-center min-h-[260px]">
-              {loading && (
+              {!picture && !failed && (
                 <div className="flex flex-col items-center gap-2 text-[13px] text-[#9AA2A5] py-16">
                   <Loader2 className="w-5 h-5 animate-spin text-[#F2D680]" />
                   <span>Kart hazırlanıyor...</span>
                 </div>
               )}
-              {!loading && previewUrl && (
-                <img
-                  src={previewUrl}
-                  alt={payload.headline}
-                  className={
-                    format === 'square'
-                      ? 'w-full max-h-[46dvh] object-contain'
-                      : 'max-h-[58dvh] w-auto object-contain'
-                  }
-                />
+              {moving && video ? (
+                <video src={video.url} autoPlay loop muted playsInline aria-label={payload.headline} className={previewClass} />
+              ) : (
+                picture && <img src={picture.url} alt={payload.headline} className={previewClass} />
+              )}
+              {moving && picture && !video && (
+                <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[#060A14]/90 px-3.5 py-2.5 space-y-2">
+                  <p className="text-[13px] font-semibold text-[#F4EFE0]">Video hazırlanıyor… %{Math.round(progress * 100)}</p>
+                  <div className="h-1 rounded-full bg-[#F4EFE0]/15 overflow-hidden">
+                    <div className="h-full origin-left bg-[#F2D680]" style={{ transform: `scaleX(${progress})` }} />
+                  </div>
+                </div>
               )}
             </div>
+            {failed && (
+              <p role="status" className="text-center text-[13px] leading-relaxed text-[#F0B088]">
+                {failed}
+              </p>
+            )}
 
             <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
-                disabled={!blob || loading}
+                disabled={!blob}
                 onClick={handleNativeShare}
                 className="h-12 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#B89226] text-[#060A0E] text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               >
@@ -188,7 +246,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
               </button>
               <button
                 type="button"
-                disabled={!blob || loading}
+                disabled={!blob}
                 onClick={handleDownload}
                 className="h-12 rounded-full bg-[#0D1E1C] border border-[#2AA39A]/40 text-[#7FD6CB] text-sm font-semibold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45"
               >
@@ -206,7 +264,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
             </div>
             <p role="status" className="text-center text-[13px] leading-relaxed text-[#9AA2A5]">
               {saveNote && <span className="block font-semibold text-[#7FD6CB]">{saveNote}</span>}
-              Görselde ve metinde {SITE_URL.replace('https://', '')} adresi yer alır.
+              Kartta ve metinde {SITE_URL.replace('https://', '')} adresi yer alır.
             </p>
           </motion.div>
         </motion.div>

@@ -102,7 +102,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const CloudIcon = cloudUserName ? CloudCheck : Cloud;
 
   return (
-    <header className="sticky top-0 z-40 bg-[#060A14]/72 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-40 bg-[#060A14]/90 pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto h-14 px-2 sm:px-6 lg:px-8 flex items-center gap-1">
         {canGoBack && onGoBack ? (
           <button type="button" onClick={go(onGoBack)} aria-label="Önceki sekmeye dön" title="Geri" className={ROUND}>
