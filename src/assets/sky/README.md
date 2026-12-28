@@ -1,6 +1,6 @@
-The Milky Way over a rocky desert, a real photograph: "Rogland Clear Night" from
-[Poly Haven](https://polyhaven.com/a/rogland_clear_night), CC0. Reprojected to an upright view and
-colour graded.
+A lone figure in front of a turning galaxy: cut from a screen recording the owner of the app sent on
+28 December 2026. Its maker and licence are not known yet; ask the owner before using it anywhere else.
 
-- `app-sky.webp`, `app-sky-wide.webp`: softened, behind the whole app on phones and wide screens.
-- `share-sky.webp`: sharp, behind the pictures people share (loaded only when one is made).
+- `vortex.mp4`: 16 s, no sound, plays forward and then back so the loop has no jump. Behind the app and shared videos.
+- `app-sky.webp`: its first frame, shown until the video plays, or instead of it.
+- `share-sky.webp`: one sharp frame, behind the pictures people share (loaded only when one is made).

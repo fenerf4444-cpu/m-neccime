@@ -148,7 +148,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
 
       <nav
         aria-label="Alt menü"
-        className="fixed bottom-0 inset-x-0 z-40 bg-[#080D19]/88 backdrop-blur-xl pb-safe"
+        className="fixed bottom-0 inset-x-0 z-40 bg-[#080D19]/95 pb-safe"
       >
         <div className="grid grid-cols-5">
           {MAIN_TABS.map(({ id, label, Icon }) => {

@@ -55,17 +55,14 @@
 
 /* Cosmic Glassmorphism Utilities */
 .glass-panel {
-  background: linear-gradient(165deg, rgba(22, 31, 52, 0.72), rgba(10, 15, 29, 0.78));
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  /* No blur here: over the moving sky it would be worked out again for every frame. */
+  background: linear-gradient(165deg, rgba(24, 27, 48, 0.86), rgba(11, 13, 26, 0.9));
   border: 1px solid rgba(244, 239, 224, 0.09);
   box-shadow: 0 22px 54px -26px rgba(0, 0, 0, 0.8);
 }
 
 .glass-card {
-  background: linear-gradient(165deg, rgba(30, 41, 66, 0.6), rgba(14, 21, 38, 0.62));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(165deg, rgba(32, 36, 60, 0.8), rgba(15, 18, 34, 0.84));
   border: 1px solid rgba(244, 239, 224, 0.08);
 }
 
@@ -208,16 +205,6 @@ button, a, input, select, summary {
   input, select, textarea {
     font-size: 16px !important;
   }
-}
-
-/* The sky drifts slowly, too slowly to pull the eye from the text. */
-.sky-photo {
-  animation: skyDrift 90s ease-in-out infinite alternate;
-}
-
-@keyframes skyDrift {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.12) translateY(-1.5%); }
 }
 
 /* Lines standing in for a reading that is still being written */
