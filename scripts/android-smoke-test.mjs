@@ -35,9 +35,9 @@ async function until(test, ms = 30_000) {
 
 const apk = fs.readdirSync(appFolder, { recursive: true }).find((f) => String(f).endsWith('.apk'));
 adb('install', '-r', '-g', path.join(appFolder, String(apk)));
-// Without a graphics chip the full screen is drawn too slowly to be used; half the size looks the same.
-shell('wm size 540x1200');
-shell('wm density 210');
+// On a slow emulator other apps stop answering, and Android's window about them would take the back button.
+shell('settings put global hide_error_dialogs 1');
+shell('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
 adb('logcat', '-c');
 shell(`am start -W -n ${PACKAGE}/.MainActivity`);
 
