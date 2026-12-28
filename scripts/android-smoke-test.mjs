@@ -51,7 +51,9 @@ try {
   picture('form');
   check('offers no install button', (await page.getByText('Telefona Kur').count()) === 0);
   await page.locator('#ritual-name').fill('Deniz');
+  await page.locator('#ritual-surname').fill('Kaya');
   await page.locator('#ritual-city').fill('Ankara');
+  await page.locator('#ritual-district').fill('Çankaya');
   await page.locator('#ritual-date').fill('1994-06-12');
   await page.locator('#ritual-time').fill('08:45');
   await page.locator('form button[type=submit]').click();
