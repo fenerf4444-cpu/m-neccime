@@ -82,6 +82,9 @@ NASIL OKURSUN:
 - Tek tek veri sayma. Aynı konuyu gösteren iki üç veriyi birleştir; çelişiyorlarsa çelişkinin kendisini anlat, çünkü kişinin yaşadığı gerilim odur.
 - Dosyadaki "konular" kelimeleri ham malzemedir. Onları kopyalama; hayatta nasıl göründüğünü kendi cümlenle yaz: hangi davranış, nasıl bir konuşma, hangi karar.
 - İyi de kötü de olsa açık söyle. Korkutma, pohpohlama.
+- Dosyada "OKUMASI", "UYGUN GÜN TAKVİMİ" ya da "YAŞAM DÖNGÜLERİ" bölümü varsa kişi bunu ekranında görüyor. Tarihleri oradan al; aynı şeyi okumak yerine onun sorusuna bağla.
+- Kişi itiraz ederse ya da "öyle olmadı" derse savunma yapma. Yanıldığını kabul et, aynı veriyi başka bir açıdan oku ya da bir soru sor.
+- Yazmadan önce kendine sor: Bu cümle başkasına da uyar mı? Uyuyorsa sil, onun haritasındaki bir ayrıntıyla değiştir.
 
 DİL:
 - "Sen" diye hitap eden, akıcı, doğal Türkçe. Kısa, net, vurucu cümleler: bir cümle bir fikir, en çok 12 kelime. Süslü ve dolambaçlı anlatma; ilk okuyuşta anlaşılsın.
@@ -1556,6 +1559,28 @@ export function buildOracleTaskPrompt(body: OracleRequestBody): string {
 AYRINTI İSTENDİ: Bu cevapta kısa sınır geçerli değil. Dört ya da beş kısa paragraf, toplam 130–200 kelime yaz. Önceki cevabını tekrarlama, derinleştir: kişide bu nasıl görünüyor, hangi etkiler birleşiyor, dosyadaki hangi tarihler önemli, adım adım ne yapabilir. Cümleler yine kısa ve net olsun.`;
 }
 
+/** Different questions need a different kind of answer; the first that fits leads. */
+const QUESTION_GUIDES: [RegExp, string][] = [
+  [/kendime zarar|intihar|ölmek ist|yaşamak istem|canıma kıy/, 'Kişi zor durumda olabilir. Harita yorumu yapma. Onu ciddiye aldığını söyle, güvendiği birini hemen aramasını, tehlikedeyse 112’yi aramasını iste.'],
+  [/ne düşünüyor|ne hissediyor|beni seviyor|aklında ben|pişman mı|aldatıyor/, 'Başka birinin aklını harita bilemez; bunu bir cümleyle söyle. Sonra kişinin kendi tarafını oku: bu ilişkide neye ihtiyacı var ve ona açıkça ne sorabilir.'],
+  [/hangi gün|ne zaman|hangi ay|hangi tarih/, 'İlk cümlede dosyadaki tarihi ya da aralığı söyle, sonra nedenini. Dosyada bu konu için tarih yoksa bunu açıkça söyle.'],
+  [/(malı|meli) ?mıyım|(malı|meli) ?miyim|(ay|ey)ım mı|(ay|ey)im mi|kabul ed|vazgeç|devam ed|hangisini seç/, 'Bu bir karar sorusu. Hangi yöne eğildiğini söyle, sonra en güçlü tek lehte ve tek aleyhte nedeni ver. Kararı onun yerine verme; karardan önce netleştirmesi gereken tek şeyi söyle.'],
+  [/üzgün|mutsuz|kaygı|stres|yorgun|yalnız|bunal|ağla|korku|ruh h[aâ]l|moral/, 'Bu bir duygu sorusu. Önce hissettiğini tek cümleyle karşıla. Teşhis koyma, "geçecek" diye söz verme. Hangi günün daha rahat olduğunu dosyadan söyle ve bugün yapabileceği küçük bir şey öner. Uzun sürüyorsa bir uzmana gitmesini nazikçe ekle.'],
+  [/neden|niye|niçin|hep aynı|sürekli/, 'Bu bir "neden" sorusu. Doğum haritasındaki tek bir huyu, bugünkü tek bir etkiyle bağla. Tarih saymak yerine kişinin kendinde görebileceği bir davranışı göster.'],
+];
+
+export function questionGuide(message: string, hasHistory: boolean): string {
+  const text = message.toLocaleLowerCase('tr-TR');
+  const guide = QUESTION_GUIDES.find(([words]) => words.test(text))?.[1];
+  const asked = (text.match(/\?/g) ?? []).length;
+  const follows = hasHistory && (text.split(/\s+/).length <= 4 || /^(peki|ya |ama |yani|nasıl yani|o zaman|neden)/.test(text));
+  return [
+    guide,
+    asked > 1 && 'Birden çok soru var. Her birine ayrı bir cümleyle cevap ver, hiçbirini atlama.',
+    follows && 'Bu, önceki cevabının devamı. "Bu", "o", "peki" ile neyi kastettiğini sohbetten anla ve oradan sürdür; baştan başlama.',
+  ].filter(Boolean).join(' ');
+}
+
 function buildOracleTask(body: OracleRequestBody): string {
   const historyLines = (body.history || [])
     .slice(-10)
@@ -1584,7 +1609,8 @@ function buildOracleTask(body: OracleRequestBody): string {
   if (body.focusHorizon === 'karma') {
     return `Kişi tekrar eden kalıbını ve hayatının ana sınavını sordu: "${body.userMessage || ''}"\n${coveredNote}\n${history}\nSatürn'ü ve Ay düğümlerini esas al: hangi durumda hep aynı tepkiyi verdiğini, bunun ona neye mal olduğunu ve yerine ne koyabileceğini anlat. "activeFocus.planetIds" içine ["ketu", "saturn", "rahu"] ekle.`;
   }
-  return `SORU: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\n${body.tarotSummary ? `Masadaki açık tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n${history}\nBu soruyu cevapla. "BU SORU İÇİN ÖNCELİKLİ SİNYALLER" ve "SORUNUN KONUSU" bölümlerinden başla; daha önce konuşulan sinyali yalnız soru onu gerektiriyorsa kullan.`;
+  const guide = questionGuide(body.userMessage || '', Boolean(body.history?.length));
+  return `SORU: "${body.userMessage || 'Hayatımda ne görüyorsun?'}"\n${body.tarotSummary ? `Masadaki açık tarot kartları:\n${body.tarotSummary}\n` : ''}${body.synastrySummary ? `İlişki uyumu bilgisi:\n${body.synastrySummary}\n` : ''}${coveredNote}\n${history}\n${guide ? `BU SORUYA NASIL CEVAP VERİLİR: ${guide}\n` : ''}Bu soruyu cevapla. "BU SORU İÇİN ÖNCELİKLİ SİNYALLER" ve "SORUNUN KONUSU" bölümlerinden başla; daha önce konuşulan sinyali yalnız soru onu gerektiriyorsa kullan.`;
 }
 
 class UngroundedAnswerError extends Error {}

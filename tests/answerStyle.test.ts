@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildOracleTaskPrompt, softenCertainty } from '../server/apiApp';
+import { buildOracleTaskPrompt, questionGuide, softenCertainty } from '../server/apiApp';
 import { buildDailyPulse } from '../src/services/dailyPulseEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { readQuestion } from '../src/services/localQuestionEngine';
@@ -16,6 +16,18 @@ describe('answers', () => {
     expect(ask('Ayrıntılı anlat: Bu hafta beni ne bekliyor?')).toContain('AYRINTI İSTENDİ');
     expect(ask('bunu detaylı anlatır mısın')).toContain('AYRINTI İSTENDİ');
   });
+});
+
+it('answers each kind of question in its own way', () => {
+  expect(questionGuide('Bu işi kabul etmeli miyim?', false)).toContain('karar sorusu');
+  expect(questionGuide('Ona mesaj atayım mı?', false)).toContain('karar sorusu');
+  expect(questionGuide('O beni seviyor mu?', false)).toContain('harita bilemez');
+  expect(questionGuide('Ne zaman iş bulurum?', false)).toContain('tarihi');
+  expect(questionGuide('Neden hep aynı hatayı yapıyorum?', false)).toContain('"neden"');
+  expect(questionGuide('Yaşamak istemiyorum', false)).toContain('112');
+  expect(questionGuide('Aşk var mı? Para gelir mi?', false)).toContain('Birden çok soru');
+  expect(questionGuide('Peki ne yapayım', true)).toContain('devamı');
+  expect(questionGuide('Beni anlat', false)).toBe('');
 });
 
 it('tells the coming days as possibilities, never as certain events', () => {

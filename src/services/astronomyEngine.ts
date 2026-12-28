@@ -212,6 +212,9 @@ function chironLongitude(time: AstroTime): number {
   return Ecliptic(geo).elon;
 }
 
+/** Mean lunar node */
+export const getMeanNodeLongitude = (jd: number): number => normalizeDegrees(125.04452 - 0.0529538083 * (jd - J2000_JD));
+
 function calculateLongitudes(jd: number): Map<PlanetId, number> {
   const time = new AstroTime(jd - J2000_JD);
   const lon = new Map<PlanetId, number>();
@@ -220,8 +223,7 @@ function calculateLongitudes(jd: number): Map<PlanetId, number> {
   for (const [id, body] of PLANET_BODIES) {
     lon.set(id, Ecliptic(GeoVector(body, time, true)).elon);
   }
-  // Mean lunar node
-  const rahu = normalizeDegrees(125.04452 - 0.0529538083 * (jd - J2000_JD));
+  const rahu = getMeanNodeLongitude(jd);
   lon.set('rahu', rahu);
   lon.set('ketu', normalizeDegrees(rahu + 180));
   lon.set('chiron', chironLongitude(time));

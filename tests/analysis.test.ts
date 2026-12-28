@@ -13,6 +13,9 @@ import { buildLifeCycles } from '../src/services/analysis/lifeCycles';
 import { type LifeEvent, rectify } from '../src/services/analysis/rectification';
 import { bondSentence, buildRelationship, circularMidpoint, describeRelationshipForAi, possessive } from '../src/services/analysis/relationship';
 import { DAY_MS, findContacts, findSolarReturn, jdOf, longitudeOf, msOf, progressedJd, separation, transitMovers } from '../src/services/analysis/skyContacts';
+import { researchFor } from '../src/services/analysis/cycleGuides';
+import { PERIOD_AREAS, buildPeriodReading } from '../src/services/analysis/periodReading';
+import { DAY_MOOD, PERIOD_VOICE } from '../src/services/analysis/periodVoice';
 import { buildYearMap, yearHighlights } from '../src/services/analysis/yearMap';
 import { buildYearSky } from '../src/services/analysis/yearSky';
 
@@ -305,5 +308,87 @@ describe('Relationship sentences', () => {
   it('keeps the sides straight whichever chart the planet is in', () => {
     expect(bondSentence('moon', 'saturn', 'Ayşe', 'Can', false)).toBe('Can ciddileşince Ayşe kendini yargılanmış hissedebilir.');
     expect(bondSentence('saturn', 'moon', 'Ayşe', 'Can', false)).toBe('Ayşe mesafeli davranınca Can sevilmediğini düşünebilir.');
+  });
+});
+
+describe('week and month', () => {
+  const week = buildPeriodReading(dossier, 'week', 0, NOW);
+  const month = buildPeriodReading(dossier, 'month', 1, NOW);
+
+  it('covers whole calendar periods, day by day', () => {
+    expect([week.days.length, week.start.getDay()]).toEqual([7, 1]);
+    expect(month.days.length).toBe(31);
+    for (const r of [week, month]) expect(r.areas.map((a) => a.id)).toEqual(PERIOD_AREAS.map((a) => a.id));
+  });
+
+  it('puts every dated line inside its period, on a real aspect', () => {
+    for (const r of [week, month]) {
+      for (const m of r.areas.flatMap((a) => a.moments).filter((x) => x.isExact)) {
+        expect(m.date >= r.start && m.date < r.end, m.basis).toBe(true);
+        expect(m.basis).toMatch(/Gökyüzündeki .+ doğumdaki .+ tam açı/);
+      }
+    }
+  });
+
+  it('finds the Moon on the point it names', () => {
+    const points = getNatalPoints(chart, false);
+    const contacts = findContacts('transit', transitMovers(['moon']), points, { from: week.start.getTime(), to: week.end.getTime(), stepDays: 0.25, orb: 0.01 });
+    // Eight aspect points on nine natal points, a quarter of the zodiac in a week.
+    expect(contacts.length).toBeGreaterThan(12);
+    for (const c of contacts) {
+      const gap = separation(getPlanetLongitude('moon', jdOf(c.exact[0].getTime())), points.find((p) => p.id === c.natalId)!.longitude);
+      expect(Math.min(...[0, 60, 90, 120, 180].map((a) => Math.abs(gap - a)))).toBeLessThan(0.02);
+    }
+  });
+
+  it('uses no house, angle or Moon of an unknown time', () => {
+    const r = buildPeriodReading(buildFortuneDossier(NO_TIME, true), 'week', 0, NOW);
+    expect(JSON.stringify([r.areas, r.days])).not.toMatch(/\d+\. ev|doğumdaki (Ay|Yükselen|Tepe)/);
+    expect(r.days.every((d) => d.topic === undefined)).toBe(true);
+  });
+
+  it('tells what lies ahead as a possibility, in short sentences', () => {
+    const lines = [...Object.values(PERIOD_VOICE).flatMap((v) => Object.values(v).flatMap(([a, , c]) => [a, c])), ...Object.values(DAY_MOOD).flat()];
+    for (const line of lines) {
+      expect(line).toMatch(/[ae]bilir/);
+      expect(line).not.toMatch(/(?<!ç)evren|enerji|kesin|hastalı|teşhis/i);
+      for (const s of line.split('. ')) expect(s.split(' ').length, s).toBeLessThanOrEqual(9);
+    }
+  });
+
+  it('reaches the AI when the question is about that time or that feeling', () => {
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'Bu hafta para konusunda ne yapayım?')).toMatch(/BU HAFTA OKUMASI[\s\S]*- Para:/);
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'Gelecek ay beni ne bekliyor?')).toContain('GELECEK AY OKUMASI');
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'Ruh halim neden böyle?')).toContain('- Ruh halin:');
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'İmzayı hangi gün atsam?')).toContain('UYGUN GÜN TAKVİMİ');
+    expect(buildReadingFocus(dossier, SAMPLE_INPUT, 'Hayatımın hangi dönemindeyim?')).toContain('Yaşam mevsimi');
+  });
+});
+
+describe('life seasons', () => {
+  const at = (iso: string) => buildLifeCycles(SAMPLE_INPUT, chart, new Date(iso));
+
+  it('matches the distance of the progressed Moon from the progressed Sun', () => {
+    for (const iso of ['2005-01-01', '2015-06-01', '2026-12-28', '2050-03-01']) {
+      const { season } = at(iso);
+      const jd = progressedJd(chart.telemetry.julianDay, new Date(iso).getTime());
+      const gap = (getPlanetLongitude('moon', jd) - getPlanetLongitude('sun', jd) + 720) % 360;
+      expect(season.index).toBe(Math.floor(gap / 45));
+      expect(season.from.getTime()).toBeLessThanOrEqual(new Date(iso).getTime());
+      const years = (season.to.getTime() - season.from.getTime()) / DAY_MS / 365.25;
+      expect(years).toBeGreaterThan(2.8);
+      expect(years).toBeLessThan(4.5);
+    }
+  });
+
+  it('brings the nodes back every 18.6 years, reversed halfway', () => {
+    const dates = at('2026-12-28').cycles.filter((c) => c.planet === 'rahu').map((c) => c.dates[0].getTime());
+    expect(dates.length).toBe(8);
+    for (let i = 1; i < dates.length; i++) expect((dates[i] - dates[i - 1]) / DAY_MS / 365.25).toBeCloseTo(9.31, 1);
+  });
+
+  it('gives every adult a research note with its source, kept apart from astrology', () => {
+    for (let age = 12; age <= 95; age++) for (const n of researchFor(age)) expect(n.url).toMatch(/^https:/);
+    for (let age = 12; age <= 95; age++) expect(researchFor(age).length, String(age)).toBeGreaterThan(0);
   });
 });

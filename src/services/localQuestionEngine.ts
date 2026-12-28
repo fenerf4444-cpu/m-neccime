@@ -28,7 +28,7 @@ const TOPICS: Topic[] = [
   {
     id: 'health',
     label: 'Ruh hâli ve enerji',
-    pattern: words('sağlı|hasta|yorgun|uyku|uyuya|stres|kaygı|bedenim|enerjim|mutsuz|üzgün|moral'),
+    pattern: words('sağlı|hasta|yorgun|uyku|uyuya|stres|kaygı|bedenim|enerjim|mutsuz|üzgün|moral|ruh h[aâ]l|keyfim|bunal'),
     points: ['mars', 'moon'],
     houses: [6, 1],
   },
@@ -75,7 +75,7 @@ const SPANS: { id: Span; pattern: RegExp }[] = [
   { id: 'past', pattern: words('geçmiş|geçen|önceden|eskiden|yaşadı') },
   { id: 'day', pattern: words('bugün|bu gece|bu akşam|şu an') },
   { id: 'week', pattern: words('hafta|yarın|birkaç gün') },
-  { id: 'month', pattern: words('bu ay|önümüzdeki ay|gelecek ay|aylık') },
+  { id: 'month', pattern: words('bu ay(?!r)|önümüzdeki ay|gelecek ay(?!r)|aylık') },
   { id: 'year', pattern: words('yıl|sene|2\\d{3}|ne zaman|gelecek|ileride') },
 ];
 
