@@ -107,6 +107,10 @@ import {
   watchAccount,
 } from './services/cloudClient';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
+import { closeTopLayer } from './hooks/useBackToClose';
+import { connectBrowserBack, setTabSteps } from './services/backSteps';
+import { buildDailyOpening, recentOpenings, rememberOpening } from './services/dailyOpening';
+import type { SubViews } from './components/OracleParlorView';
 import { SkyBackdrop } from './components/SkyBackdrop';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
@@ -190,6 +194,13 @@ interface OracleCallPayload {
   archiveOverride?: ArchiveRecord[];
 }
 
+/** What was on screen before a step, so the back button can return to it. */
+interface NavStep {
+  tab: WorkspaceTabId;
+  subViews: SubViews;
+}
+const FIRST_PAGES: SubViews = { analysis: 'overview', systems: 'overview' };
+
 export const App: React.FC = () => {
   const [savedProfiles, setSavedProfiles] = useState<SavedBirthProfile[]>(() =>
     loadSavedProfiles()
@@ -205,7 +216,8 @@ export const App: React.FC = () => {
 
   // App-like Tab History Stack
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('today');
-  const [tabHistory, setTabHistory] = useState<WorkspaceTabId[]>([]);
+  const [subViews, setSubViews] = useState<SubViews>(FIRST_PAGES);
+  const [tabHistory, setTabHistory] = useState<NavStep[]>([]);
 
   const [messages, setMessages] = useState<OracleMessage[]>([]);
   const [oracleMood, setOracleMood] = useState<OracleMood>('smiling');
@@ -258,21 +270,21 @@ export const App: React.FC = () => {
   /** The form showed a guest's saved chart when an account opened, so it was cleared. */
   const guestFormClearedRef = useRef<boolean>(false);
 
-  const handleSelectTab = useCallback(
-    (next: WorkspaceTabId) => {
-      if (isEditingBirth) {
-        setIsEditingBirth(false);
-        if (next !== activeTab) {
-          setTabHistory((prev) => [...prev.slice(-10), activeTab]);
-          setActiveTab(next);
-        }
-        return;
-      }
-      if (next === activeTab) return;
-      setTabHistory((prev) => [...prev.slice(-10), activeTab]);
-      setActiveTab(next);
+  const goTo = useCallback(
+    (tab: WorkspaceTabId, next: SubViews) => {
+      setIsEditingBirth(false);
+      if (tab === activeTab && next.analysis === subViews.analysis && next.systems === subViews.systems) return;
+      setTabHistory((prev) => [...prev.slice(-10), { tab: activeTab, subViews }]);
+      setActiveTab(tab);
+      setSubViews(next);
     },
-    [activeTab, isEditingBirth]
+    [activeTab, subViews]
+  );
+  const handleSelectTab = useCallback((next: WorkspaceTabId) => goTo(next, subViews), [goTo, subViews]);
+  /** Opens a page inside Analiz or Sistem, from any tab. */
+  const handleOpenView = useCallback(
+    (next: Partial<SubViews>) => goTo(next.analysis ? 'analysis' : 'systems', { ...subViews, ...next }),
+    [goTo, subViews]
   );
 
   const handleGoBack = useCallback(() => {
@@ -280,14 +292,12 @@ export const App: React.FC = () => {
       setIsEditingBirth(false);
       return;
     }
-    setTabHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const next = [...prev];
-      const previousTab = next.pop()!;
-      setActiveTab(previousTab);
-      return next;
-    });
-  }, [isEditingBirth]);
+    const last = tabHistory.at(-1);
+    if (!last) return;
+    setTabHistory(tabHistory.slice(0, -1));
+    setActiveTab(last.tab);
+    setSubViews(last.subViews);
+  }, [isEditingBirth, tabHistory]);
 
   useEffect(() => {
     return () => {
@@ -365,6 +375,7 @@ export const App: React.FC = () => {
     setIsEditingBirth(false);
     setActiveTab('today');
     setTabHistory([]);
+    setSubViews(FIRST_PAGES);
     setMessages([]);
     setActiveFocus(undefined);
     setActiveCards(undefined);
@@ -1133,6 +1144,7 @@ export const App: React.FC = () => {
     setIsEditingBirth(false);
     setActiveTab('today');
     setTabHistory([]);
+    setSubViews(FIRST_PAGES);
 
     const freshDossier = buildFortuneDossier(data, approx);
     const freshArchive = loadArchiveForProfile(data);
@@ -1255,11 +1267,28 @@ export const App: React.FC = () => {
 
   const pulse = useMemo(() => buildDailyPulse(dossier, new Date(), life), [dossier, life]);
   const surprises = useMemo(() => findChartSurprises(dossier), [dossier]);
+  const opening = useMemo(
+    () => (hasStartedReading ? buildDailyOpening(birthInput, dossier, pulse, new Date(), recentOpenings(birthInput)) : null),
+    [hasStartedReading, birthInput, dossier, pulse]
+  );
+  useEffect(() => {
+    if (opening) rememberOpening(birthInput, opening);
+  }, [birthInput, opening]);
   const accent = useMemo(() => accentForChart(dossier), [dossier]);
   const endReveal = useCallback(() => setIsRevealing(false), []);
 
   const showingWorkspace = hasStartedReading && !isEditingBirth;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
+
+  const phoneBackRef = useRef<() => boolean>(() => false);
+  phoneBackRef.current = () => {
+    if (closeTopLayer()) return true;
+    if (canGoBack) handleGoBack();
+    return canGoBack;
+  };
+  useEffect(() => connectBrowserBack(() => phoneBackRef.current()), []);
+  const backSteps = hasStartedReading ? tabHistory.length + (isEditingBirth ? 1 : 0) : 0;
+  useEffect(() => setTabSteps(backSteps), [backSteps]);
 
   return (
     <div
@@ -1395,7 +1424,7 @@ export const App: React.FC = () => {
                 todayProps={{
                   pulse,
                   surprises,
-                  surpriseIndex: pickSurpriseIndex(surprises.length, archiveRecords),
+                  opening,
                   reading: dayReading,
                   isReadingLoading: isDayLoading,
                   onRetryReading: () => void requestDayReading(dossier, birthInput, archiveRecords),
@@ -1423,6 +1452,8 @@ export const App: React.FC = () => {
                 }}
                 activeTab={activeTab}
                 onChangeTab={handleSelectTab}
+                subViews={subViews}
+                onOpenView={handleOpenView}
                 birthInput={birthInput}
                 dossier={dossier}
                 messages={messages}

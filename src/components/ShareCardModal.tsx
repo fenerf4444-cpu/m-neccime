@@ -9,6 +9,7 @@ import {
 } from '../services/shareCardGenerator';
 import { SITE_URL } from '../config/site';
 import { hapticTick } from '../services/hapticService';
+import { useBackToClose } from '../hooks/useBackToClose';
 
 const FORMATS: { id: ShareCardFormat; label: string }[] = [
   { id: 'story', label: 'Hikâye' },
@@ -27,6 +28,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  useBackToClose(payload !== null, onClose);
 
   useEffect(() => {
     if (!payload) {
