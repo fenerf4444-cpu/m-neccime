@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { NotableProfileEntry } from '../data/notables';
 import { NOTABLE_PHOTOS } from '../data/notablePhotos';
 
+export const portraitUrl = ({ id }: NotableProfileEntry) => `/unluler/${id}.webp`;
+
 /** The person's photo, or their initials when no free one exists or it cannot be loaded. */
 export const NotablePortrait: React.FC<{ notable: NotableProfileEntry; className?: string }> = ({
   notable,
@@ -20,7 +22,7 @@ export const NotablePortrait: React.FC<{ notable: NotableProfileEntry; className
   }
   return (
     <img
-      src={`/unluler/${notable.id}.webp`}
+      src={portraitUrl(notable)}
       alt={notable.name}
       width={320}
       height={320}
