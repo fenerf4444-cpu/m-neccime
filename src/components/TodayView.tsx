@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Pencil, X } from 'lucide-react';
 import type { BirthInput, FortuneDossier } from '../types';
 import type { PredictionReminder } from '../services/predictionReminderService';
 import { ArchiveRecord, OWN_LABELS, isDream } from '../services/archiveMemoryService';
@@ -47,6 +47,8 @@ export function accentForChart(dossier: FortuneDossier): string {
 
 export interface TodayViewProps {
   dossier: FortuneDossier;
+  /** Only while the open chart is a saved one. */
+  onFixName?: () => void;
   pulse: DailyPulse;
   surprises: ChartSurprise[];
   /** The greeting of this day; it changes every day. */
@@ -117,6 +119,7 @@ const QUESTIONS_PER_DAY = 4;
 
 export const TodayView: React.FC<TodayViewProps> = ({
   dossier,
+  onFixName,
   pulse,
   surprises,
   opening,
@@ -171,7 +174,19 @@ export const TodayView: React.FC<TodayViewProps> = ({
     <div className="lg:grid lg:grid-cols-12 lg:gap-10 px-5 sm:px-2 pt-5 pb-12">
       <header className="lg:col-span-5 lg:sticky lg:top-20 lg:self-start space-y-5">
         <p className="text-sm text-[#B9B2A0]">
-          {dossier.personName} · {today}
+          {onFixName ? (
+            <button
+              type="button"
+              onClick={onFixName}
+              aria-label={`${dossier.personName}, adı düzelt`}
+              className="inline-flex items-center gap-1.5 min-h-11 -my-3 font-semibold text-[#F4EFE0] cursor-pointer"
+            >
+              {dossier.personName} <Pencil className="w-3.5 h-3.5 text-[#F2D680]" />
+            </button>
+          ) : (
+            dossier.personName
+          )}{' '}
+          · {today}
         </p>
         <ChartSigil
           key={`${dossier.personName}-${opening?.headline}`}

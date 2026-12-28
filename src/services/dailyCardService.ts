@@ -1,9 +1,7 @@
-import { accountKey } from './accountStorage';
+import { DAILY_CARD_KEY, accountKey } from './accountStorage';
 import { cryptoRandomBool, cryptoRandomInt } from './deepSynthesisEngine';
 import { TAROT_DECK } from './tarotEngine';
 import type { TarotCard } from '../types';
-
-const DAILY_CARD_KEY = 'muneccime_daily_card_v1';
 
 export interface DailyCard {
   card: TarotCard;

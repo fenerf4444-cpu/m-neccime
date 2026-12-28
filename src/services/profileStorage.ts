@@ -1,7 +1,8 @@
 import { BirthInput, SavedBirthProfile, SavedTarotReading } from '../types';
 import { PROFILES_KEY, SEED_PROFILE_IDS, TAROT_JOURNAL_KEY, accountKey } from './accountStorage';
-import { moveRecordsToCompletedName } from './nameChangeService';
-import { isEarlierName } from './nameService';
+import { buildProfileKey } from './archiveMemoryService';
+import { moveRecordsToCompletedName, moveRecordsToCorrectedName } from './nameChangeService';
+import { isEarlierName, type NameInput } from './nameService';
 
 /** Starting state of the form. Nothing is read from it until the person fills it in. */
 export const EMPTY_BIRTH_INPUT: BirthInput = {
@@ -84,6 +85,27 @@ export function saveBirthProfile(
   }
   moveRecordsToCompletedName(entry.input, next);
   return next;
+}
+
+/**
+ * Corrects the name of a chart and keeps its records. When the right name was already saved for
+ * the same birth date, the two are one person, so they become one chart; `removedId` is the other.
+ */
+export function renameBirthProfile(
+  from: BirthInput,
+  names: NameInput
+): { profiles: SavedBirthProfile[]; input: BirthInput; saved?: SavedBirthProfile; removedId?: string } {
+  const input: BirthInput = { ...from, name: names.name, surname: names.surname, birthSurname: names.birthSurname };
+  const [old, target] = [buildProfileKey(from), buildProfileKey(input)];
+  const current = loadSavedProfiles();
+  const own = current.find((p) => buildProfileKey(p.input) === old);
+  const twin = current.find((p) => p !== own && buildProfileKey(p.input) === target);
+  const saved = own && { ...own, createdAt: new Date().toISOString(), input };
+  const profiles = own
+    ? replaceSavedProfiles(current.filter((p) => p !== twin).map((p) => (p === own ? saved! : p)))
+    : current;
+  moveRecordsToCorrectedName(from, input);
+  return { profiles, input, saved, removedId: own && twin?.id };
 }
 
 export function replaceSavedProfiles(next: SavedBirthProfile[]): SavedBirthProfile[] {

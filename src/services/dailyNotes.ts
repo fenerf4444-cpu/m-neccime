@@ -89,6 +89,12 @@ export function saveNoteSettings(settings: NoteSettings): void {
 
 const nameOf = (input: BirthInput) => input.name.trim().toLocaleLowerCase('tr-TR');
 
+/** A corrected name keeps its notes; without this they would stop as if another chart were open. */
+export function renameNotesOwner(from: BirthInput, to: BirthInput): void {
+  const settings = loadNoteSettings();
+  if (settings.name && settings.name === nameOf(from)) saveNoteSettings({ ...settings, name: nameOf(to) });
+}
+
 const signature = (input: BirthInput, hour: number, dueDates: string[]) =>
   [isoOf(new Date()), input.name, input.birthDate, input.birthTime, Boolean(input.timeUnknown), input.location.latitude, input.location.longitude, hour, ...dueDates].join('|');
 
