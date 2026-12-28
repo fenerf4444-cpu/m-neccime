@@ -265,10 +265,10 @@ export const TodayView: React.FC<TodayViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onAsk(reading.question)}
-                  className="group w-full min-h-12 py-3 flex items-center justify-between gap-3 text-left border-y border-[#D4AF37]/25 cursor-pointer"
+                  className="group w-full min-h-11 py-2 flex items-center justify-between gap-3 text-left border-y border-[#D4AF37]/25 cursor-pointer"
                 >
-                  <span className="font-retro text-lg text-[#F2D680]">{reading.question}</span>
-                  <ArrowRight className="w-5 h-5 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
+                  <span className="font-retro text-[15px] text-[#F2D680]">{reading.question}</span>
+                  <ArrowRight className="w-4 h-4 shrink-0 text-[#F2D680] transition-transform group-hover:translate-x-1" />
                 </button>
               )}
             </div>

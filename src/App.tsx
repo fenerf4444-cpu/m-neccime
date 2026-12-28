@@ -1518,7 +1518,7 @@ export const App: React.FC = () => {
             <Suspense
               fallback={
                 <div className="glass-panel sm:rounded-2xl p-8 flex items-center justify-center text-xs text-[#F2D680]/85">
-                  Fal odası hazırlanıyor...
+                  Müneccime hazırlanıyor...
                 </div>
               }
             >

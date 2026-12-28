@@ -76,7 +76,7 @@ export const AskFirst: React.FC<AskFirstProps> = ({ dossier, onExplain, onAsk, o
               setText('');
               void ask(t.question, t.id);
             }}
-            className="h-11 px-4 rounded-full border border-[#D4AF37]/35 text-sm text-[#EDE7D8] hover:bg-[#D4AF37]/12 cursor-pointer"
+            className="ask-chip border border-[#D4AF37]/35 text-[#EDE7D8] hover:bg-[#D4AF37]/12 cursor-pointer"
           >
             {t.label}
           </button>

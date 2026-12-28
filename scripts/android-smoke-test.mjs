@@ -83,7 +83,7 @@ try {
   };
   await speed('Bugün');
   const active = () => nav.locator('[aria-current=page]').innerText();
-  for (const name of ['Analiz', 'Fal']) {
+  for (const name of ['Analiz', 'Sor']) {
     await openTab(name);
     await sleep(3500);
     picture(name.toLowerCase());

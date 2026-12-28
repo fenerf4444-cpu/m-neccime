@@ -12,6 +12,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { hapticTick } from '../services/hapticService';
+import { EyeLogo } from './EyeLogo';
 import { useBackToClose } from '../hooks/useBackToClose';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -109,18 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <ArrowLeft className="w-5.5 h-5.5" strokeWidth={1.8} />
           </button>
         ) : (
-          <svg viewBox="0 0 28 28" className="w-7 h-7 ml-2 mr-1.5 shrink-0" fill="none" aria-hidden="true">
-            <path
-              d="M14 2v2.4M14 23.6V26M2 14h2.4M23.6 14H26M5.6 5.6l1.7 1.7M20.7 20.7l1.7 1.7M22.4 5.6l-1.7 1.7M7.3 20.7l-1.7 1.7"
-              stroke="#D4AF37"
-              strokeOpacity="0.8"
-              strokeWidth="1.2"
-              strokeLinecap="round"
-            />
-            <path d="M4.8 14C7.4 10 10.5 8.2 14 8.2c3.5 0 6.6 1.8 9.2 5.8-2.6 4-5.7 5.8-9.2 5.8-3.5 0-6.6-1.8-9.2-5.8Z" fill="#0B161B" stroke="#F2D680" strokeWidth="1.2" />
-            <circle cx="14" cy="14" r="2.8" fill="#1F8A82" stroke="#F2D680" strokeWidth="0.9" />
-            <circle cx="14" cy="14" r="1.1" fill="#060A0E" />
-          </svg>
+          <EyeLogo className="w-8 h-8 ml-1.5 mr-1 shrink-0" />
         )}
         <span className="font-retro italic text-xl font-semibold text-[#F4EFE0] truncate mr-auto">Müneccime</span>
 

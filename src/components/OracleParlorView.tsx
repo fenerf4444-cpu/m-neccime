@@ -562,7 +562,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
     const days = msg.predictionDaysAhead && msg.predictionDaysAhead > 0 ? msg.predictionDaysAhead : 7;
     onAddReminder({
       title: msg.activeFocus?.aspectLabel
-        ? `Fal Notu · ${msg.activeFocus.aspectLabel}`
+        ? `Müneccime Notu · ${msg.activeFocus.aspectLabel}`
         : 'Müneccime Tahmini',
       predictionText: cue,
       dueDate: computeDueDateIso(days),
@@ -706,7 +706,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
 
   return (
     <div className="space-y-0 sm:space-y-3">
-      {/* Desktop Top Navigation Tabs (>= lg) — Exact Requested Order: Fal, Harita, Zaman, Sistem, Ünlü, Arşiv */}
+      {/* Desktop Top Navigation Tabs (>= lg) — Exact Requested Order: Sor, Harita, Zaman, Sistem, Ünlü, Arşiv */}
       <nav
         role="tablist"
         aria-label="Çalışma Alanı Sekmeleri"
@@ -1010,7 +1010,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       )}
       </ErrorBoundary>
 
-      {/* TAB 1: Fal Odası (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
+      {/* TAB 1: Sor (Full-Screen Mobile Chat + Interactive Haptic Tarot Fan + Bento Widgets) */}
       {activeTab === 'chat' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
           {/* Desktop Left Column: Glassmorphism Bento-Grid + Summary */}
@@ -1090,7 +1090,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                     }`}
                   >
                     <HelpCircle className="w-4 h-4" />
-                    <span>Soru</span>
+                    <span>Sorular</span>
                   </button>
 
                   <button
@@ -1159,7 +1159,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                 <div
                   role="tablist"
                   aria-label="Soru Kategorileri"
-                  className="flex overflow-x-auto no-scrollbar gap-1"
+                  className="flex overflow-x-auto no-scrollbar py-1.5 gap-1"
                 >
                   {QUESTION_CATEGORIES.map((cat) => {
                     const isActive = activeQuestionCat === cat.id;
@@ -1173,7 +1173,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                           hapticTick();
                           setActiveQuestionCat(cat.id);
                         }}
-                        className={`h-11 px-3.5 rounded-full text-[13px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                        className={`ask-chip font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           isActive
                             ? 'bg-[#D4AF37] text-[#060A0E]'
                             : 'bg-[#0C161D] text-[#9AA2A5] hover:text-[#F4EFE0] border border-[#D4AF37]/14'
@@ -1185,7 +1185,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                   })}
                 </div>
 
-                <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:flex-wrap sm:overflow-visible">
+                <div className="flex overflow-x-auto no-scrollbar py-1.5 gap-1.5 sm:flex-wrap sm:overflow-visible">
                   {visibleQuestions.map((q) => (
                     <button
                       key={q.id}
@@ -1196,7 +1196,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         setShowMobileQuestions(false);
                         onSendPrompt(q.label, q.horizon, undefined, undefined, `${QUESTION_NOTE} ${q.prompt}`);
                       }}
-                      className={`min-h-11 px-4 rounded-full text-sm font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
+                      className={`ask-chip font-medium border whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-45 transition-colors ${
                         q.isPersonalized
                           ? 'bg-[#0F1E1C] text-[#F2D680] border-[#D4AF37]/30 hover:bg-[#D4AF37] hover:text-[#060A0E]'
                           : 'bg-[#0A131A] text-[#B9B2A0] border-[#D4AF37]/14 hover:border-[#D4AF37]/40 hover:text-[#F4EFE0]'
@@ -1472,7 +1472,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                 playOrbChime();
                                 onSendPrompt(lastAsked ? `${DETAIL} ${lastAsked}` : `${DETAIL} Bu okumayı aç.`);
                               }}
-                              className="min-h-11 px-4 rounded-full bg-[#D4AF37] text-sm font-bold text-[#060A0E] flex items-center gap-1.5 cursor-pointer"
+                              className="ask-chip bg-[#D4AF37] font-bold text-[#060A0E] flex items-center gap-1.5 cursor-pointer"
                             >
                               Ayrıntılı anlat
                               <ChevronDown className="w-4 h-4" />
@@ -1483,7 +1483,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                               key={reply}
                               type="button"
                               onClick={() => handleQuickReply(reply)}
-                              className="min-h-11 px-4 rounded-full border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-left text-sm font-semibold text-[#F2D680] flex items-center gap-1.5 transition-colors cursor-pointer"
+                              className="ask-chip border border-[#D4AF37]/32 bg-[#0B161B]/80 hover:bg-[#D4AF37] hover:text-[#060A0E] text-left font-semibold text-[#F2D680] flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <span>{reply}</span>
                               <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-75" />

@@ -20,19 +20,37 @@
     <link rel="preload" href="/fonts/plus-jakarta-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
     <style>
       /* Shown from the first moment, until the app is ready. */
-      #splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #060A0E; color: #F4EFE0; font: 600 30px Fraunces, Georgia, serif; }
-      #splash svg { width: 132px; height: 132px; animation: splash-turn 14s linear infinite; }
-      @keyframes splash-turn { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { #splash svg { animation: none; } }
+      #splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: radial-gradient(circle at 50% 42%, #112A2A, #070E14 46%, #060A0E 75%); color: #F4EFE0; font: italic 600 32px Fraunces, Georgia, serif; transition: opacity .4s; }
+      #splash.done { opacity: 0; pointer-events: none; }
+      #splash svg { width: 176px; height: 176px; }
     </style>
   </head>
   <body class="bg-[#060A0E] text-[#F4EFE0] antialiased selection:bg-[#D4AF37]/35 selection:text-[#FFF8E3] overflow-x-hidden min-h-screen">
-    <div id="root">
-      <div id="splash" role="status" aria-label="Müneccime açılıyor">
-        <svg viewBox="0 0 100 100" fill="none" stroke="#D4AF37" aria-hidden="true"><circle cx="50" cy="50" r="46" stroke-opacity=".6"/><circle cx="50" cy="50" r="31" stroke-opacity=".3"/><path d="M19 50 65 23M19 50l49 25M65 23l3 52" stroke="#6EE7B7" stroke-opacity=".6"/><g fill="#F2D680" stroke="none"><circle cx="19" cy="50" r="2.6"/><circle cx="65" cy="23" r="2.6"/><circle cx="68" cy="75" r="2.6"/></g></svg>
-        Müneccime
-      </div>
+    <div id="root"></div>
+    <!-- The app's own eye opens and blinks until the app is ready; main.tsx takes it away. -->
+    <div id="splash" role="status" aria-label="Müneccime açılıyor">
+      <svg viewBox="50 50 412 412" fill="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="splash-gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#FFF0B8"/><stop offset=".5" stop-color="#D4AF37"/><stop offset="1" stop-color="#9B751C"/></linearGradient>
+          <radialGradient id="splash-iris" cx=".45" cy=".4" r=".55"><stop stop-color="#6EE7B7"/><stop offset=".55" stop-color="#10B981"/><stop offset="1" stop-color="#065F46"/></radialGradient>
+          <clipPath id="splash-lids"><path d="M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z"><animate attributeName="d" dur="0.55s" begin="0.15s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .7 .2 1" values="M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z"/><animate attributeName="d" dur="2.6s" begin="0.75s" repeatCount="indefinite" keyTimes="0;0.2;0.25;0.33;1" values="M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z"/></path></clipPath>
+        </defs>
+        <circle cx="256" cy="256" r="196" stroke="#D4AF37" stroke-opacity=".32" stroke-width="3"/>
+        <path d="M256 76v42M256 394v42M128 128l30 30M354 354l30 30M384 128l-30 30M158 354l-30 30" stroke="#D4AF37" stroke-width="11" stroke-linecap="round"/>
+        <g clip-path="url(#splash-lids)"><path d="M90 140h332v232H90z" fill="#08141A"/><circle cx="256" cy="256" r="56" fill="url(#splash-iris)" stroke="#D4AF37" stroke-width="10"/><circle cx="256" cy="256" r="22" fill="#050A0E"/><circle cx="274" cy="238" r="9" fill="#FFF8E3"/></g>
+        <path d="M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z" stroke="url(#splash-gold)" stroke-width="16" stroke-linejoin="round"><animate attributeName="d" dur="0.55s" begin="0.15s" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .7 .2 1" values="M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z"/><animate attributeName="d" dur="2.6s" begin="0.75s" repeatCount="indefinite" keyTimes="0;0.2;0.25;0.33;1" values="M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 290 196 306 256 306S370 290 414 256C370 290 316 306 256 306S142 290 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z;M98 256C142 186 196 154 256 154S370 186 414 256C370 326 316 358 256 358S142 326 98 256Z"/></path>
+      </svg>
+      Müneccime
     </div>
+    <script>
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        // One steady picture, with the eye open.
+        document.querySelectorAll('#splash animate[fill]').forEach(function (a) {
+          a.parentNode.setAttribute('d', a.getAttribute('values').split(';')[1]);
+        });
+        document.querySelectorAll('#splash animate').forEach(function (a) { a.remove(); });
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

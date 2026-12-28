@@ -50,7 +50,7 @@ export const AskAboutYou: React.FC<AskAboutYouProps> = ({ question, onAnswer, on
                   key={option}
                   type="button"
                   onClick={() => answer(option)}
-                  className="min-h-11 px-4 py-2 rounded-full border border-[#D4AF37]/45 bg-[#0B161B]/80 text-sm font-semibold text-[#F2D680] text-left cursor-pointer transition-colors hover:bg-[#D4AF37] hover:text-[#060A0E]"
+                  className="ask-chip border border-[#D4AF37]/45 bg-[#0B161B]/80 font-semibold text-[#F2D680] text-left cursor-pointer transition-colors hover:bg-[#D4AF37] hover:text-[#060A0E]"
                 >
                   {option}
                 </button>
