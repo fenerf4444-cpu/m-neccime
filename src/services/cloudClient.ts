@@ -52,8 +52,8 @@ export async function signOutOfCloud(): Promise<void> {
 /** Firebase only deletes an account that signed in within the last five minutes. */
 const FRESH_SIGN_IN_MS = 4 * 60_000;
 
-/** Deletes the signed-in account: first its cloud records, then the account itself. */
-export async function deleteCloudAccount(): Promise<void> {
+/** Deletes the signed-in account: `alsoDelete` and its cloud records first, then the account itself. */
+export async function deleteCloudAccount(alsoDelete: () => Promise<void>): Promise<void> {
   const { deleteUser, getIdTokenResult, reauthenticateWithCredential, reauthenticateWithPopup, auth, provider } =
     await loadAuth();
   const user = auth.currentUser;
@@ -64,6 +64,7 @@ export async function deleteCloudAccount(): Promise<void> {
     if (isNativeApp()) await reauthenticateWithCredential(user, await getNativeCredential());
     else await reauthenticateWithPopup(user, provider);
   }
+  await alsoDelete();
   await (await loadSync()).deleteAllCloudRecords(user.uid);
   await deleteUser(user);
   if (isNativeApp()) await forgetGoogleAccount().catch(() => undefined);

@@ -633,8 +633,7 @@ export const App: React.FC = () => {
     const uid = latestContextRef.current.cloudUser?.uid;
     if (!uid) return;
     try {
-      await deleteAllInvites();
-      await deleteCloudAccount();
+      await deleteCloudAccount(deleteAllInvites);
     } catch (err) {
       console.error('Account could not be deleted:', err);
       throw new Error('Hesap silinemedi. İnternet bağlantını kontrol edip tekrar dene; giriş penceresi açılırsa aynı hesabı seç.');
