@@ -35,6 +35,9 @@ async function until(test, ms = 30_000) {
 
 const apk = fs.readdirSync(appFolder, { recursive: true }).find((f) => String(f).endsWith('.apk'));
 adb('install', '-r', '-g', path.join(appFolder, String(apk)));
+// Without a graphics chip the full screen is drawn too slowly to be used; half the size looks the same.
+shell('wm size 540x1200');
+shell('wm density 210');
 adb('logcat', '-c');
 shell(`am start -W -n ${PACKAGE}/.MainActivity`);
 
@@ -63,14 +66,32 @@ try {
   picture('today');
 
   const openTab = (name) => nav.getByRole('button', { name, exact: true }).click();
+  const speed = async (name) => {
+    const seen = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          let frames = 0;
+          const count = () => {
+            frames++;
+            requestAnimationFrame(count);
+          };
+          requestAnimationFrame(count);
+          setTimeout(() => resolve(`${frames / 2} frames a second, ${document.visibilityState}`), 2000);
+        })
+    );
+    console.log(`     ${name}: ${seen}, ${focusedWindow()}`);
+  };
+  await speed('Bugün');
   const active = () => nav.locator('[aria-current=page]').innerText();
   for (const name of ['Analiz', 'Fal']) {
     await openTab(name);
     await sleep(3500);
     picture(name.toLowerCase());
+    await speed(name);
   }
   shell('input keyevent BACK');
   check('back button goes to the previous tab', await until(async () => (await active()).trim() === 'Analiz'));
+  await speed('after going back');
   await nav.locator('button').last().click();
   await page.locator('#nav-more').waitFor();
   shell('input keyevent BACK');
