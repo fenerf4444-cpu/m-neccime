@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight } from 'lucide-react';
-import { DECISION_TOPICS, DecisionResult, Verdict, decide, isBigStep, redirectFor, topicOf } from '../services/decisionEngine';
+import { DECISION_TOPICS, DecisionResult, DecisionTopic, Verdict, decide, isBigStep, redirectFor, topicOf } from '../services/decisionEngine';
 import { DecisionAnswer } from '../services/dayReadingService';
 import { hapticTick } from '../services/hapticService';
 import { FortuneDossier } from '../types';
@@ -13,13 +13,15 @@ interface AskFirstProps {
   /** Puts the calculated answer into words; null when the AI cannot answer now. */
   onExplain: (question: string, result: DecisionResult) => Promise<DecisionAnswer | null>;
   onAsk: (question: string) => void;
+  /** Opens the calendar of the coming month for the same subject. */
+  onOpenDays: (topic: DecisionTopic) => void;
 }
 
 type State =
   | { question: string; redirect: string }
   | { question: string; result: DecisionResult; words: DecisionAnswer | null; isLoading: boolean };
 
-export const AskFirst: React.FC<AskFirstProps> = ({ dossier, onExplain, onAsk }) => {
+export const AskFirst: React.FC<AskFirstProps> = ({ dossier, onExplain, onAsk, onOpenDays }) => {
   const still = useReducedMotion();
   const [text, setText] = useState('');
   const [state, setState] = useState<State | null>(null);
@@ -136,6 +138,15 @@ export const AskFirst: React.FC<AskFirstProps> = ({ dossier, onExplain, onAsk })
                 >
                   Bunu konuşalım
                 </button>
+                {state.result.topic !== 'general' && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDays(state.result.topic)}
+                    className="min-h-11 text-[13px] font-semibold text-[#F2D680] cursor-pointer"
+                  >
+                    Ayın uygun günlerini gör
+                  </button>
+                )}
               </div>
             </>
           )}

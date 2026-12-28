@@ -43,6 +43,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
   onSavePredictionFromArchive,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [isClearing, setIsClearing] = useState(false);
   const [filter, setFilter] = useState<ArchiveFilter>('all');
 
   const comparison = useMemo(
@@ -92,11 +93,15 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
           {records.length > 0 && (
             <button
               type="button"
-              onClick={onClearArchive}
+              onClick={() => {
+                if (isClearing) onClearArchive();
+                setIsClearing(!isClearing);
+              }}
+              onBlur={() => setIsClearing(false)}
               className="h-11 px-2.5 rounded-lg border border-[#D4AF37]/20 bg-[#0C161D] hover:border-[#F0B088] hover:text-[#F0B088] text-[13px] font-semibold text-[#9AA2A5] flex items-center gap-1 cursor-pointer shrink-0"
             >
               <RotateCcw className="w-3 h-3" />
-              <span>Temizle</span>
+              <span>{isClearing ? 'Hepsi silinsin mi?' : 'Temizle'}</span>
             </button>
           )}
         </div>

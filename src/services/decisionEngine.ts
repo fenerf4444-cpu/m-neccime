@@ -1,4 +1,6 @@
 import type { FortuneDossier } from '../types';
+import { getPlanetLongitude } from './astronomyEngine';
+import { jdOf, signedArc } from './analysis/skyContacts';
 import {
   describeWindowAdvice,
   describeWindowBasis,
@@ -14,7 +16,7 @@ import {
  */
 
 export type DecisionTopic =
-  | 'message' | 'money' | 'work' | 'sign' | 'talk' | 'meet' | 'travel' | 'general';
+  | 'message' | 'money' | 'work' | 'sign' | 'talk' | 'meet' | 'travel' | 'move' | 'general';
 export type Verdict = 'go' | 'careful' | 'wait';
 
 export const DECISION_TOPICS: { id: DecisionTopic; label: string; question: string }[] = [
@@ -25,6 +27,7 @@ export const DECISION_TOPICS: { id: DecisionTopic; label: string; question: stri
   { id: 'talk', label: 'Zor bir konuşma', question: 'Bu zor konuşmayı bugün yapayım mı?' },
   { id: 'meet', label: 'Buluşmak', question: 'Bugün buluşmaya gideyim mi?' },
   { id: 'travel', label: 'Yola çıkmak', question: 'Bugün yola çıkayım mı?' },
+  { id: 'move', label: 'Taşınmak', question: 'Bugün taşınayım mı?' },
 ];
 
 const POINTS: Record<DecisionTopic, TransitWindow['natalId'][]> = {
@@ -35,16 +38,18 @@ const POINTS: Record<DecisionTopic, TransitWindow['natalId'][]> = {
   talk: ['mercury', 'mars', 'moon'],
   meet: ['venus', 'asc', 'moon'],
   travel: ['mercury', 'jupiter', 'sun'],
+  move: ['moon', 'saturn', 'jupiter'],
   general: ['sun', 'moon', 'mercury'],
 };
 
 /** Subjects where a wrong or late detail costs most while Mercury moves backwards. */
-const MERCURY_TOPICS: DecisionTopic[] = ['message', 'sign', 'travel', 'talk'];
+const MERCURY_TOPICS: DecisionTopic[] = ['message', 'sign', 'travel', 'talk', 'move'];
 
 const TOPIC_WORDS: [DecisionTopic, RegExp][] = [
   ['sign', /imza|sözleşme|kontrat|evrak|tapu|noter|kira/],
   ['message', /mesaj|yazayım|yazsam|arayayım|arasam|aramalı|cevap ver|engel/],
-  ['travel', /yola|yolculuk|seyahat|tatil|uçak|bilet|taşın/],
+  ['move', /taşın|nakliye/],
+  ['travel', /yola|yolculuk|seyahat|tatil|uçak|bilet/],
   ['money', /para|harca|satın|alışveriş|alayım|alsam|borç|satayım|satsam|öde/],
   ['work', /(^|[^\p{L}])iş(e|i|im|ten|te|le|ler)?($|[^\p{L}])|başvur|mülakat|görüşme|patron|zam(?!an)|istifa|terfi|proje|sınav/u],
   ['meet', /buluş|randevu|görüş|davet|tanış|parti|dışarı/],
@@ -79,6 +84,12 @@ const NOT_FOR_A_CHART: [RegExp, string][] = [
     'Bu kadar büyük ve hukuki bir kararı tek bir güne bakarak veremeyiz. Önce bir avukata danış; bana o konuşma için uygun günü sorabilirsin.',
   ],
 ];
+
+/** Set when the words may be about hurting oneself, wherever in the app they are typed. */
+export function crisisNote(text: string): string | null {
+  const [words, note] = NOT_FOR_A_CHART[0];
+  return words.test(text.toLocaleLowerCase('tr-TR')) ? note : null;
+}
 
 export function redirectFor(question: string): string | null {
   const text = question.toLocaleLowerCase('tr-TR');
@@ -127,35 +138,43 @@ const directionOf = (w: TransitWindow) =>
 const hour = (ms: number) =>
   new Date(ms).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
 
-export function decide(
-  dossier: FortuneDossier,
-  topic: DecisionTopic,
-  now = new Date(),
-  isBigStep = false
-): DecisionResult {
+/** How far ahead days can be rated. "Önce bana sor" and the calendar share it, so they always agree. */
+export const RATED_DAYS = 31;
+
+interface RatedDay {
+  start: number;
+  end: number;
+  score: number;
+  isMercuryBack: boolean;
+  /** Contacts of the day, the most felt first; above zero helps. */
+  contacts: { w: TransitWindow; score: number }[];
+}
+
+const isMercuryBackAt = (ms: number) =>
+  signedArc(getPlanetLongitude('mercury', jdOf(ms + DAY_MS / 2)) - getPlanetLongitude('mercury', jdOf(ms - DAY_MS / 2))) < 0;
+
+/** Today from this moment on, then every following day from 8 in the morning. */
+function rateDays(dossier: FortuneDossier, topic: DecisionTopic, now: Date): RatedDay[] {
   const wanted = POINTS[topic];
   const points = getNatalPoints(dossier.westernChart, dossier.isTimeApproximate).filter((p) =>
     wanted.includes(p.id)
   );
   const from = new Date(now.getTime() - 3 * DAY_MS);
-  const to = new Date(now.getTime() + 15 * DAY_MS);
+  const to = new Date(now.getTime() + (RATED_DAYS + 2) * DAY_MS);
   const windows = [
     ...findTransitWindows(points, ['sun', 'mercury', 'venus', 'mars'], from, to, 0.25, 1.5),
     ...findTransitWindows(points, ['jupiter', 'saturn', 'uranus'], from, to, 1, 1),
     ...findTransitWindows(points, ['moon'], now, to, 1 / 24, 2),
   ];
-
-  const dayOf = (offset: number) => {
-    const start = new Date(now);
-    if (offset > 0) start.setHours(8, 0, 0, 0);
-    start.setDate(start.getDate() + offset);
-    const end = new Date(start);
-    end.setHours(23, 0, 0, 0);
-    return { start: start.getTime(), end: Math.max(end.getTime(), start.getTime() + 3600000) };
-  };
-  const during = (offset: number) => {
-    const { start, end } = dayOf(offset);
-    return windows
+  return Array.from({ length: RATED_DAYS }, (_, offset) => {
+    const first = new Date(now);
+    if (offset > 0) first.setHours(8, 0, 0, 0);
+    first.setDate(first.getDate() + offset);
+    const last = new Date(first);
+    last.setHours(23, 0, 0, 0);
+    const start = first.getTime();
+    const end = Math.max(last.getTime(), start + 3600000);
+    const contacts = windows
       .filter((w) => w.end.getTime() >= start && w.start.getTime() <= end)
       .map((w) => {
         const away = Math.abs(w.peak.getTime() - (start + end) / 2) / DAY_MS;
@@ -164,32 +183,46 @@ export function decide(
         return { w, score: directionOf(w) * weight };
       })
       .sort((a, b) => Math.abs(b.score) - Math.abs(a.score));
-  };
-  const total = (offset: number) => during(offset).reduce((n, x) => n + x.score, 0);
+    const isMercuryBack = MERCURY_TOPICS.includes(topic) && isMercuryBackAt(start);
+    return {
+      start,
+      end,
+      contacts,
+      isMercuryBack,
+      score: contacts.reduce((n, x) => n + x.score, 0) - (isMercuryBack ? 1.5 : 0),
+    };
+  });
+}
 
-  const isBackward =
-    MERCURY_TOPICS.includes(topic) &&
-    Boolean(dossier.todayTransits.find((p) => p.id === 'mercury')?.isRetrograde);
-  const today = during(0);
-  const score = total(0) - (isBackward ? 1.5 : 0);
-  const verdict: Verdict = score >= 1 && !isBigStep ? 'go' : score <= -1 ? 'wait' : 'careful';
+const verdictOf = (score: number): Verdict => (score >= 1 ? 'go' : score <= -1 ? 'wait' : 'careful');
 
-  const ranked = Array.from({ length: 13 }, (_, i) => ({ offset: i + 1, score: total(i + 1) })).sort(
-    (a, b) => b.score - a.score || a.offset - b.offset
+/** The kindest hours of a day, when the Moon helps for at least an hour. */
+function kindHours({ contacts, start, end }: RatedDay): string | undefined {
+  const moon = contacts.find(
+    ({ w }) =>
+      w.transitId === 'moon' && w.kind === 'soft' &&
+      Math.min(w.end.getTime(), end) - Math.max(w.start.getTime(), start) >= 3600000
   );
-  const best = ranked[0];
+  return moon && `${hour(Math.max(moon.w.start.getTime(), start))}–${hour(Math.min(moon.w.end.getTime(), end))}`;
+}
+
+export function decide(
+  dossier: FortuneDossier,
+  topic: DecisionTopic,
+  now = new Date(),
+  isBigStep = false
+): DecisionResult {
+  const days = rateDays(dossier, topic, now);
+  const { contacts: today, score, isMercuryBack: isBackward } = days[0];
+  const rated = verdictOf(score);
+  const verdict: Verdict = rated === 'go' && isBigStep ? 'careful' : rated;
+
+  const best = days.slice(1, 14).reduce((a, b) => (b.score > a.score ? b : a));
   let better: string | undefined;
   if (verdict !== 'go' && best.score >= 1 && best.score > score + 0.5) {
-    const { start, end } = dayOf(best.offset);
-    const moon = during(best.offset).find(
-      ({ w }) =>
-        w.transitId === 'moon' && w.kind === 'soft' &&
-        Math.min(w.end.getTime(), end) - Math.max(w.start.getTime(), start) >= 3600000
-    );
-    const day = new Date(start).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
-    better = moon
-      ? `${day}, ${hour(Math.max(moon.w.start.getTime(), start))}–${hour(Math.min(moon.w.end.getTime(), end))} arası`
-      : day;
+    const hours = kindHours(best);
+    const day = new Date(best.start).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+    better = hours ? `${day}, ${hours} arası` : day;
   }
 
   // Reasons that point the same way as the answer come first, so the two never seem to clash.
@@ -217,6 +250,80 @@ export function decide(
       ...(isBackward ? ['Merkür bugün gökyüzünde geri hareket ediyor'] : []),
     ],
   };
+}
+
+/** The same reasons, worded for a day that is still to come. */
+const DAY_REASON: Record<TransitWindow['natalId'], { good: string; bad: string }> = {
+  sun: { good: 'Ne istediğini net söyleyebilirsin.', bad: 'Kararını savunmak zorunda kalabilirsin.' },
+  moon: { good: 'İçin rahat olabilir, duygun seni zorlamaz.', bad: 'Kolay kırılabilirsin, küçük bir söz büyüyebilir.' },
+  mercury: { good: 'Söylediğin kolay anlaşılabilir.', bad: 'Söylediğin yanlış yere çekilebilir.' },
+  venus: { good: 'Karşındaki sana daha yumuşak davranabilir.', bad: 'Beklediğin karşılığı alamayabilirsin.' },
+  mars: { good: 'Başlayıp bitirecek gücü bulabilirsin.', bad: 'Sabrın kısalabilir, acele hata getirebilir.' },
+  jupiter: { good: 'Şartlar senin lehine esneyebilir.', bad: 'İşi olduğundan kolay görebilirsin.' },
+  saturn: { good: 'Attığın adım kalıcı olabilir.', bad: 'Bu adım göründüğünden ağır gelebilir.' },
+  asc: { good: 'İlk izlenimin işini kolaylaştırabilir.', bad: 'Tavrın yanlış okunabilir.' },
+  mc: { good: 'İş yerinde emeğin görülebilir.', bad: 'İşte üzerindeki baskı artabilir.' },
+};
+
+export interface CalendarDay {
+  date: Date;
+  verdict: Verdict;
+  score: number;
+  reasons: string[];
+  advice?: string;
+  /** Hours in which the Moon helps. */
+  hours?: string;
+  basis: string[];
+}
+
+/** Every day of the coming month for one subject. The first entry is today, from now on. */
+export function buildDayCalendar(dossier: FortuneDossier, topic: DecisionTopic, now = new Date()): CalendarDay[] {
+  return rateDays(dossier, topic, now).map((day) => {
+    const verdict = verdictOf(day.score);
+    const lean = verdict === 'go' ? 1 : verdict === 'wait' ? -1 : 0;
+    const seen = new Set<string>();
+    // What speaks for the rating comes first, then the strongest thing that speaks against it.
+    const top = [...day.contacts]
+      .sort((a, b) => Number(Math.sign(b.score) === lean) - Number(Math.sign(a.score) === lean))
+      .filter((x) => !seen.has(x.w.natalId) && seen.add(x.w.natalId))
+      .slice(0, 2);
+    return {
+      date: new Date(day.start),
+      verdict,
+      score: day.score,
+      reasons: [
+        ...top.map((x) => DAY_REASON[x.w.natalId][x.score > 0 ? 'good' : 'bad']),
+        ...(day.isMercuryBack ? ['Merkür geri gidiyor; yazıları ve saatleri iki kez kontrol et.'] : []),
+        ...(top.length === 0 && !day.isMercuryBack ? ['Bu konuya dokunan güçlü bir etki yok. Sana uyuyorsa yapabilirsin.'] : []),
+      ],
+      advice: top[0] && describeWindowAdvice(top[0].w),
+      hours: verdict === 'wait' ? undefined : kindHours(day),
+      basis: [
+        ...top.map((x) => describeWindowBasis(x.w)),
+        ...(day.isMercuryBack ? ['Merkür o gün gökyüzünde geri hareket ediyor'] : []),
+      ],
+    };
+  });
+}
+
+/** The days worth picking and the days worth avoiding, strongest first. */
+export function pickDays(days: CalendarDay[]): { best: CalendarDay[]; worst: CalendarDay[] } {
+  const ranked = [...days].sort((a, b) => b.score - a.score || a.date.getTime() - b.date.getTime());
+  return {
+    best: ranked.filter((d) => d.verdict === 'go').slice(0, 3),
+    worst: ranked.reverse().filter((d) => d.verdict === 'wait').slice(0, 3),
+  };
+}
+
+export function describeCalendarForAi(topicLabel: string, days: CalendarDay[]): string {
+  const { best, worst } = pickDays(days);
+  const line = (d: CalendarDay) =>
+    `- ${d.date.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${d.hours ? `, ${d.hours}` : ''}: ${d.reasons.join(' ')} [${d.basis.join('; ')}]`;
+  return [
+    `UYGUN GÜN TAKVİMİ (hesaplanmış, konu: ${topicLabel}). Yalnız bu günleri öner, başka gün uydurma:`,
+    `EN UYGUN GÜNLER:\n${best.map(line).join('\n') || '- Belirgin iyi gün yok'}`,
+    `ZOR GÜNLER:\n${worst.map(line).join('\n') || '- Belirgin zor gün yok'}`,
+  ].join('\n');
 }
 
 /** The answers of the day for every subject, so the reading of the day never says the opposite. */

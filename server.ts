@@ -10,7 +10,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 async function startServer() {
-  const app = createApiExpressApp();
+  const { openLocalDatabase } = await import('./server/localDatabase.ts');
+  // Kept in memory: links and notes made here are gone when it stops.
+  const app = createApiExpressApp(openLocalDatabase());
   const isProd = process.env.NODE_ENV === 'production' || process.argv.includes('--prod');
 
   if (!isProd) {

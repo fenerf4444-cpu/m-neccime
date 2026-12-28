@@ -1,8 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, X } from 'lucide-react';
-import { FortuneDossier } from '../types';
-import { ArchiveRecord, OWN_LABELS } from '../services/archiveMemoryService';
+import type { BirthInput, FortuneDossier } from '../types';
+import type { PredictionReminder } from '../services/predictionReminderService';
+import { ArchiveRecord, OWN_LABELS, isDream } from '../services/archiveMemoryService';
 import {
   LifeProfile,
   LifeQuestion,
@@ -18,7 +19,7 @@ import { strongestElement } from '../services/chartElement';
 import { type DailyOpening, OPENING_SCOPE } from '../services/dailyOpening';
 import { DailyPulse, linkCardToDay } from '../services/dailyPulseEngine';
 import { moonLight } from '../services/moonPhase';
-import { DecisionResult } from '../services/decisionEngine';
+import type { DecisionResult, DecisionTopic } from '../services/decisionEngine';
 import { LoggedPrediction, duePredictions } from '../services/predictionLogService';
 import { CardReading, DayReading, DecisionAnswer } from '../services/dayReadingService';
 import { playAstrolabeTick } from '../services/ambientAudioService';
@@ -26,6 +27,7 @@ import { hapticTick } from '../services/hapticService';
 import { AskAboutYou } from './AskAboutYou';
 import { AskFirst } from './AskFirst';
 import { ChartSigil } from './ChartSigil';
+import { DailyNotesCard } from './DailyNotesCard';
 import { DailyCardRitual, LocalNotice } from './DailyCardRitual';
 import { MoonDisc } from './MoonDisc';
 import { DAY_TONE, WeekSky, nightPhase } from './WeekSky';
@@ -67,10 +69,13 @@ export interface TodayViewProps {
   /** The person told something new since the reading was written. */
   isReadingOutdated: boolean;
   onRenewReading: () => void;
+  input: BirthInput;
+  reminders: PredictionReminder[];
   records: ArchiveRecord[];
   onForgetFact: (fact: string) => void;
   onAsk: (question: string) => void;
   onOpenChat: () => void;
+  onOpenDays: (topic: DecisionTopic) => void;
   onShare: (payload: ShareCardPayload) => void;
 }
 
@@ -132,10 +137,13 @@ export const TodayView: React.FC<TodayViewProps> = ({
   onSkipLife,
   isReadingOutdated,
   onRenewReading,
+  input,
+  reminders,
   records,
   onForgetFact,
   onAsk,
   onOpenChat,
+  onOpenDays,
   onShare,
 }) => {
   const still = useReducedMotion();
@@ -144,7 +152,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   const interest = useMemo(() => readInterests(records)[0], [records]);
   const answeredToday = countAnswersToday(life);
   const lifeQuestion = answeredToday < QUESTIONS_PER_DAY ? nextQuestion() : null;
-  const lastTalk = records.find((r) => !OWN_LABELS.includes(r.question));
+  const lastTalk = records.find((r) => !isDream(r) && !OWN_LABELS.includes(r.question));
   const day = pulse.week[dayIndex];
   const phase = nightPhase(day.date);
   const luck = useMemo(() => card && linkCardToDay(card, dossier).luck, [card, dossier]);
@@ -298,6 +306,8 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </Rise>
         )}
 
+        <DailyNotesCard input={input} reminders={reminders} isOffer />
+
         <Rise className="space-y-5">
           <div className="space-y-1">
             <Title>Önce bana sor</Title>
@@ -305,7 +315,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
               Bir şey yapmadan önce yaz, bugün uygun mu söyleyeyim.
             </p>
           </div>
-          <AskFirst key={dossier.personName} dossier={dossier} onExplain={onExplain} onAsk={onAsk} />
+          <AskFirst key={dossier.personName} dossier={dossier} onExplain={onExplain} onAsk={onAsk} onOpenDays={onOpenDays} />
         </Rise>
 
         <Rise className="space-y-6">

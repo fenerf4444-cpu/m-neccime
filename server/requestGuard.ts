@@ -14,7 +14,7 @@ export const AI_ROUTES = new Set([
   '/api/daily',
 ]);
 
-type RouteGroup = 'ai' | 'tts' | 'lookup';
+type RouteGroup = 'ai' | 'tts' | 'lookup' | 'link';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -29,6 +29,10 @@ const LIMITS: Record<RouteGroup, { windowMs: number; max: number }[]> = {
     { windowMs: HOUR, max: 120 },
   ],
   lookup: [{ windowMs: MINUTE, max: 120 }],
+  link: [
+    { windowMs: MINUTE, max: 30 },
+    { windowMs: HOUR, max: 300 },
+  ],
 };
 
 const MAX_TRACKED_CLIENTS = 5000;
@@ -65,6 +69,7 @@ export function takeRateLimitSlot(client: string, group: RouteGroup, now = Date.
 export function routeGroupFor(pathname: string): RouteGroup {
   if (pathname === '/api/tts') return 'tts';
   if (AI_ROUTES.has(pathname)) return 'ai';
+  if (/^\/api\/(invite|push)/.test(pathname)) return 'link';
   return 'lookup';
 }
 

@@ -6,6 +6,7 @@ import {
   buildProfileKey,
   listToldFacts,
   type ArchiveRecord,
+  isDream,
 } from './archiveMemoryService';
 import { readQuestion } from './localQuestionEngine';
 
@@ -296,7 +297,7 @@ export interface Interest {
 export function readInterests(records: ArchiveRecord[]): Interest[] {
   const found = new Map<string, Interest>();
   for (const r of records) {
-    if (OWN_LABELS.includes(r.question) || r.question.includes(ASK_AGAIN)) continue;
+    if (isDream(r) || OWN_LABELS.includes(r.question) || r.question.includes(ASK_AGAIN)) continue;
     const { topic } = readQuestion(r.question);
     if (!topic) continue;
     const known = found.get(topic.id);
@@ -410,7 +411,7 @@ export function describePersonForAi(
   const facts = listKnownFacts(profile, records).slice(0, 18);
   const interests = readInterests(records);
   const week = records.filter(
-    (r) => !OWN_LABELS.includes(r.question) && now - new Date(r.createdAt).getTime() < 7 * DAY_MS
+    (r) => !isDream(r) && !OWN_LABELS.includes(r.question) && now - new Date(r.createdAt).getTime() < 7 * DAY_MS
   );
   const passed = Object.keys(profile.skips).map((id) => BY_ID.get(id)?.text ?? id).slice(-6);
   const age = Math.floor(ageOf(input, now));

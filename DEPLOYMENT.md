@@ -22,6 +22,17 @@ ZIP paketi ve GitHub deposu içine **gerçek API anahtarı konulmaz**. Tarayıc�
 4. `main` dalına gelen her değişiklik kendiliğinden yayınlanır.
 5. Adresi Firebase Console'da **Authentication → Settings → Authorized domains** listesine ekle.
 
+### Veritabanı ve günlük bildirim
+İlişki davetleri ve günlük bildirimler Cloudflare D1'deki `muneccime` veritabanını kullanır (`wrangler.jsonc`, bağlantı adı `DB`). Bildirimleri `muneccime-bildirim` adlı ayrı bir Worker dakikada bir gönderir. İkisi de kuruludur; yalnız kodları değişirse elle yayınlanır:
+```bash
+npx wrangler d1 migrations apply muneccime --remote -c workers/bildirim/wrangler.jsonc   # migrations/ değişince
+npx wrangler deploy -c workers/bildirim/wrangler.jsonc                                    # server/push/ değişince
+```
+- Worker'ın `VAPID_PRIVATE_KEY` adlı gizli anahtarı yalnız Cloudflare'dadır. Yenilersen `src/config/site.ts` içindeki `VAPID_PUBLIC_KEY` de değişmeli ve herkes bildirimi yeniden açmalıdır.
+- Sunucu doğum bilgisi tutmaz: davetler telefonda şifrelenir, bildirimler için yalnız tarayıcı adresi ve gönderilecek cümleler saklanır.
+- Ücretsiz planda dakikada en çok 15 bildirim gider.
+- Vercel ve Netlify'da veritabanı yoktur; orada bu iki özellik kapalıdır.
+
 ## 2. Vercel Üzerinde Yayınlama
 1. Vercel panelinden **Add New Project** diyerek GitHub deponu seç.
 2. Proje ayarları `vercel.json` dosyasından otomatik alınır:

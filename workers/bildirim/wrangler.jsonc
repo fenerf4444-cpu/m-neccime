@@ -1,0 +1,18 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // Sends the daily notes. The Pages site cannot run on a timer, so this is a Worker of its own.
+  "name": "muneccime-bildirim",
+  "main": "index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "triggers": { "crons": ["* * * * *"] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "muneccime",
+      "database_id": "fb557ff6-05f0-4287-8571-b24833beb470",
+      "migrations_dir": "../../migrations"
+    }
+  ]
+}

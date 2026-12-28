@@ -3,5 +3,9 @@
   "name": "muneccime",
   "pages_build_output_dir": "./dist",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"]
+  "compatibility_flags": ["nodejs_compat"],
+  // Relationship invitations and daily notes. Tables: migrations/
+  "d1_databases": [
+    { "binding": "DB", "database_name": "muneccime", "database_id": "fb557ff6-05f0-4287-8571-b24833beb470" }
+  ]
 }

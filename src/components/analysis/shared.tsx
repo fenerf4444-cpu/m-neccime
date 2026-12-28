@@ -14,7 +14,7 @@ import type { AreaTheme, YearMonth } from '../../services/analysis/yearMap';
 import type { WorkspaceTabId } from '../BottomNavBar';
 import { FIELD } from '../ReadingParts';
 
-export type AnalysisModuleId = 'year' | 'relationship' | 'horary' | 'child' | 'time' | 'cycles';
+export type AnalysisModuleId = 'year' | 'relationship' | 'horary' | 'child' | 'time' | 'cycles' | 'days';
 
 export interface AnalysisActions {
   isThinking: boolean;
@@ -232,11 +232,11 @@ export const PlacePicker: React.FC<PlacePickerProps> = ({ label, value, onChange
   const settle = async () => {
     setOpen(false);
     const typed = query.trim();
-    if (typed === formatLocationDisplay(value)) return;
+    if (!typed || typed === formatLocationDisplay(value)) return;
     const parts = typed.replace(/\s*\([^)]*\)\s*$/, '').split(',').map((p) => p.trim()).filter(Boolean);
     const place = parts.length > 1 ? await resolveTypedLocation(value, parts[1], parts[0]) : await resolveTypedLocation(value, parts[0] ?? '');
     if (place) pick(place);
-    else setError(`Bu yeri bulamadım. Şimdilik ${formatLocationDisplay(value)} kullanılıyor. Listeden seç ya da “İlçe, şehir” yaz.`);
+    else setError(`Bu yeri bulamadım. ${value.city ? `Şimdilik ${formatLocationDisplay(value)} kullanılıyor. ` : ''}Listeden seç ya da “İlçe, şehir” yaz.`);
   };
 
   return (

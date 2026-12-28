@@ -52,6 +52,9 @@ const MAX_RECORDS_TOTAL = 240;
 export const FIRST_READING_LABEL = 'İlk Harita & Geçmiş Tespiti';
 export const DAY_READING_LABEL = 'Günün okuması';
 export const DAY_CARD_LABEL = 'Günün kartı';
+/** Topic of a record that holds a dream: the dream is the question, its reading the answer. */
+export const DREAM_LABEL = 'Rüya';
+export const isDream = (r: ArchiveRecord) => r.topicLabel === DREAM_LABEL;
 export const OWN_LABELS = [FIRST_READING_LABEL, DAY_READING_LABEL, DAY_CARD_LABEL];
 
 const stems = (text: string) =>
@@ -118,9 +121,15 @@ function loadAllArchiveRecords(): ArchiveRecord[] {
   }
 }
 
+/** Drops the oldest talks when there are too many. A diary is kept whole: only the person deletes a dream. */
+export function trimRecords(records: ArchiveRecord[], max = MAX_RECORDS_TOTAL): ArchiveRecord[] {
+  let room = max;
+  return records.filter((r) => isDream(r) || room-- > 0);
+}
+
 function saveAllArchiveRecords(records: ArchiveRecord[]): void {
   try {
-    localStorage.setItem(accountKey(ARCHIVE_KEY), JSON.stringify(records.slice(0, MAX_RECORDS_TOTAL)));
+    localStorage.setItem(accountKey(ARCHIVE_KEY), JSON.stringify(trimRecords(records)));
   } catch {
     // ignore storage quota errors gracefully
   }
@@ -147,8 +156,7 @@ export function mergeArchiveRecordsFromCloud(
     byId.set(r.id, cloudCopy ? { ...cloudCopy, learnedFacts: r.learnedFacts } : r);
   }
   const merged = Array.from(byId.values())
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, MAX_RECORDS_TOTAL);
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   saveAllArchiveRecords(merged);
   const key = buildProfileKey(activeInput);
   return merged.filter((r) => r.profileKey === key);
@@ -161,8 +169,10 @@ export function appendArchiveRecord(params: {
   oracleMsg: OracleMessage;
   tarotCards?: DrawnCardState[];
   learnedFacts?: string[];
+  /** The sky the record is about, when that is not today's. */
+  snapshot?: Partial<ArchiveLiveSnapshot>;
 }): ArchiveRecord[] {
-  const { birthInput, dossier, question, oracleMsg, tarotCards, learnedFacts } = params;
+  const { birthInput, dossier, question, oracleMsg, tarotCards, learnedFacts, snapshot } = params;
   if (oracleMsg.isError || !oracleMsg.text.trim()) {
     return loadArchiveForProfile(birthInput);
   }
@@ -218,10 +228,10 @@ export function appendArchiveRecord(params: {
         : undefined,
     tarotCardsSummary,
     learnedFacts: learnedFacts?.length ? learnedFacts : undefined,
-    liveSnapshot: buildLiveSnapshot(dossier),
+    liveSnapshot: { ...buildLiveSnapshot(dossier), ...snapshot },
   };
 
-  const updated = [newRecord, ...all].slice(0, MAX_RECORDS_TOTAL);
+  const updated = trimRecords([newRecord, ...all]);
   saveAllArchiveRecords(updated);
   return updated.filter((r) => r.profileKey === key);
 }
@@ -251,7 +261,7 @@ export function compareLiveStateWithArchive(
   void birthInput;
   const currentSnap = buildLiveSnapshot(dossier);
   const archivedQuestionsList = Array.from(
-    new Set(records.map((r) => r.question.trim()).filter((q) => q && !OWN_LABELS.includes(q)))
+    new Set(records.filter((r) => !isDream(r)).map((r) => r.question.trim()).filter((q) => q && !OWN_LABELS.includes(q)))
   );
   const archivedSuggestedRepliesList = Array.from(
     new Set(
@@ -273,7 +283,8 @@ export function compareLiveStateWithArchive(
     };
   }
 
-  const latest = records[0];
+  // A dream keeps the sky of its own night, which says nothing about the last visit.
+  const latest = records.find((r) => !isDream(r)) ?? records[0];
   const prevSnap = latest.liveSnapshot;
   const changes: string[] = [];
 
@@ -353,7 +364,7 @@ export function buildArchiveAiMemory(
     .slice(0, 8)
     .map(
       (r, idx) =>
-        `${idx + 1}. [${r.dateLabelTr}${r.topicLabel ? ` · ${r.topicLabel}` : ''}] Soru: "${r.question.slice(0, 110)}" -> Verilen Tespit: "${r.answer.slice(0, 240)}"${
+        `${idx + 1}. [${r.dateLabelTr}${r.topicLabel ? ` · ${r.topicLabel}` : ''}] ${isDream(r) ? 'Rüyası' : 'Soru'}: "${r.question.slice(0, 110)}" -> Verilen Tespit: "${r.answer.slice(0, 240)}"${
           r.predictionCue ? ` | Tahmin: "${r.predictionCue}"` : ''
         }`
     )
@@ -383,7 +394,7 @@ ${forbiddenQuestions || '- Yok'}`;
  * Reconstructs recent OracleMessage turns from archive so returning users immediately see their memory.
  */
 export function restoreMessagesFromArchive(records: ArchiveRecord[], limit = 6): OracleMessage[] {
-  const recentAsc = [...records].slice(0, limit).reverse();
+  const recentAsc = records.filter((r) => !isDream(r)).slice(0, limit).reverse();
   const msgs: OracleMessage[] = [];
   for (const rec of recentAsc) {
     if (rec.question && !OWN_LABELS.includes(rec.question)) {
