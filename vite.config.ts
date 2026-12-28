@@ -128,7 +128,7 @@ export default defineConfig(() => {
         workbox: {
           importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*', 'assets/sky-*'],
+          globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*', 'assets/sky-*-share-*'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
