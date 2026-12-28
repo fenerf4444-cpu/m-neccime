@@ -9,6 +9,7 @@ import iconAnalysisImg from '../assets/optimized/collage_oracle_muse.webp';
 import iconTimelineImg from '../assets/optimized/nav_icon_timeline.webp';
 import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
 import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
+import iconDreamImg from '../assets/optimized/nav_icon_dream.webp';
 import iconArchiveImg from '../assets/optimized/nav_icon_archive.webp';
 import { playAstrolabeTick } from '../services/ambientAudioService';
 import { hapticTick } from '../services/hapticService';
@@ -22,6 +23,7 @@ export type WorkspaceTabId =
   | 'timeline'
   | 'systems'
   | 'magazine'
+  | 'dreams'
   | 'archive'
   | 'reminders';
 
@@ -43,6 +45,7 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg, line: 'Bugün, bu hafta, bu yıl' },
   { id: 'systems', desktopLabel: '10 Sistem', mobileLabel: 'Sistem', imgSrc: iconSystemsImg, line: 'Hint, Çin, Maya, Osmanlı' },
   { id: 'magazine', desktopLabel: 'Ünlü İkizin', mobileLabel: 'Ünlü', imgSrc: iconCelebrityImg, line: 'Haritan kime benziyor?' },
+  { id: 'dreams', desktopLabel: 'Rüya Günlüğü', mobileLabel: 'Rüya', imgSrc: iconDreamImg, line: 'Yaz, ne anlattığını gör' },
   { id: 'archive', desktopLabel: 'Arşiv', mobileLabel: 'Arşiv', imgSrc: iconArchiveImg, line: 'Eski soruların, cevapların' },
 ];
 

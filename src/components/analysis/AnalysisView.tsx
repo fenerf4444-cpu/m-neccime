@@ -4,11 +4,13 @@ import { buildLifeCycles } from '../../services/analysis/lifeCycles';
 import { describeYearForAi, getYearMap, yearHighlights } from '../../services/analysis/yearMap';
 import { playAstrolabeTick } from '../../services/ambientAudioService';
 import { hapticTick } from '../../services/hapticService';
+import type { DecisionTopic } from '../../services/decisionEngine';
 import { formatDayTr } from '../../services/personalSignalEngine';
 import { ChartSigil } from '../ChartSigil';
 import { YearStrip } from './AnalysisCharts';
 import { ChildModule } from './ChildModule';
 import { CyclesModule } from './CyclesModule';
+import { DaysModule } from './DaysModule';
 import { HoraryModule } from './HoraryModule';
 import { ModuleArt } from './ModuleArt';
 import { PrintReport } from './PrintReport';
@@ -21,6 +23,7 @@ type View = 'overview' | AnalysisModuleId;
 
 const MODULES: { id: AnalysisModuleId; name: string; asks: string; line: string }[] = [
   { id: 'year', name: 'Yıl', asks: 'Önümdeki 12 ay nasıl?', line: 'Ay ay önemli tarihler ve öne çıkan konular.' },
+  { id: 'days', name: 'Uygun gün', asks: 'Bunu hangi gün yapsam?', line: 'İmza, taşınma, buluşma için önündeki ay.' },
   { id: 'relationship', name: 'İlişki', asks: 'Biz birbirimize nasıl geliyoruz?', line: 'İki harita, altı ayrı konu.' },
   { id: 'horary', name: 'Soru haritası', asks: 'Aklımdaki bu iş olur mu?', line: 'Sorduğun anın haritasıyla tek soruya yön.' },
   { id: 'cycles', name: 'Yaşam döngüleri', asks: 'Hangi dönemdeyim?', line: 'Çocukluktan ileri yaşa uzun dönemlerin.' },
@@ -31,10 +34,13 @@ const MODULES: { id: AnalysisModuleId; name: string; asks: string; line: string 
 interface AnalysisViewProps extends Omit<ModuleProps, 'actions'> {
   view: View;
   onView: (view: View) => void;
+  /** Subject of the day calendar. */
+  topic: DecisionTopic;
+  onTopic: (topic: DecisionTopic) => void;
   actions: Omit<AnalysisActions, 'onOpenModule'>;
 }
 
-export const AnalysisView: React.FC<AnalysisViewProps> = ({ view, onView, actions, ...person }) => {
+export const AnalysisView: React.FC<AnalysisViewProps> = ({ view, onView, topic, onTopic, actions, ...person }) => {
   const [printing, setPrinting] = useState(false);
   const topRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -79,6 +85,7 @@ export const AnalysisView: React.FC<AnalysisViewProps> = ({ view, onView, action
       <div className="px-5 sm:px-2">
         {view === 'overview' && <Overview {...props} />}
         {view === 'year' && <YearModule {...props} onPrint={() => setPrinting(true)} />}
+        {view === 'days' && <DaysModule {...props} topic={topic} onTopic={onTopic} />}
         {view === 'relationship' && <RelationshipModule {...props} />}
         {view === 'horary' && <HoraryModule {...props} />}
         {view === 'cycles' && <CyclesModule {...props} />}

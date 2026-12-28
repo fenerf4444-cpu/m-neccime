@@ -27,7 +27,6 @@ import {
 import { moveRecordsToCompletedName } from './services/nameChangeService';
 import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
-import { getDailyCosmicWeather } from './services/dailyTransits';
 import { buildReadingFocus } from './services/readingBriefEngine';
 import { QUESTION_NOTE } from './services/questionDeckEngine';
 import {
@@ -48,11 +47,13 @@ import {
   createReminderItem,
   getDueReminders,
   loadReminders,
-  maybeSendDailyCosmicAlert,
+  dueDatesOf,
   saveReminders,
 } from './services/predictionReminderService';
 import {
+  ArchiveLiveSnapshot,
   ArchiveRecord,
+  DREAM_LABEL,
   DAY_CARD_LABEL,
   DAY_READING_LABEL,
   FIRST_READING_LABEL,
@@ -67,6 +68,7 @@ import {
   mergeArchiveRecordsFromCloud,
   restoreMessagesFromArchive,
 } from './services/archiveMemoryService';
+import type { DreamNight } from './services/dreamService';
 import { findChartSurprises } from './services/chartSurpriseEngine';
 import { DailyCard, drawDailyCard, getDailyCard } from './services/dailyCardService';
 import { buildDailyPulse } from './services/dailyPulseEngine';
@@ -106,6 +108,8 @@ import {
   warmUpCloud,
   watchAccount,
 } from './services/cloudClient';
+import { refreshDailyNotes, turnOffDailyNotes } from './services/dailyNotes';
+import { parseInviteUrl, type InviteLink } from './services/inviteService';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
 import { SkyBackdrop } from './components/SkyBackdrop';
 import { Navbar } from './components/Navbar';
@@ -142,6 +146,7 @@ const importParlor = () => import('./components/OracleParlorView');
 void (opensDirectly ? importParlor() : importForm()).catch(() => undefined);
 
 const BirthRitualForm = lazy(() => importForm().then((m) => ({ default: m.BirthRitualForm })));
+const InviteView = lazy(() => import('./components/InviteView').then((m) => ({ default: m.InviteView })));
 const FortuneTellerStage = lazy(() =>
   import('./components/FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
 );
@@ -237,6 +242,8 @@ export const App: React.FC = () => {
     loadArchiveForProfile(loadSavedProfiles()[0]?.input || EMPTY_BIRTH_INPUT)
   );
   const [enneagramVersion, setEnneagramVersion] = useState<number>(0);
+  /** A relationship invitation that was opened from its link. */
+  const [invite, setInvite] = useState<InviteLink | null>(() => parseInviteUrl(window.location.href));
   const [shareCardPayload, setShareCardPayload] = useState<ShareCardPayload | null>(null);
 
   // Firebase Auth & Cloud Sync State
@@ -248,7 +255,6 @@ export const App: React.FC = () => {
   /** Changes with the date, so everything calculated from today's sky is calculated again. */
   const [skyDay, setSkyDay] = useState<string>(() => new Date().toDateString());
 
-  const dueNotifiedRef = useRef<boolean>(false);
   const lastPayloadRef = useRef<OracleCallPayload | null>(null);
   const syncedUidRef = useRef<string | null>(null);
   /** Goes up when the person using the app changes, so late answers for the last one are dropped. */
@@ -315,21 +321,27 @@ export const App: React.FC = () => {
     [birthInput, isTimeApprox, enneagramVersion, skyDay]
   );
 
+  // Notes are written two weeks ahead; opening the app writes the next two weeks.
   useEffect(() => {
-    if (!hasStartedReading || dueNotifiedRef.current) return;
-    dueNotifiedRef.current = true;
-    const weather = getDailyCosmicWeather(
-      birthInput.location.latitude,
-      birthInput.location.longitude,
-      birthInput.location.timezone,
-      birthInput.ayanamsa
-    );
-    maybeSendDailyCosmicAlert({
-      dueReminders,
-      moonPhaseName: dossier.liveSky.moonPhaseName,
-      activeRetroCount: weather.retrogradePlanets.length,
-    });
-  }, [hasStartedReading, dueReminders, dossier.liveSky.moonPhaseName, birthInput]);
+    if (!hasStartedReading) return;
+    refreshDailyNotes(birthInput, dueDatesOf(reminders)).catch((err) => console.error('Daily notes not renewed:', err));
+  }, [hasStartedReading, birthInput, reminders, skyDay]);
+
+  // The phone app hands over a link it was opened with; on the website only the part after # may change.
+  useEffect(() => {
+    const open = (url: string) => {
+      const link = parseInviteUrl(url);
+      if (link) setInvite(link);
+    };
+    const onOpenUrl = (e: Event) => open(String((e as CustomEvent).detail));
+    const onHash = () => open(window.location.href);
+    window.addEventListener('muneccime:open-url', onOpenUrl);
+    window.addEventListener('hashchange', onHash);
+    return () => {
+      window.removeEventListener('muneccime:open-url', onOpenUrl);
+      window.removeEventListener('hashchange', onHash);
+    };
+  }, []);
 
   const latestContextRef = useRef({
     birthInput,
@@ -380,7 +392,6 @@ export const App: React.FC = () => {
     setIsRevealing(false);
     lastPayloadRef.current = null;
     guestFormClearedRef.current = false;
-    dueNotifiedRef.current = false;
   }, []);
 
   /** Points storage at the given account's own area and shows its records. */
@@ -392,6 +403,8 @@ export const App: React.FC = () => {
       const guestChart = previous ? undefined : loadSavedProfiles()[0];
       setActiveAccount(uid);
       setPendingGuest(null);
+      // The next person on this phone must not get the last one's notes.
+      if (previous) void turnOffDailyNotes().catch(() => undefined);
       // Someone who signs in part-way keeps their reading; leaving an account clears it.
       if (previous) resetSession();
       const profiles = loadSavedProfiles();
@@ -908,16 +921,31 @@ export const App: React.FC = () => {
 
   /** Keeps an answer that did not come from the chat, so later talks can refer to it. */
   const rememberReading = useCallback(
-    (question: string, oracleMsg: OracleMessage, input: BirthInput, readingDossier: FortuneDossier) => {
-      const updated = appendArchiveRecord({ birthInput: input, dossier: readingDossier, question, oracleMsg });
+    (
+      question: string,
+      oracleMsg: OracleMessage,
+      input: BirthInput,
+      readingDossier: FortuneDossier,
+      snapshot?: Partial<ArchiveLiveSnapshot>
+    ): ArchiveRecord | undefined => {
+      const updated = appendArchiveRecord({ birthInput: input, dossier: readingDossier, question, oracleMsg, snapshot });
       setArchiveRecords(updated);
       const user = latestContextRef.current.cloudUser;
       if (user?.emailVerified && updated[0]) {
         void createCloudArchiveRecord(user.uid, updated[0]).catch(() => undefined);
       }
+      return updated[0];
     },
     []
   );
+
+  const removeArchiveRecord = useCallback((id: string) => {
+    setArchiveRecords(deleteArchiveRecord(id, latestContextRef.current.birthInput));
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified) {
+      void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
+    }
+  }, []);
 
   /** Asks for the reading of the day, once per person and day; later visits use the saved one. */
   const requestDayReading = useCallback(
@@ -1054,6 +1082,41 @@ export const App: React.FC = () => {
       );
     }
     return words;
+  };
+
+  /** Reads a dream and keeps it either way: a busy AI must not cost the person what they wrote. */
+  const tellDream = async (dream: string, night: DreamNight, replaces?: string) => {
+    const session = sessionRef.current;
+    const { loadDreamReading, joinDreamReading } = await import('./services/dreamService');
+    const reading = await loadDreamReading(
+      {
+        dossier,
+        input: birthInput,
+        pulse,
+        records: archiveRecords.filter((r) => r.id !== replaces),
+        accuracyCalibration: buildAccuracyAiCalibration(reminders),
+        log: predictionLog,
+      },
+      night,
+      dream
+    );
+    if (sessionRef.current !== session || latestContextRef.current.birthInput !== birthInput) return { reading };
+    if (replaces && reading.isLocal) return { reading, id: replaces };
+    if (replaces) removeArchiveRecord(replaces);
+    const kept = rememberReading(
+      dream,
+      {
+        id: `dream_${Date.now()}`,
+        sender: 'oracle',
+        text: joinDreamReading(reading),
+        horizon: 'past',
+        activeFocus: { aspectLabel: DREAM_LABEL },
+      },
+      birthInput,
+      dossier,
+      { isoDate: night.isoDate, moonPhaseName: night.phaseName, topTransitKeys: [] }
+    );
+    return { reading, id: kept?.id };
   };
 
   const startWelcomeReading = useCallback(
@@ -1258,6 +1321,13 @@ export const App: React.FC = () => {
   const accent = useMemo(() => accentForChart(dossier), [dossier]);
   const endReveal = useCallback(() => setIsRevealing(false), []);
 
+  const closeInvite = () => {
+    // The key must not stay in the address bar or the history.
+    window.history.replaceState(null, '', '/');
+    setInvite(null);
+    window.scrollTo(0, 0);
+  };
+
   const showingWorkspace = hasStartedReading && !isEditingBirth;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
@@ -1303,7 +1373,22 @@ export const App: React.FC = () => {
               : 'px-3 sm:px-6 lg:px-8 py-3 sm:py-6'
           }`}
         >
-          {!showingWorkspace ? (
+          {invite ? (
+            <Suspense fallback={null}>
+              <InviteView
+                key={invite.id}
+                link={invite}
+                own={hasBirthData(birthInput) && hasStartedReading ? birthInput : null}
+                noPlace={EMPTY_BIRTH_INPUT.location}
+                onClose={closeInvite}
+                onStart={(input) => {
+                  setBirthInput(input);
+                  setIsTimeApprox(Boolean(input.timeUnknown));
+                  closeInvite();
+                }}
+              />
+            </Suspense>
+          ) : !showingWorkspace ? (
             <div className="space-y-4 sm:space-y-6 px-3 sm:px-0 py-3 sm:py-0">
               {!hasStartedReading && (
                 <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pb-2.5 border-b border-[#D4AF37]/16 text-xs text-[#9AA2A5]">
@@ -1437,13 +1522,8 @@ export const App: React.FC = () => {
                 reminders={reminders}
                 dueReminders={dueReminders}
                 archiveRecords={archiveRecords}
-                onDeleteArchiveRecord={(id) => {
-                  setArchiveRecords(deleteArchiveRecord(id, birthInput));
-                  const user = latestContextRef.current.cloudUser;
-                  if (user?.emailVerified) {
-                    void deleteCloudArchiveRecord(user.uid, id).catch(() => undefined);
-                  }
-                }}
+                onDeleteArchiveRecord={removeArchiveRecord}
+                onTellDream={tellDream}
                 onClearArchive={() => {
                   const toDelete = archiveRecords.map((r) => r.id);
                   setArchiveRecords(clearArchiveForProfile(birthInput));
@@ -1497,7 +1577,7 @@ export const App: React.FC = () => {
         />
 
         {/* Persistent Mobile Bottom Navigation Bar — stays visible even inside Settings! */}
-        {hasStartedReading && (
+        {hasStartedReading && !invite && (
           <BottomNavBar
             activeTab={activeTab}
             isEditingBirth={isEditingBirth}

@@ -7,12 +7,11 @@ import {
   computeDueDateIso,
   formatIsoDateTr,
   getTodayIsoDate,
-  isNotificationSupported,
-  requestReminderNotifications,
 } from '../services/predictionReminderService';
+import type { BirthInput } from '../types';
+import { DailyNotesCard } from './DailyNotesCard';
 import { playOrbChime } from '../services/ambientAudioService';
 import {
-  BellRing,
   CheckCircle2,
   XCircle,
   MinusCircle,
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react';
 
 interface RemindersViewProps {
+  input: BirthInput;
   reminders: PredictionReminder[];
   isThinking: boolean;
   onAddReminder: (params: {
@@ -42,6 +42,7 @@ interface RemindersViewProps {
 }
 
 export const RemindersView: React.FC<RemindersViewProps> = ({
+  input,
   reminders,
   isThinking,
   onAddReminder,
@@ -55,10 +56,6 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const [dueDateInput, setDueDateInput] = useState(() => computeDueDateIso(7));
   const [domainInput, setDomainInput] = useState<PredictionDomain>('career');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [notifStatus, setNotifStatus] = useState<string>(() => {
-    if (!isNotificationSupported()) return 'unsupported';
-    return Notification.permission;
-  });
 
   const stats = useMemo(() => computeAccuracyStats(reminders), [reminders]);
 
@@ -66,11 +63,6 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const dueNow = reminders.filter((r) => r.status === 'pending' && r.dueDate <= todayIso);
   const upcoming = reminders.filter((r) => r.status === 'pending' && r.dueDate > todayIso);
   const resolved = reminders.filter((r) => r.status !== 'pending');
-
-  const handleEnableNotifications = async () => {
-    const perm = await requestReminderNotifications();
-    setNotifStatus(perm);
-  };
 
   const handleAddCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,21 +99,6 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
               Verdiğin her geri bildirim yapay zekâyı senin hayatına göre keskinleştirir
             </p>
           </div>
-
-          {notifStatus !== 'unsupported' && (
-            <button
-              type="button"
-              onClick={handleEnableNotifications}
-              className={`h-11 px-3 rounded-lg text-[13px] font-semibold flex items-center gap-1.5 border cursor-pointer shrink-0 ${
-                notifStatus === 'granted'
-                  ? 'bg-[#1F8A82]/22 text-[#7FD6CB] border-[#2AA39A]/50'
-                  : 'bg-[#0C161D] text-[#F2D680] border-[#D4AF37]/30'
-              }`}
-            >
-              <BellRing className="w-3.5 h-3.5" />
-              <span>{notifStatus === 'granted' ? 'Uyarı Açık' : 'Uyarıları Aç'}</span>
-            </button>
-          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[#9AA2A5]">
@@ -144,6 +121,8 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       </div>
 
       <div className="p-3.5 sm:p-6 space-y-5">
+        <DailyNotesCard input={input} reminders={reminders} />
+
         {/* Accuracy Scorecard */}
         {stats.totalResolved > 0 && (
           <section className="glass-card rounded-2xl p-4 border-[#D4AF37]/35 bg-gradient-to-br from-[#D4AF37]/10 via-transparent to-[#1F8A82]/10 space-y-3.5">

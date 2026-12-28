@@ -1,5 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
-import { buildDateGuard } from './dateGuard';
+import type { Database } from './database.ts';
+import { LINK_ROUTES, handleLinks } from './linkApi.ts';
+import { buildDateGuard } from './dateGuard.ts';
 import {
   AI_ROUTES,
   asRecord,
@@ -143,6 +145,18 @@ GÖREV: Kişi bir işe girişmeden önce sana danışıyor. "HESAPLANAN KARAR" h
 - "answer": 2 cümle, en çok 35 kelime. Kararın nedenini SORU'daki işe ve bu kişinin karakterine bağla. Soruda geçen ayrıntıyı kullan. Kendisi anlatmadıysa kim ya da ne olduğunu bilmediğini unutma. Karşısındakinin ne düşündüğünü ya da sonucun kesin iyi olacağını söyleme; "-malısın" yerine "-ebilirsin" de.
 - "how": tek cümle, en çok 20 kelime. Karar "Yap" ise nasıl yapacağını, "Bugün yapma" ise beklerken ne yapacağını söyle.
 Soru sağlık, hukuk, kumar, yatırım, şiddet ya da kendine zarar vermekle ilgiliyse karar verme; "answer" alanında bunu haritanın söyleyemeyeceğini ve kime danışması gerektiğini yaz.`;
+
+const DREAM_SYSTEM_INSTRUCTION = `${READER_RULES}
+
+GÖREV: Kişi gördüğü rüyayı anlattı. Rüyayı onun kendi hayatı ve o gecenin göğüyle birlikte oku.
+- Yalnız anlattığı sahneleri kullan. Rüyaya sahne, kişi ya da ayrıntı ekleme.
+- Rüya tabiri sözlüğü gibi "yılan düşmandır" deme. Sembolün anlamı, onun bu sahnede ne hissettiği ve hayatında neye benzediğidir. Bunu "olabilir" diliyle söyle.
+- Rüyadan gelecek haberi çıkarma. Ölüm, hastalık, kaza, aldatılma ya da hamilelik için "olacak" anlamı verme. Korkutucu bir rüyayı sakin anlat.
+- "O GECENİN GÖĞÜ" hesaplanmış veridir. Ondan yalnız bir şey seç ve rüyadaki duyguya bağla; gezegen adını en çok bir kez an.
+- "reading": 2 ya da 3 kısa cümle, en çok 45 kelime. En dikkat çeken sahneyle başla.
+- "link": en çok 2 kısa cümle, en çok 30 kelime. Uyanık hayatta neye benziyor olabilir. "RÜYALARINDA TEKRAR EDENLER" varsa tekrar eden konuyu ve kaç kez olduğunu söyle.
+- "question": bugün kendine soracağı tek kısa soru.
+Rüyada kendine zarar vermek geçiyorsa yorumlama; "reading" alanında güvendiği biriyle konuşmasını, tehlikedeyse 112'yi aramasını söyle.`;
 
 const MIRROR_SYSTEM_INSTRUCTION = `${READER_RULES}
 
@@ -1294,11 +1308,11 @@ function parseOracleBody(raw: unknown): OracleRequestBody {
 }
 
 interface DailyRequestBody {
-  mode: 'day' | 'card' | 'decide';
+  mode: 'day' | 'card' | 'decide' | 'dream';
   isFirstVisit: boolean;
   dossierText: string;
   pulseText: string;
-  /** The rare trait shown on screen, the drawn card with its links to the chart, or the decision asked about. */
+  /** The rare trait shown on screen, the drawn card with its links to the chart, the decision asked about, or the dream told. */
   subject: string;
   archiveMemory?: string;
   accuracyCalibration?: string;
@@ -1308,7 +1322,7 @@ export function parseDailyBody(raw: unknown): DailyRequestBody {
   const b = asRecord(raw);
   const { dossierText, archiveMemory, accuracyCalibration } = parseSharedContext(b);
   return {
-    mode: b.mode === 'card' || b.mode === 'decide' ? b.mode : 'day',
+    mode: b.mode === 'card' || b.mode === 'decide' || b.mode === 'dream' ? b.mode : 'day',
     isFirstVisit: b.isFirstVisit === true,
     dossierText,
     archiveMemory,
@@ -1322,15 +1336,17 @@ const DAILY_FIELDS = {
   day: ['opening', 'b1', 'b2', 'b3', 'h1', 'h2', 'h3', 'open', 'careful', 'nameLine', 'question'],
   card: ['reading', 'doToday', 'avoid', 'sign'],
   decide: ['answer', 'how'],
+  dream: ['reading', 'link', 'question'],
 } as const;
 
 const DAILY_INSTRUCTIONS = {
   day: DAY_SYSTEM_INSTRUCTION,
   card: CARD_SYSTEM_INSTRUCTION,
   decide: DECIDE_SYSTEM_INSTRUCTION,
+  dream: DREAM_SYSTEM_INSTRUCTION,
 } as const;
 
-/** The short reading of the day or of its card, once per person and day, and "Önce bana sor". */
+/** The short reading of the day or of its card, once per person and day, the answers of "Önce bana sor" and dreams. */
 export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerResult> {
   const ai = createGeminiClient();
   if (!ai) return aiUnavailable();
@@ -1349,7 +1365,9 @@ export async function handleDaily(body: DailyRequestBody): Promise<ApiHandlerRes
       ? `GÖREV:\n${body.isFirstVisit ? 'Bu onun ilk ziyareti.' : 'Daha önce geldi; arşivi kullan.'}`
       : body.mode === 'card'
         ? 'GÖREV:\nÇekilen kartı oku.'
-        : 'GÖREV:\nHesaplanan kararı bu kişiye anlat.',
+        : body.mode === 'dream'
+          ? 'GÖREV:\nAnlatılan rüyayı oku.'
+          : 'GÖREV:\nHesaplanan kararı bu kişiye anlat.',
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -1397,6 +1415,8 @@ interface ApiCall {
   trustedAddress?: string;
   socketAddress?: string;
   readBody: () => Promise<unknown>;
+  /** Missing on hosts without a database; invitations and daily notes are off there. */
+  db?: Database;
 }
 
 /** Single router shared by Express (local / Vercel) and Netlify Functions. */
@@ -1407,7 +1427,9 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
     return { status: 200, json: { ok: true, aiConfigured: Boolean(readApiKey()) } };
   }
 
+  const isLink = LINK_ROUTES.test(pathname) && ['GET', 'POST', 'DELETE'].includes(method);
   const isKnownRoute =
+    isLink ||
     (method === 'POST' &&
       POST_ROUTES.has(pathname)) ||
     (method === 'GET' &&
@@ -1416,7 +1438,7 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
     return { status: 404, json: { error: 'API uç noktası bulunamadı.' } };
   }
 
-  if (method === 'POST' && isCrossSite(call.getHeader)) {
+  if (method !== 'GET' && isCrossSite(call.getHeader)) {
     return { status: 403, json: { error: 'Bu istek yalnızca uygulamanın içinden yapılabilir.' } };
   }
 
@@ -1433,6 +1455,8 @@ async function dispatchApi(call: ApiCall): Promise<ApiHandlerResult> {
       json: { code: 'RATE_LIMITED', error: `Çok hızlı soruyorsun. ${waitLabel} sonra tekrar dene.` },
     };
   }
+
+  if (isLink) return handleLinks(call.db, method, pathname, method === 'GET' ? null : await call.readBody());
 
   if (method === 'GET') {
     if (pathname === '/api/geocode') {
@@ -1835,7 +1859,8 @@ function normalizeApiPath(rawPathname: string): string {
  */
 export async function handleWebApiRequest(
   req: Request,
-  clientAddress?: string
+  clientAddress?: string,
+  db?: Database
 ): Promise<Response> {
   const url = new URL(req.url);
   return toWebResponse(
@@ -1845,6 +1870,7 @@ export async function handleWebApiRequest(
       query: url.searchParams,
       getHeader: (name) => req.headers.get(name),
       trustedAddress: clientAddress,
+      db,
       readBody: async () => {
         const text = await req.text();
         if (text.length > MAX_BODY_BYTES) throw new SyntaxError('Request body too large');

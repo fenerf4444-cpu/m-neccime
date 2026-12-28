@@ -49,6 +49,7 @@ const AnalysisView = lazy(() =>
 const AnalysisLink = lazy(() =>
   import('./analysis/AnalysisLink').then((m) => ({ default: m.AnalysisLink }))
 );
+const DreamView = lazy(() => import('./DreamView').then((m) => ({ default: m.DreamView })));
 const SystemsHubView = lazy(() =>
   import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView }))
 );
@@ -89,6 +90,7 @@ import {
   computeDueDateIso,
 } from '../services/predictionReminderService';
 import { ShareCardPayload } from '../services/shareCardGenerator';
+import type { DecisionTopic } from '../services/decisionEngine';
 import type { AnalysisModuleId } from './analysis/shared';
 import { ArchiveRecord } from '../services/archiveMemoryService';
 import { NOTABLE_PROFILES, NotableProfileEntry } from '../data/notables';
@@ -118,7 +120,7 @@ import {
 interface OracleParlorViewProps {
   todayProps: Omit<
     TodayViewProps,
-    'dossier' | 'records' | 'onAsk' | 'onOpenChat' | 'onShare' | 'nextQuestion' | 'onAnswerLife' | 'onSkipLife'
+    'dossier' | 'input' | 'reminders' | 'records' | 'onAsk' | 'onOpenChat' | 'onOpenDays' | 'onShare' | 'nextQuestion' | 'onAnswerLife' | 'onSkipLife'
   >;
   /** What to ask the person next, given what they just asked about. */
   nextQuestion: (about?: string) => LifeQuestion | null;
@@ -175,6 +177,7 @@ interface OracleParlorViewProps {
   /** Saved people, offered as the second chart of a relationship analysis. */
   people: SavedBirthProfile[];
   onRememberReading: (question: string, answer: string, basis: string) => void;
+  onTellDream: React.ComponentProps<typeof DreamView>['onTell'];
 }
 
 const YEAR_DOOR_PLAIN: Record<number, string> = {
@@ -230,10 +233,13 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onEditBirth,
   people,
   onRememberReading,
+  onTellDream,
 }) => {
   const [analysisView, setAnalysisView] = useState<'overview' | AnalysisModuleId>('overview');
-  const openAnalysis = (module: AnalysisModuleId) => {
+  const [dayTopic, setDayTopic] = useState<DecisionTopic>('sign');
+  const openAnalysis = (module: AnalysisModuleId, topic?: DecisionTopic) => {
     hapticTick();
+    if (topic) setDayTopic(topic);
     setAnalysisView(module);
     onChangeTab('analysis');
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -797,12 +803,15 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           onAnswerLife={onAnswerLife}
           onSkipLife={onSkipLife}
           dossier={dossier}
+          input={birthInput}
+          reminders={reminders}
           records={archiveRecords}
           onAsk={(question) => {
             onChangeTab('chat');
             onSendPrompt(question);
           }}
           onOpenChat={() => onChangeTab('chat')}
+          onOpenDays={(topic) => openAnalysis('days', topic)}
           onShare={(payload) => onShareCard?.(payload)}
         />
       )}
@@ -857,6 +866,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             people={people}
             view={analysisView}
             onView={setAnalysisView}
+            topic={dayTopic}
+            onTopic={setDayTopic}
             actions={{
               isThinking,
               onAsk: (question, facts, askHorizon) => {
@@ -914,6 +925,23 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
         </Suspense>
       )}
 
+      {activeTab === 'dreams' && (
+        <Suspense fallback={<TabLoadingFallback />}>
+          <DreamView
+            key={`${birthInput.name}|${birthInput.birthDate}`}
+            dossier={dossier}
+            records={archiveRecords}
+            isThinking={isThinking}
+            onTell={onTellDream}
+            onDelete={onDeleteArchiveRecord}
+            onAsk={(question, facts) => {
+              onChangeTab('chat');
+              onSendPrompt(question, 'overview', undefined, undefined, facts);
+            }}
+          />
+        </Suspense>
+      )}
+
       {/* TAB 6 (LAST): Arşiv */}
       {activeTab === 'archive' && (
         <Suspense fallback={<TabLoadingFallback />}>
@@ -946,6 +974,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       {activeTab === 'reminders' && (
         <Suspense fallback={<TabLoadingFallback />}>
           <RemindersView
+            input={birthInput}
             reminders={reminders}
             isThinking={isThinking}
             onAddReminder={(params) => onAddReminder(params)}
@@ -959,7 +988,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
           />
         </Suspense>
       )}
-      {activeTab !== 'chat' && activeTab !== 'analysis' && (
+      {activeTab !== 'chat' && activeTab !== 'analysis' && activeTab !== 'dreams' && (
         <Suspense fallback={null}>
           <AnalysisLink tab={activeTab} input={birthInput} dossier={dossier} onOpen={openAnalysis} />
         </Suspense>

@@ -113,7 +113,7 @@ export function pickSurpriseIndex(count: number, records: ArchiveRecord[], now =
   return Math.max(0, days) % count;
 }
 
-const sharedBody = ({ dossier, input, pulse, records, accuracyCalibration, log }: ReadingContext) => ({
+export const sharedReadingBody = ({ dossier, input, pulse, records, accuracyCalibration, log }: ReadingContext) => ({
   dossierText: dossier.promptDossierText,
   pulseText: `${describePulseForAi(pulse)}\n${describeDecisionsForAi(dossier)}`,
   archiveMemory: buildPersonAiMemory(dossier, records, input),
@@ -171,7 +171,7 @@ export async function loadDayReading(
       subject: `HARİTASINDAKİ NADİR DURUM:\n- Ekranda yazan cümle: "${surprise.headline}"\n- Veri: ${surprise.basis}${
         surprise.percent === undefined ? '' : `\n- Sıklığı: ${describeRarity(surprise.percent)}`
       }`,
-      ...sharedBody(context),
+      ...sharedReadingBody(context),
     });
     const reading = {
       ...fitAnswer(answer, local, describePulseForAi(pulse)),
@@ -199,7 +199,7 @@ export async function explainDecision(
     return await postJson<DecisionAnswer>('/api/daily', {
       mode: 'decide',
       subject: describeDecisionForAi(question, result),
-      ...sharedBody(context),
+      ...sharedReadingBody(context),
     });
   } catch {
     return null;
@@ -226,7 +226,7 @@ export async function loadCardReading(context: ReadingContext, drawn: DailyCard)
       ]
         .filter(Boolean)
         .join('\n'),
-      ...sharedBody(context),
+      ...sharedReadingBody(context),
     });
     saveReading('card', input, reading);
     return reading;
