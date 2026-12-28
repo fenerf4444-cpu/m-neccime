@@ -199,3 +199,5 @@ if (failures.length > 0) {
   console.error(`Failed: ${failures.join(', ')}`);
   process.exit(1);
 }
+// The open connection to the phone would keep the script alive.
+process.exit(0);
