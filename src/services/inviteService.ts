@@ -139,9 +139,9 @@ function readPerson(raw: Record<string, unknown> | null): BirthInput | null {
   };
 }
 
-function readAll(): SentInvite[] {
+function readAll(storage = accountKey(INVITES_KEY)): SentInvite[] {
   try {
-    const parsed = JSON.parse(localStorage.getItem(accountKey(INVITES_KEY)) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(storage) || '[]');
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -206,9 +206,15 @@ export async function deleteInvite({ id, owner }: SentInvite): Promise<void> {
   writeAll(readAll().filter((i) => i.id !== id));
 }
 
-/** For someone who deletes all their data. */
-export async function deleteAllInvites(): Promise<void> {
-  await Promise.all(readAll().map(deleteInvite));
+/**
+ * For someone who deletes their data: the invitations of the open account, or of everyone on this
+ * device. Offline ones are left to run out; without the key kept here nobody can read them.
+ */
+export async function deleteAllInvites(ofEveryone = false): Promise<void> {
+  const invites = ofEveryone
+    ? Object.keys(localStorage).filter((key) => key.startsWith(INVITES_KEY)).flatMap((key) => readAll(key))
+    : readAll();
+  await Promise.allSettled(invites.map(deleteInvite));
 }
 
 export async function openInvite({ id, key }: InviteLink): Promise<{ from: BirthInput; answered: boolean }> {

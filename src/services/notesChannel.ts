@@ -1,6 +1,8 @@
 import { VAPID_PUBLIC_KEY } from '../config/site';
 import type { DailyNote } from './dailyNotes';
 import { callLinkApi } from './linkClient';
+import { nativeNotes } from './nativeNotes';
+import { isNativeApp } from './platform';
 
 /** How the daily notes reach the phone. The website uses web push; the phone app plans them itself. */
 
@@ -63,4 +65,4 @@ const webPush: NotesChannel = {
   },
 };
 
-export const pickChannel = (): NotesChannel => webPush;
+export const pickChannel = (): NotesChannel => (isNativeApp() ? nativeNotes : webPush);

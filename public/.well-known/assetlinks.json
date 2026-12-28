@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.pages.muneccime",
+      "sha256_cert_fingerprints": [
+        "B1:53:74:BF:81:D0:67:10:2F:3B:67:29:54:9F:D1:92:0C:42:DD:76:CC:0D:D9:CC:4F:FB:8C:CD:35:59:AF:7D"
+      ]
+    }
+  }
+]

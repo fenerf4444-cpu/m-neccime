@@ -1,3 +1,5 @@
+import { apiUrl } from './platform';
+
 // High-quality AI Voice Synthesis service (Gemini 3.8 Flash Lite TTS) with clean browser fallback
 
 export type AiVoicePersonaId = 'Kore' | 'Zephyr' | 'Charon';
@@ -118,7 +120,7 @@ export async function speakTurkish(
   activeAbortController = controller;
 
   try {
-    const resp = await fetch('/api/tts', {
+    const resp = await fetch(apiUrl('/api/tts'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

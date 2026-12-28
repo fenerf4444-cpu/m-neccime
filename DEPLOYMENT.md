@@ -70,3 +70,12 @@ npm start
 - `npm test` hesap motorunu (Swiss Ephemeris referansı), saat dilimlerini ve API korumalarını dener; `npm run lint` tip denetimidir.
 - Yayındaki sitede `/api/health` adresi `aiConfigured: true` dönüyorsa Gemini anahtarı tanımlıdır.
 - API istek sınırı (`server/requestGuard.ts`) sunucu belleğinde tutulur; sunucusuz ortamlarda her örnek için ayrı sayılır. Kesin üst sınır için Google Cloud'da Gemini kotası da tanımla.
+
+## 6. Android Uygulaması
+- `npm run build:android` web dosyalarını `dist-android` içine derler ve `android/` projesine kopyalar (Node 24 gerekir). Site derlemesi (`npm run build`) bundan etkilenmez.
+- Mağaza dosyası: `cd android && ./gradlew :app:bundleRelease`. GitHub'daki **Android** iş akışı aynı dosyayı imzasız üretir ve uygulamayı sanal telefonlarda dener.
+- İmzalama: `jarsigner -keystore muneccime-yukleme.jks app-release.aab muneccime`. Anahtar ve şifre depoya **konulmaz**.
+- Her yüklemede `android/app/build.gradle` içindeki `versionCode` bir artırılır.
+- Davet linklerinin uygulamada açılması için Play Console > Uygulama imzalama sayfasındaki SHA-256 değeri `public/.well-known/assetlinks.json` dosyasına eklenir.
+- Google girişi için aynı sayfadaki SHA-1 değeri Google Cloud'da Android türünde bir OAuth istemcisine (paket adı `dev.pages.muneccime`) yazılır.
+- "Bildir" düğmesinin kayıtları D1 veritabanındaki (bağlantı adı `DB`) `ai_reports` tablosundadır.

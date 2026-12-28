@@ -10,6 +10,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -404,5 +405,29 @@ export async function deleteCloudReminder(userId: string, reminderId: string): P
     await deleteDoc(doc(db, 'users', userId, 'reminders', safeId));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+const DELETE_BATCH = 200;
+
+/** Deletes everything the account has in the cloud. Safe to repeat after an interruption. */
+export async function deleteAllCloudRecords(userId: string): Promise<void> {
+  const userPath = `users/${userId}`;
+  try {
+    for (const name of ['profiles', 'archive', 'reminders']) {
+      for (;;) {
+        const page = await getDocs(
+          query(collection(db, `${userPath}/${name}`), where('ownerId', '==', userId), limit(DELETE_BATCH))
+        );
+        if (page.empty) break;
+        const batch = writeBatch(db);
+        page.docs.forEach((d) => batch.delete(d.ref));
+        await batch.commit();
+        if (page.size < DELETE_BATCH) break;
+      }
+    }
+    await deleteDoc(doc(db, 'users', userId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, userPath);
   }
 }

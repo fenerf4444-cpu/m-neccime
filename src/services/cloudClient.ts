@@ -1,5 +1,6 @@
 import type { User } from 'firebase/auth';
 import type * as Sync from './cloudSyncService';
+import { forgetGoogleAccount, getGoogleIdToken, isNativeApp } from './platform';
 
 /**
  * The account and cloud code is large and most visits never need it, so it is fetched apart from
@@ -8,7 +9,7 @@ import type * as Sync from './cloudSyncService';
 const loadSync = () => import('./cloudSyncService');
 const loadAuth = async () => {
   const [sdk, lib] = await Promise.all([import('firebase/auth'), import('../lib/firebase')]);
-  return { ...sdk, auth: lib.auth, provider: lib.googleProvider };
+  return { ...sdk, auth: lib.auth, provider: lib.googleProvider, googleServerClientId: lib.googleServerClientId };
 };
 
 /** Browsers only open the sign-in window right after a tap, so the code should already be there. */
@@ -31,14 +32,42 @@ export function watchAccount(onChange: (user: User | null) => void): () => void 
   };
 }
 
+async function getNativeCredential() {
+  const { GoogleAuthProvider, googleServerClientId } = await loadAuth();
+  return GoogleAuthProvider.credential(await getGoogleIdToken(googleServerClientId));
+}
+
 export async function signInWithGoogle(): Promise<void> {
-  const { signInWithPopup, auth, provider } = await loadAuth();
-  await signInWithPopup(auth, provider);
+  const { signInWithCredential, signInWithPopup, auth, provider } = await loadAuth();
+  if (isNativeApp()) await signInWithCredential(auth, await getNativeCredential());
+  else await signInWithPopup(auth, provider);
 }
 
 export async function signOutOfCloud(): Promise<void> {
   const { signOut, auth } = await loadAuth();
   await signOut(auth);
+  if (isNativeApp()) await forgetGoogleAccount().catch(() => undefined);
+}
+
+/** Firebase only deletes an account that signed in within the last five minutes. */
+const FRESH_SIGN_IN_MS = 4 * 60_000;
+
+/** Deletes the signed-in account: `alsoDelete` and its cloud records first, then the account itself. */
+export async function deleteCloudAccount(alsoDelete: () => Promise<void>): Promise<void> {
+  const { deleteUser, getIdTokenResult, reauthenticateWithCredential, reauthenticateWithPopup, auth, provider } =
+    await loadAuth();
+  const user = auth.currentUser;
+  if (!user) throw new Error('No account is signed in');
+  // Asked before anything is deleted, so a cancelled sign-in leaves everything as it was.
+  const { authTime } = await getIdTokenResult(user);
+  if (Date.now() - new Date(authTime).getTime() > FRESH_SIGN_IN_MS) {
+    if (isNativeApp()) await reauthenticateWithCredential(user, await getNativeCredential());
+    else await reauthenticateWithPopup(user, provider);
+  }
+  await alsoDelete();
+  await (await loadSync()).deleteAllCloudRecords(user.uid);
+  await deleteUser(user);
+  if (isNativeApp()) await forgetGoogleAccount().catch(() => undefined);
 }
 
 export const ensureUserAccountDoc: typeof Sync.ensureUserAccountDoc = async (...a) =>

@@ -4,6 +4,7 @@ import { Download, Share, X } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { useBackToClose } from '../hooks/useBackToClose';
 import { hapticTick } from '../services/hapticService';
+import { isNativeApp } from '../services/platform';
 
 const BUTTON =
   'h-11 px-3.5 rounded-full border border-[#D4AF37]/45 text-[#F2D680] hover:bg-[#D4AF37]/12 text-[13px] font-semibold flex items-center gap-1.5 transition-colors cursor-pointer';
@@ -18,7 +19,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({ menuRow }) =
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   useBackToClose(showIOSGuide, () => setShowIOSGuide(false));
 
-  if (isInstalled) {
+  if (isInstalled || isNativeApp()) {
     return null;
   }
 

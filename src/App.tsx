@@ -86,6 +86,7 @@ import { fetchSseStream } from './services/streamingClient';
 import {
   GuestRecordCounts,
   declineGuestRecords,
+  eraseAccountFromDevice,
   getActiveAccount,
   getPendingGuestRecords,
   moveGuestRecordsToAccount,
@@ -95,6 +96,7 @@ import { ShareCardPayload } from './services/shareCardGenerator';
 import {
   createCloudArchiveRecord,
   createCloudReminder,
+  deleteCloudAccount,
   deleteCloudArchiveRecord,
   deleteCloudProfile,
   deleteCloudReminder,
@@ -109,9 +111,11 @@ import {
   watchAccount,
 } from './services/cloudClient';
 import { refreshDailyNotes, turnOffDailyNotes } from './services/dailyNotes';
-import { forgetOpenInvite, parseInviteUrl, takeOpenInvite, type InviteLink } from './services/inviteService';
+import { deleteAllInvites, forgetOpenInvite, parseInviteUrl, takeOpenInvite, type InviteLink } from './services/inviteService';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
+import { DELETE_ACCOUNT_QUERY } from './config/site';
 import { closeTopLayer, useBackToClose } from './hooks/useBackToClose';
+import { OPEN_URL_EVENT, connectNativeApp } from './services/platform';
 import { connectBrowserBack, setTabSteps } from './services/backSteps';
 import { buildDailyOpening, recentOpenings, rememberOpening } from './services/dailyOpening';
 import type { SubViews } from './components/OracleParlorView';
@@ -150,6 +154,7 @@ const importParlor = () => import('./components/OracleParlorView');
 void (opensDirectly ? importParlor() : importForm()).catch(() => undefined);
 
 const BirthRitualForm = lazy(() => importForm().then((m) => ({ default: m.BirthRitualForm })));
+const PrivacySheet = lazy(() => import('./components/PrivacySheet').then((m) => ({ default: m.PrivacySheet })));
 const InviteView = lazy(() => import('./components/InviteView').then((m) => ({ default: m.InviteView })));
 const FortuneTellerStage = lazy(() =>
   import('./components/FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
@@ -262,6 +267,9 @@ export const App: React.FC = () => {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [showPrivacy, setShowPrivacy] = useState<boolean>(() =>
+    new URLSearchParams(window.location.search).has(DELETE_ACCOUNT_QUERY)
+  );
   const [pendingGuest, setPendingGuest] = useState<GuestRecordCounts | null>(null);
 
   /** Changes with the date, so everything calculated from today's sky is calculated again. */
@@ -343,8 +351,8 @@ export const App: React.FC = () => {
       const link = parseInviteUrl(String((e as CustomEvent).detail));
       if (link) setInvite(link);
     };
-    window.addEventListener('muneccime:open-url', onOpenUrl);
-    return () => window.removeEventListener('muneccime:open-url', onOpenUrl);
+    window.addEventListener(OPEN_URL_EVENT, onOpenUrl);
+    return () => window.removeEventListener(OPEN_URL_EVENT, onOpenUrl);
   }, []);
 
   const latestContextRef = useRef({
@@ -619,6 +627,28 @@ export const App: React.FC = () => {
     } catch {
       setCloudError('Çıkış yapılırken sorun oluştu.');
     }
+  }, []);
+
+  const handleDeleteAccount = useCallback(async () => {
+    const uid = latestContextRef.current.cloudUser?.uid;
+    if (!uid) return;
+    try {
+      await deleteCloudAccount(deleteAllInvites);
+    } catch (err) {
+      console.error('Account could not be deleted:', err);
+      throw new Error('Hesap silinemedi. İnternet bağlantını kontrol edip tekrar dene; giriş penceresi açılırsa aynı hesabı seç.');
+    }
+    // Signing out has already moved the app to the guest area.
+    eraseAccountFromDevice(uid);
+  }, []);
+
+  const handleDeleteDevice = useCallback(async () => {
+    await turnOffDailyNotes();
+    await deleteAllInvites(true);
+    if (latestContextRef.current.cloudUser) await signOutOfCloud();
+    localStorage.clear();
+    // The next start begins as on a new phone.
+    window.location.replace('/');
   }, []);
 
   const handleStopSpeaking = useCallback(() => {
@@ -1350,6 +1380,7 @@ export const App: React.FC = () => {
     if (canGoBack) handleGoBack();
     return canGoBack;
   };
+  useEffect(() => connectNativeApp(() => phoneBackRef.current()), []);
   useEffect(() => connectBrowserBack(() => phoneBackRef.current()), []);
   const backSteps = hasStartedReading ? tabHistory.length + (isEditingBirth ? 1 : 0) : 0;
   useEffect(() => setTabSteps(backSteps), [backSteps]);
@@ -1378,6 +1409,7 @@ export const App: React.FC = () => {
           dueRemindersCount={dueReminders.length}
           canGoBack={canGoBack}
           onGoBack={handleGoBack}
+          onOpenPrivacy={() => setShowPrivacy(true)}
           cloudUserName={cloudUser?.displayName || cloudUser?.email || null}
           isCloudSyncing={isCloudSyncing}
           onCloudAction={() => {
@@ -1595,6 +1627,18 @@ export const App: React.FC = () => {
             </Suspense>
           )}
         </main>
+
+        {showPrivacy && (
+          <Suspense fallback={null}>
+            <PrivacySheet
+              accountName={cloudUser?.email || cloudUser?.displayName || null}
+              onClose={() => setShowPrivacy(false)}
+              onSignIn={() => void handleSignInCloud()}
+              onDeleteAccount={handleDeleteAccount}
+              onDeleteDevice={handleDeleteDevice}
+            />
+          </Suspense>
+        )}
 
         <ShareCardModal
           payload={shareCardPayload}

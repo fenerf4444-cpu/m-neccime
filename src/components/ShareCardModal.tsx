@@ -11,6 +11,7 @@ import {
 } from '../services/shareCardGenerator';
 import { SITE_URL } from '../config/site';
 import { hapticTick } from '../services/hapticService';
+import { isNativeApp, saveImage, shareImage } from '../services/platform';
 import { useBackToClose } from '../hooks/useBackToClose';
 
 const FORMATS: { id: ShareCardFormat; label: string }[] = [
@@ -46,6 +47,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
   const moving = canMove === true && media === 'video';
   const blob = (moving ? video : picture)?.blob ?? null;
   const fileName = payload ? `muneccime-${payload.kind}-${format}.${moving ? 'mp4' : 'jpg'}` : '';
@@ -70,6 +72,7 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
     setPicture(null);
     setVideo(null);
     setProgress(0);
+    setSaveNote(null);
     (async () => {
       const still = await renderShareCardBlob(payload, format);
       if (stop.signal.aborted) return;
@@ -94,38 +97,24 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
     };
   }, [payload, format, canMove, moving]);
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (!blob || !payload) return;
     hapticTick();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    const saved = await saveImage(blob, fileName);
+    // A browser shows its own download message; the app has to say it.
+    if (isNativeApp()) setSaveNote(saved ? 'Galeriye kaydedildi.' : 'Kaydedilemedi. "Paylaş" ile gönderebilirsin.');
   };
 
   const handleNativeShare = async () => {
     if (!blob || !payload) return;
     hapticTick();
-    const file = new File([blob], fileName, { type: blob.type });
-
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({
-          title: `Müneccime · ${payload.headline}`,
-          text: buildShareText(payload),
-          files: [file],
-        });
-        return;
-      } catch (err) {
-        // Closing the share sheet is a choice, not a failure.
-        if (err instanceof DOMException && err.name === 'AbortError') return;
-      }
-    }
-    handleDownload();
+    const shared = await shareImage({
+      blob,
+      fileName,
+      title: `Müneccime · ${payload.headline}`,
+      text: buildShareText(payload),
+    });
+    if (!shared) await handleDownload();
   };
 
   const handleCopyText = async () => {
@@ -273,7 +262,8 @@ export const ShareCardModal: React.FC<ShareCardModalProps> = ({ payload, onClose
                 <span>{copied ? 'Kopyalandı' : 'Metin'}</span>
               </button>
             </div>
-            <p className="text-center text-[13px] leading-relaxed text-[#9AA2A5]">
+            <p role="status" className="text-center text-[13px] leading-relaxed text-[#9AA2A5]">
+              {saveNote && <span className="block font-semibold text-[#7FD6CB]">{saveNote}</span>}
               Kartta ve metinde {SITE_URL.replace('https://', '')} adresi yer alır.
             </p>
           </motion.div>

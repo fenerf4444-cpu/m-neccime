@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { MAX_BODY_BYTES, SSE_HEADERS, runApi } from './apiApp.ts';
 import type { ApiHandlerResult } from './apiApp.ts';
 import type { Database } from './database.ts';
-import { asRecord } from './requestGuard.ts';
+import { asRecord, corsHeaders } from './requestGuard.ts';
 
 async function pipeExpressStream(res: Response, run: NonNullable<ApiHandlerResult['stream']>) {
   res.writeHead(200, SSE_HEADERS);
@@ -52,6 +52,11 @@ export function createApiExpressApp(db?: Database): express.Express {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
+  });
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    res.set(corsHeaders(req.get('origin')));
+    if (req.method === 'OPTIONS') res.status(204).end();
+    else next();
   });
   app.use('/api', express.json({ limit: MAX_BODY_BYTES }));
 

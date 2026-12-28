@@ -6,6 +6,7 @@ import { buildLifeCycles } from '../../services/analysis/lifeCycles';
 import { TECHNIQUE_NAMES, getYearMap } from '../../services/analysis/yearMap';
 import { formatLocationDisplay } from '../../services/locationService';
 import { formatDayTr } from '../../services/personalSignalEngine';
+import { printPage } from '../../services/platform';
 
 /**
  * The PDF is the browser's own print output, so every Turkish letter comes out right, the
@@ -20,11 +21,16 @@ export const PrintReport: React.FC<{ input: BirthInput; dossier: FortuneDossier;
   useEffect(() => {
     const title = document.title;
     document.title = `muneccime-yol-haritasi-${new Date().toISOString().slice(0, 10)}`;
-    window.addEventListener('afterprint', onDone, { once: true });
-    const timer = setTimeout(() => window.print(), 60);
+    let left = false;
+    const timer = setTimeout(() => {
+      const done = () => {
+        if (!left) onDone();
+      };
+      printPage().then(done, done);
+    }, 60);
     return () => {
+      left = true;
       clearTimeout(timer);
-      window.removeEventListener('afterprint', onDone);
       document.title = title;
     };
   }, [onDone]);

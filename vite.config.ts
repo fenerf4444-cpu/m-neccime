@@ -82,14 +82,17 @@ function disableViteClientWsPlugin(): Plugin {
   };
 }
 
-export default defineConfig(() => {
+/** `--mode android` builds the files that travel inside the Android app (see capacitor.config.ts). */
+export default defineConfig(({ mode }) => {
+  const isAndroid = mode === 'android';
   return {
     plugins: [
       react(),
       tailwindcss(),
       aistudioMediaPlugin(),
       disableViteClientWsPlugin(),
-      VitePWA({
+      // The app already has every file on the phone, so it needs no service worker.
+      !isAndroid && VitePWA({
         registerType: 'autoUpdate',
         includeAssets: ['icon.svg', 'apple-touch-icon.png', 'pwa-192x192.png', 'pwa-512x512.png', 'pwa-maskable-512x512.png'],
         manifest: {
@@ -129,7 +132,7 @@ export default defineConfig(() => {
           importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
           globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*', 'assets/sky-*-share-*'],
-          navigateFallbackDenylist: [/^\/api\//],
+          navigateFallbackDenylist: [/^\/api\//, /^\/(gizlilik|hesap-silme)/],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -189,6 +192,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      outDir: isAndroid ? 'dist-android' : 'dist',
       rollupOptions: {
         output: {
           manualChunks: {
