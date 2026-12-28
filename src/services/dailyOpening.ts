@@ -1,5 +1,5 @@
 import type { BirthInput, FortuneDossier, PlanetId } from '../types';
-import { accountKey } from './accountStorage';
+import { OPENING_KEY, accountKey } from './accountStorage';
 import { describeMoon, getMonthCycle, type MonthMoon } from './analysis/monthCycles';
 import { buildProfileKey } from './archiveMemoryService';
 import type { DailyPulse, PulseLine } from './dailyPulseEngine';
@@ -263,7 +263,6 @@ export function buildDailyOpening(
   return { scope, headline, story, basis, planetIds };
 }
 
-const OPENING_KEY = 'muneccime_openings_v1';
 const REMEMBERED_DAYS = 14;
 type Told = (ToldOpening & { day: string })[];
 

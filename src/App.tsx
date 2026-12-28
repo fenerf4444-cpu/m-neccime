@@ -17,6 +17,7 @@ import {
   hasBirthData,
   loadSavedProfiles,
   replaceSavedProfiles,
+  renameBirthProfile,
   saveBirthProfile,
   deleteBirthProfile,
 } from './services/profileStorage';
@@ -24,7 +25,8 @@ import {
   buildFortuneDossier,
   SynastryNarrativeReport,
 } from './services/fortuneNarrativeEngine';
-import { moveRecordsToCompletedName } from './services/nameChangeService';
+import { adoptStrayAnswers, moveRecordsToCompletedName, moveRecordsToCorrectedName } from './services/nameChangeService';
+import type { NameInput } from './services/nameService';
 import { buildLocalReading } from './services/localReadingEngine';
 import { loadPreferences, savePreferences } from './services/preferencesService';
 import { buildReadingFocus } from './services/readingBriefEngine';
@@ -154,6 +156,7 @@ const importParlor = () => import('./components/OracleParlorView');
 void (opensDirectly ? importParlor() : importForm()).catch(() => undefined);
 
 const BirthRitualForm = lazy(() => importForm().then((m) => ({ default: m.BirthRitualForm })));
+const NameSheet = lazy(() => import('./components/NameSheet').then((m) => ({ default: m.NameSheet })));
 const PrivacySheet = lazy(() => import('./components/PrivacySheet').then((m) => ({ default: m.PrivacySheet })));
 const InviteView = lazy(() => import('./components/InviteView').then((m) => ({ default: m.InviteView })));
 const FortuneTellerStage = lazy(() =>
@@ -223,6 +226,8 @@ export const App: React.FC = () => {
   );
   const [hasStartedReading, setHasStartedReading] = useState<boolean>(opensDirectly);
   const [isEditingBirth, setIsEditingBirth] = useState<boolean>(false);
+  /** The chart whose name is being corrected. */
+  const [fixingName, setFixingName] = useState<BirthInput | null>(null);
 
   // App-like Tab History Stack
   const [activeTab, setActiveTab] = useState<WorkspaceTabId>('today');
@@ -476,11 +481,25 @@ export const App: React.FC = () => {
       // Merge profiles (cloud + local)
       const localProfiles = loadSavedProfiles();
       const profMap = new Map<string, SavedBirthProfile>();
+      /** Names corrected here or on another device: the wrong one, then the right one. */
+      const corrected: [BirthInput, BirthInput][] = [];
+      const correctedHere: SavedBirthProfile[] = [];
       for (const p of [...cloud.profiles, ...localProfiles]) {
         const cloudCopy = profMap.get(p.id);
         if (!cloudCopy) {
           profMap.set(p.id, p);
           continue;
+        }
+        const inCloud = { ...cloudCopy.input };
+        if (inCloud.birthDate === p.input.birthDate && buildProfileKey(inCloud) !== buildProfileKey(p.input)) {
+          if (p.createdAt > (cloud.profileUpdatedAt[p.id] ?? '')) {
+            const { name, surname, birthSurname } = p.input;
+            Object.assign(cloudCopy.input, { name, surname, birthSurname });
+            corrected.push([inCloud, cloudCopy.input]);
+            correctedHere.push(cloudCopy);
+          } else {
+            corrected.push([p.input, cloudCopy.input]);
+          }
         }
         if (cloudCopy.input.surname === undefined && cloudCopy.input.name === p.input.name) {
           cloudCopy.input.surname = p.input.surname;
@@ -500,7 +519,17 @@ export const App: React.FC = () => {
       const localArchive = loadAllLocalArchiveRecords();
       mergeArchiveRecordsFromCloud(cloud.archive, latestContextRef.current.birthInput);
       // The cloud keeps old records under the name they were made with.
+      for (const [wrong, right] of corrected) moveRecordsToCorrectedName(wrong, right);
       for (const p of mergedProfiles) moveRecordsToCompletedName(p.input, mergedProfiles);
+      adoptStrayAnswers(mergedProfiles);
+      const openKey = buildProfileKey(latestContextRef.current.birthInput);
+      const renamed = corrected.find(([wrong]) => buildProfileKey(wrong) === openKey)?.[1];
+      if (renamed) {
+        const { name, surname, birthSurname } = renamed;
+        const open = { ...latestContextRef.current.birthInput, name, surname, birthSurname };
+        latestContextRef.current.birthInput = open;
+        setBirthInput(open);
+      }
       setArchiveRecords(loadArchiveForProfile(latestContextRef.current.birthInput));
 
       // Merge reminders
@@ -520,7 +549,7 @@ export const App: React.FC = () => {
       const localOnlyProfs = localProfiles.filter(
         (p) => !cloudProfIds.has(p.id)
       );
-      for (const p of localOnlyProfs.slice(0, 15)) {
+      for (const p of [...correctedHere, ...localOnlyProfs.slice(0, 15)]) {
         if (!isCurrent()) return;
         await upsertCloudProfile(uid, p).catch(() => undefined);
       }
@@ -1277,7 +1306,37 @@ export const App: React.FC = () => {
     [hasStartedReading, isEditingBirth, isTimeApprox]
   );
 
-  const handleSaveProfile = (data: BirthInput, relationTag: ProfileRelationTag = 'self') => {
+  /** Corrects a name everywhere: the saved chart, its records, the cloud copy. Returns the new chart. */
+  const renamePerson = (from: BirthInput, names: NameInput): BirthInput => {
+    const { profiles, input, saved, removedId } = renameBirthProfile(from, names);
+    setSavedProfiles(profiles);
+    const user = latestContextRef.current.cloudUser;
+    if (user?.emailVerified) {
+      if (saved) void upsertCloudProfile(user.uid, saved).catch(() => undefined);
+      if (removedId) void deleteCloudProfile(user.uid, removedId).catch(() => undefined);
+    }
+    return input;
+  };
+
+  const handleFixName = (names: NameInput) => {
+    if (!fixingName) return;
+    const isOpenChart = buildProfileKey(fixingName) === buildProfileKey(birthInput);
+    const input = renamePerson(fixingName, names);
+    setFixingName(null);
+    if (!isOpenChart) return;
+    const archive = loadArchiveForProfile(input);
+    setBirthInput(input);
+    setArchiveRecords(archive);
+    // The name numbers, the ebced and the reading of the day all rest on the name.
+    if (hasStartedReading) startWelcomeReading(buildFortuneDossier(input, isTimeApprox), input, archive);
+  };
+
+  const handleSaveProfile = (
+    data: BirthInput,
+    relationTag: ProfileRelationTag = 'self',
+    correctedFrom?: BirthInput
+  ) => {
+    if (correctedFrom) renamePerson(correctedFrom, data);
     const updated = saveBirthProfile(data, relationTag);
     setSavedProfiles(updated);
     const savedItem = updated.find(
@@ -1381,6 +1440,10 @@ export const App: React.FC = () => {
   useBackToClose(invite !== null, closeInvite);
 
   const showingWorkspace = hasStartedReading && !isEditingBirth;
+  const fixOpenName =
+    showingWorkspace && savedProfiles.some((p) => buildProfileKey(p.input) === buildProfileKey(birthInput))
+      ? () => setFixingName(birthInput)
+      : undefined;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
   const phoneBackRef = useRef<() => boolean>(() => false);
@@ -1414,6 +1477,7 @@ export const App: React.FC = () => {
           showBirthButton={hasStartedReading}
           isEditingBirth={isEditingBirth}
           onOpenBirthModal={() => setIsEditingBirth((prev) => !prev)}
+          onFixName={fixOpenName}
           onOpenReminders={() => handleSelectTab('reminders')}
           dueRemindersCount={dueReminders.length}
           canGoBack={canGoBack}
@@ -1503,6 +1567,7 @@ export const App: React.FC = () => {
                     onPreviewChange={handlePreviewChange}
                     onSubmit={handleBirthRitualSubmit}
                     onSaveProfile={handleSaveProfile}
+                    onFixName={setFixingName}
                     onDeleteProfile={handleDeleteProfile}
                     onClose={() => setIsEditingBirth(false)}
                     isFirstTime={!hasStartedReading}
@@ -1542,6 +1607,7 @@ export const App: React.FC = () => {
                 onAnswerLife={(question, answer) => setLife(answerLifeQuestion(birthInput, question, answer))}
                 onSkipLife={(question) => setLife(skipLifeQuestion(birthInput, question.id))}
                 todayProps={{
+                  onFixName: fixOpenName,
                   pulse,
                   surprises,
                   opening,
@@ -1636,6 +1702,18 @@ export const App: React.FC = () => {
             </Suspense>
           )}
         </main>
+
+        {fixingName && (
+          <Suspense fallback={null}>
+            <NameSheet
+              key={buildProfileKey(fixingName)}
+              input={fixingName}
+              isBusy={isThinking}
+              onSave={handleFixName}
+              onClose={() => setFixingName(null)}
+            />
+          </Suspense>
+        )}
 
         {showPrivacy && (
           <Suspense fallback={null}>

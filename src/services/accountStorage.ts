@@ -12,6 +12,8 @@ export const ARCHIVE_KEY = 'muneccime_archive_v1';
 export const REMINDERS_KEY = 'muneccime_prediction_reminders_v1';
 export const INVITES_KEY = 'muneccime_invites_v1';
 export const ENNEAGRAM_KEY = 'muneccime_enneagram_v1';
+export const OPENING_KEY = 'muneccime_openings_v1';
+export const DAILY_CARD_KEY = 'muneccime_daily_card_v1';
 const DECLINED_KEY = 'muneccime_guest_import_declined_v1';
 
 export const SEED_PROFILE_IDS = ['default-istanbul', 'ankara-chart'];

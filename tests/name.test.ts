@@ -4,9 +4,13 @@ import { loadArchiveForProfile } from '../src/services/archiveMemoryService';
 import { calculateEbced } from '../src/services/ebcedEngine';
 import { loadSavedEnneagram, saveEnneagram } from '../src/services/enneagramEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
+import { formatLocationDisplay } from '../src/services/locationService';
 import { checkNamePart, isEarlierName, readName, tidyName } from '../src/services/nameService';
 import { buildNumerologyDossier } from '../src/services/numerologyEngine';
-import { loadSavedProfiles, saveBirthProfile } from '../src/services/profileStorage';
+import { adoptStrayAnswers } from '../src/services/nameChangeService';
+import { loadNoteSettings, saveNoteSettings } from '../src/services/dailyNotes';
+import { answerLifeQuestion, loadLifeProfile } from '../src/services/lifeProfileService';
+import { loadSavedProfiles, renameBirthProfile, saveBirthProfile } from '../src/services/profileStorage';
 import { buildPersonalizedQuestionDeck } from '../src/services/questionDeckEngine';
 import { describeSystemsForAi } from '../src/services/systemFacts';
 import { SAMPLE_INPUT } from './fixtures/person';
@@ -159,5 +163,72 @@ describe('completing a name', () => {
     saveBirthProfile(person({ name: 'Elif Kaya', surname: 'Kaya' }));
     expect(loadSavedProfiles()).toHaveLength(2);
     expect(loadSavedEnneagram(person({ name: 'Ayşe Kaya' }))).toEqual({ type: 4, wing: 5 });
+  });
+
+  describe('correcting a name written wrong', () => {
+    const wrong = person({ name: 'Aşye Kaya', surname: 'Kaya' });
+    const names = { name: 'Ayşe Kaya', surname: 'Kaya' };
+    const right = person(names);
+    const store = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+    const stored = (key: string) => JSON.parse(localStorage.getItem(key)!);
+
+    it('keeps the one chart and everything stored under the wrong name', () => {
+      const [before] = saveBirthProfile(wrong, 'friend');
+      saveEnneagram(wrong, 4, 5);
+      answerLifeQuestion(wrong, { id: 'job', text: 'İş?' }, 'Evet');
+      saveNoteSettings({ on: true, hour: 9, name: 'aşye kaya' });
+      store('muneccime_archive_v1', [{ id: 'a', profileKey: 'aşye kaya|1995-05-15' }]);
+      store('muneccime_prediction_log_v1', [{ id: 'aşye kaya|1995-05-15|x', profileKey: 'aşye kaya|1995-05-15' }]);
+      store('muneccime_invites_v1', [{ id: 'i', person: 'aşye kaya|1995-05-15' }]);
+      store('muneccime_daily_card_v1', { 'Aşye Kaya|1995-05-15': { cardId: 'c' } });
+      const { input, saved, removedId } = renameBirthProfile(wrong, names);
+      expect(input.name).toBe('Ayşe Kaya');
+      expect(removedId).toBeUndefined();
+      expect(loadSavedProfiles()).toEqual([saved]);
+      expect(saved).toMatchObject({ id: before.id, relationTag: 'friend' });
+      expect(loadArchiveForProfile(right).map((r) => r.id)).toEqual(['a']);
+      expect(loadSavedEnneagram(right)).toEqual({ type: 4, wing: 5 });
+      expect(loadLifeProfile(right).answers).toHaveProperty('job');
+      expect(loadNoteSettings().name).toBe('ayşe kaya');
+      expect(stored('muneccime_prediction_log_v1')[0].id).toBe('ayşe kaya|1995-05-15|x');
+      expect(stored('muneccime_invites_v1')[0].person).toBe('ayşe kaya|1995-05-15');
+      expect(Object.keys(stored('muneccime_daily_card_v1'))).toEqual(['Ayşe Kaya|1995-05-15']);
+    });
+
+    it('joins the chart that was saved a second time under the right name', () => {
+      const [first] = saveBirthProfile(wrong);
+      answerLifeQuestion(wrong, { id: 'job', text: 'İş?' }, 'Eski');
+      answerLifeQuestion(wrong, { id: 'love', text: 'Aşk?' }, 'Eski');
+      store('kozmik_portal_profiles_v2', [
+        ...loadSavedProfiles(), { ...first, id: 'second', input: right },
+        { ...first, id: 'other', input: person({ name: 'Elif Kaya' }) },
+      ]);
+      answerLifeQuestion(right, { id: 'job', text: 'İş?' }, 'Yeni');
+      expect(renameBirthProfile(wrong, names).removedId).toBe('second');
+      expect(loadSavedProfiles().map((p) => p.id)).toEqual([first.id, 'other']);
+      const { answers } = loadLifeProfile(right);
+      expect(Object.keys(answers).sort()).toEqual(['job', 'love']);
+      expect(JSON.stringify(answers.job)).toContain('Yeni');
+    });
+
+    it('gives a cloud answer without a chart to the only person born at that time', () => {
+      const [chart] = saveBirthProfile(right);
+      const answer = { birthDate: '1995-05-15', birthTime: '14:30', locationLabel: formatLocationDisplay(right.location) };
+      const list = [
+        { ...answer, id: 'mine', profileKey: 'aşye kaya|1995-05-15' },
+        { ...answer, id: 'elsewhere', birthTime: '03:00', profileKey: 'ali|1995-05-15' },
+        { ...answer, id: 'far', locationLabel: 'İzmir', profileKey: 'can|1995-05-15' },
+        { ...answer, id: 'untimed', birthTime: 'Saat belirsiz', profileKey: 'su|1995-05-15' },
+      ];
+      store('muneccime_archive_v1', list);
+      adoptStrayAnswers([chart]);
+      expect(loadArchiveForProfile(right).map((r) => r.id)).toEqual(['mine']);
+      store('muneccime_archive_v1', list);
+      adoptStrayAnswers([chart, { ...chart, id: 'twin', input: person({ name: 'Elif Kaya' }) }]);
+      expect(loadArchiveForProfile(right)).toEqual([]);
+      const untimed = person({ ...names, timeUnknown: true });
+      adoptStrayAnswers([{ ...chart, input: untimed }]);
+      expect(loadArchiveForProfile(untimed)).toEqual([]);
+    });
   });
 });

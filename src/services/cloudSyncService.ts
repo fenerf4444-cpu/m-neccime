@@ -124,6 +124,8 @@ export async function ensureUserAccountDoc(user: User): Promise<void> {
 
 export interface CloudUserBundle {
   profiles: SavedBirthProfile[];
+  /** When each profile was last written, by id. */
+  profileUpdatedAt: Record<string, string>;
   archive: ArchiveRecord[];
   reminders: PredictionReminder[];
 }
@@ -223,7 +225,10 @@ export async function loadUserCloudBundle(userId: string): Promise<CloudUserBund
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
-    return { profiles, archive, reminders };
+    const profileUpdatedAt = Object.fromEntries(
+      profSnap.docs.map((d) => [d.id, d.data().updatedAt?.toDate?.().toISOString() ?? ''])
+    );
+    return { profiles, profileUpdatedAt, archive, reminders };
   } catch (err) {
     handleFirestoreError(err, OperationType.LIST, profilesPath);
   }

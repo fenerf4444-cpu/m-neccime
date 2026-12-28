@@ -6,6 +6,7 @@ import {
   CloudCheck,
   LucideIcon,
   Music2,
+  Pencil,
   SlidersHorizontal,
   ShieldCheck,
   UserCog,
@@ -22,6 +23,8 @@ interface NavbarProps {
   ambientEnabled: boolean;
   onToggleAmbient: () => void;
   onOpenBirthModal: () => void;
+  /** Only while the open chart is a saved one. */
+  onFixName?: () => void;
   onOpenReminders?: () => void;
   dueRemindersCount?: number;
   showBirthButton: boolean;
@@ -62,6 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   ambientEnabled,
   onToggleAmbient,
   onOpenBirthModal,
+  onFixName,
   onOpenReminders,
   dueRemindersCount = 0,
   showBirthButton,
@@ -145,6 +149,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <button type="button" onClick={go(onOpenBirthModal)} className={row}>
                   <UserCog className="w-5 h-5 text-[#F2D680] shrink-0" strokeWidth={1.8} />
                   {isEditingBirth ? 'Doğum bilgilerini kapat' : 'Doğum bilgilerin ve kişiler'}
+                </button>
+              )}
+              {onFixName && (
+                <button type="button" onClick={go(onFixName)} className={row}>
+                  <Pencil className="w-5 h-5 text-[#F2D680] shrink-0" strokeWidth={1.8} />
+                  Adını düzelt
                 </button>
               )}
               <Toggle Icon={Music2} label="Müzik" on={ambientEnabled} onClick={onToggleAmbient} />
