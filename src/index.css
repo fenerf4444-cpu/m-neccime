@@ -207,6 +207,22 @@ button, a, input, select, summary {
   }
 }
 
+/* A suggested question: small to look at, still easy to hit with a thumb. */
+.ask-chip {
+  position: relative;
+  min-height: 34px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.ask-chip::before {
+  content: '';
+  position: absolute;
+  inset: -5px 0;
+}
+
 /* Lines standing in for a reading that is still being written */
 .reading-shimmer {
   background: linear-gradient(90deg, rgba(244, 239, 224, 0.07) 25%, rgba(242, 214, 128, 0.24) 50%, rgba(244, 239, 224, 0.07) 75%);

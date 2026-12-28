@@ -204,7 +204,7 @@ export const ArchiveView: React.FC<ArchiveViewProps> = ({
               {records.length === 0 ? 'Arşiv Henüz Boş' : 'Eşleşen Kayıt Yok'}
             </h3>
             <p className="text-[13px] text-[#9AA2A5] max-w-md mx-auto">
-              Fal Odası’nda sorduğun her soru ve verilen her tespit burada otomatik saklanır; tekrar edilmez ve güncel verilerle karşılaştırılır.
+              Sor sekmesinde sorduğun her soru ve verilen her tespit burada otomatik saklanır; tekrar edilmez ve güncel verilerle karşılaştırılır.
             </p>
           </div>
         ) : (

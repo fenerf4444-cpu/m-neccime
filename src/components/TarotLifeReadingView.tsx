@@ -647,7 +647,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                 }
                 className="h-11 px-3.5 rounded-full bg-[#D4AF37] text-[#060A0E] text-[13px] font-bold flex items-center gap-1 cursor-pointer"
               >
-                <span>Fal Odasında Sor</span>
+                <span>Müneccime’ye Sor</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
               <ReportAnswer answer={[readingResult.headline, readingResult.overallVerdict].join('\n')} />
