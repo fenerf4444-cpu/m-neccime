@@ -10,6 +10,7 @@ import {
   UserCog,
   Volume2,
 } from 'lucide-react';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { hapticTick } from '../services/hapticService';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -69,6 +70,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onCloudAction,
 }) => {
   const [open, setOpen] = useState(false);
+  useBackToClose(open, () => setOpen(false));
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {

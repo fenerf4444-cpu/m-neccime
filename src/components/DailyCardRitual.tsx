@@ -60,7 +60,7 @@ export const DailyCardRitual: React.FC<DailyCardRitualProps> = ({
 
   return (
     <div className="flex flex-col items-center gap-6">
-      <div className="relative perspective w-60 sm:w-72">
+      <div className="relative perspective w-[min(76vw,20rem)]">
         {justDrawn &&
           !still &&
           SPARKS.map((s, i) => (

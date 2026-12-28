@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import {
@@ -220,6 +221,7 @@ export const FortuneTellerStage: React.FC<FortuneTellerStageProps> = ({
   const [portraitError, setPortraitError] = useState(false);
   const [webglUnsupported, setWebglUnsupported] = useState(false);
   const [inspectedTableCard, setInspectedTableCard] = useState<DrawnCardState | null>(null);
+  useBackToClose(inspectedTableCard !== null, () => setInspectedTableCard(null));
 
   const now = new Date();
   const month = useMemo(() => getMonthCycle(dossier, monthOffset), [dossier, monthOffset]);
