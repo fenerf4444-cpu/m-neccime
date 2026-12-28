@@ -331,7 +331,7 @@ export function buildHumanDesignDossier(input: BirthInput): HumanDesignDossier {
   let authorityRuleTr = 'Önemli kararlarda acele etme; tam bir ay geçmesini bekle.';
   if (definedCenterSet.has('solar')) {
     innerAuthorityTr = 'Duygusal Otorite';
-    authorityRuleTr = 'Anlık heyecanla veya öfkeyle asla karar verme; en az 24–72 saat uyuyup netleş.';
+    authorityRuleTr = 'Heyecanla ya da öfkeyle karar verme. Üzerine en az bir iki gece uyu, sonra cevap ver.';
   } else if (definedCenterSet.has('sacral')) {
     innerAuthorityTr = 'Sakral Otorite';
     authorityRuleTr = 'Mantıkla açıklama; ilk saniyedeki içgüdüsel "evet" veya "hayır" tepkine güven.';

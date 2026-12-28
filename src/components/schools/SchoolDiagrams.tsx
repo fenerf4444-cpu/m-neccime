@@ -1,8 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BRANCHES, PHASES, STEMS, type BaziReport, type Phase, type Pillar } from '../../services/schools/baziEngine';
 import type { MayaReport } from '../../services/schools/mayaEngine';
 import { LORDS, type LifePeriod } from '../../services/schools/periodLords';
 import { MAYA_DAYS } from '../../data/schoolGuides';
+import { YEAR_THEME } from '../../data/depthGuides';
+import type { YearAhead } from '../../services/schools/baziDepth';
+import type { JyotishDepth } from '../../services/schools/jyotishDepth';
+import { litPath } from '../../services/moonPhase';
+import { ZODIAC_SIGNS } from '../../services/astronomyEngine';
+import { HOUSE_AREA } from '../../services/personalSignalEngine';
+import { hapticTick } from '../../services/hapticService';
+import { Stage, nth } from '../systems/Stage';
 
 /** Drawings of the person's own result in the four traditions. Every mark comes from the calculation. */
 
@@ -30,16 +38,19 @@ export const MoonRing: React.FC<{
   now: number;
   names: string[];
   label: string;
+  /** Share of the lunar month that has passed, for the Moon drawn on its path. */
+  phase: number;
   className?: string;
-}> = ({ count, birth, now, names, label, className }) => (
-  <figure className="space-y-3">
+}> = ({ count, birth, now, names, label, phase, className }) => (
+  <figure>
+  <Stage className="space-y-3">
     <svg viewBox="0 0 300 300" role="img" aria-label={`${label}. Doğumda ${birth.map((i) => names[i]).join(' ya da ')}, şimdi ${names[now]}`} className={className}>
       {Array.from({ length: count }, (_, i) => {
         const isBirth = birth.includes(i);
         const isNow = i === now;
         const [x, y] = polar(150, 150, 104, (i + 0.5) / count);
         return (
-          <g key={i}>
+          <g key={i} className="fx-pop" style={nth(i * 0.5)}>
             <path
               d={slice(150, isBirth || isNow ? 116 : 120, isBirth || isNow ? 146 : 140, (i + 0.08) / count, (i + 0.92) / count)}
               fill={isBirth ? 'var(--accent)' : isNow ? INK : GOLD}
@@ -51,6 +62,15 @@ export const MoonRing: React.FC<{
           </g>
         );
       })}
+      {/* The Moon walks from the birth station to where it stands now. */}
+      <circle cx="150" cy="150" r="84" fill="none" stroke={INK} strokeOpacity="0.14" strokeDasharray="1 5" strokeLinecap="round" />
+      <g className="fx-turn" style={{ '--from': `${((birth[0] + 0.5) / count) * 360}deg`, '--to': `${((now + 0.5) / count) * 360 + (now < birth[0] ? 360 : 0)}deg`, '--wait': '700ms' } as React.CSSProperties}>
+        <circle cx="150" cy="66" r="15" fill={INK} fillOpacity="0.1" className="fx-breathe" />
+        <g style={{ transform: `rotate(${-((now + 0.5) / count) * 360}deg)`, transformOrigin: '150px 66px' }}>
+          <circle cx="150" cy="66" r="8.5" fill="#26313A" />
+          <path d={litPath(phase, 8.5, 8.5)} transform="translate(141.5 57.5)" fill={INK} />
+        </g>
+      </g>
       <text x="150" y={birth.length > 1 ? 128 : 134} textAnchor="middle" fontSize="12" fill={QUIET}>Doğduğunda</text>
       {birth.map((i, n) => (
         <text key={i} x="150" y={(birth.length > 1 ? 146 : 156) + n * 19} textAnchor="middle" fontSize={birth.length > 1 ? 15 : 19} fontWeight="700" fill="var(--accent)" className="font-retro">
@@ -60,6 +80,7 @@ export const MoonRing: React.FC<{
       <text x="150" y="186" textAnchor="middle" fontSize="12" fill={INK}>Şimdi: {names[now]}</text>
     </svg>
     <figcaption className="text-center text-sm text-[#B9B2A0]">{label}</figcaption>
+  </Stage>
   </figure>
 );
 
@@ -72,7 +93,8 @@ export const LifeBands: React.FC<{ rows: { name: string; periods: LifePeriod[] }
   const at = (age: number) => `${(Math.min(SPAN, Math.max(0, age)) / SPAN) * 100}%`;
   const age = ageOf(now);
   return (
-    <figure className="space-y-3">
+    <figure>
+    <Stage className="space-y-3">
       <div className="space-y-4">
         {age < SPAN && (
           <p className="relative h-5 text-[13px] font-semibold text-[#FFF8E3]">
@@ -85,7 +107,7 @@ export const LifeBands: React.FC<{ rows: { name: string; periods: LifePeriod[] }
           <div key={name} className="space-y-1.5">
             {rows.length > 1 && <p className="text-[13px] text-[#B9B2A0]">{name}</p>}
             <ol className="relative h-11" aria-label={name}>
-              {periods.map((p) => {
+              {periods.map((p, i) => {
                 const [from, to] = [ageOf(p.start), Math.min(SPAN, ageOf(p.end))];
                 if (from >= SPAN || to - from < 0.05) return null;
                 const { nameTr, color } = LORDS[p.lord];
@@ -99,15 +121,15 @@ export const LifeBands: React.FC<{ rows: { name: string; periods: LifePeriod[] }
                     aria-label={`${nameTr}, ${Math.floor(from)} ile ${Math.floor(to)} yaş arası${active ? ', şu an' : ''}`}
                   >
                     <span
-                      className="h-full rounded-[5px] flex items-center justify-center overflow-hidden text-[11px] leading-none font-semibold"
-                      style={active ? { background: color, color: '#060A0E' } : { background: `${color}2E`, color }}
+                      className="fx-grow h-full rounded-[5px] flex items-center justify-center overflow-hidden text-[11px] leading-none font-semibold"
+                      style={{ ...nth(i), ...(active ? { background: color, color: '#060A0E' } : { background: `${color}2E`, color }) }}
                     >
                       {wide && nameTr}
                     </span>
                   </li>
                 );
               })}
-              {age < SPAN && <li aria-hidden="true" className="absolute -inset-y-1 w-0.5 -ml-px rounded-full bg-[#FFF8E3] ring-2 ring-[#060A0E]" style={{ left: at(age) }} />}
+              {age < SPAN && <li aria-hidden="true" className="fx-breathe absolute -inset-y-1 w-0.5 -ml-px rounded-full bg-[#FFF8E3] ring-2 ring-[#060A0E]" style={{ left: at(age) }} />}
             </ol>
           </div>
         ))}
@@ -117,6 +139,7 @@ export const LifeBands: React.FC<{ rows: { name: string; periods: LifePeriod[] }
           <span key={n} className={`absolute ${n === 0 ? '' : n === SPAN ? '-translate-x-full' : '-translate-x-1/2'}`} style={{ left: at(n) }}>{n}</span>
         ))}
       </div>
+    </Stage>
     </figure>
   );
 };
@@ -126,11 +149,11 @@ export const PillarsFigure: React.FC<{ bazi: BaziReport }> = ({ bazi }) => {
   const columns: { name: string; pillar: Pillar | null }[] = [
     { name: 'Yıl', pillar: bazi.year }, { name: 'Ay', pillar: bazi.month }, { name: 'Gün', pillar: bazi.day }, { name: 'Saat', pillar: bazi.hour },
   ];
-  const max = Math.max(...Object.values(bazi.phaseCounts));
   return (
-    <figure className="space-y-7">
+    <figure>
+    <Stage className="space-y-7">
       <div className="grid grid-cols-4 gap-2">
-        {columns.map(({ name, pillar }) => {
+        {columns.map(({ name, pillar }, i) => {
           const own = name === 'Gün';
           const cell = (sign: string, word: string, phase: Phase) => (
             <div className="py-3 text-center">
@@ -139,7 +162,7 @@ export const PillarsFigure: React.FC<{ bazi: BaziReport }> = ({ bazi }) => {
             </div>
           );
           return (
-            <div key={name} className="space-y-2">
+            <div key={name} className="space-y-2 fx-rise" style={nth(i * 2)}>
               <p className={`text-center text-[13px] ${own ? 'font-semibold text-[var(--accent)]' : 'text-[#B9B2A0]'}`}>{own ? 'Gün, sen' : name}</p>
               <div className={`rounded-xl bg-[#0A1319]/80 border divide-y divide-[#D4AF37]/16 ${own ? 'border-[var(--accent)]' : 'border-[#D4AF37]/20'}`}>
                 {pillar ? (
@@ -155,18 +178,128 @@ export const PillarsFigure: React.FC<{ bazi: BaziReport }> = ({ bazi }) => {
           );
         })}
       </div>
-      <ul className="space-y-2.5" aria-label="Unsurlarının sayısı">
-        {PHASES.map((p) => (
-          <li key={p} className="grid grid-cols-[64px_1fr_20px] items-center gap-3 text-[15px]">
-            <span className="text-[#E5DFD0]">{p}</span>
-            <span className="h-2.5 rounded-full bg-[#F4EFE0]/8">
-              <span className="block h-full rounded-full" style={{ width: `${(bazi.phaseCounts[p] / max) * 100}%`, background: PHASE_COLOR[p] }} />
-            </span>
-            <span className="text-right font-semibold tabular-nums text-[#FFF8E3]">{bazi.phaseCounts[p]}</span>
-          </li>
-        ))}
-      </ul>
+      <PhaseWheel counts={bazi.phaseCounts} self={bazi.dayMaster.phase} className="w-[min(78vw,300px)] mx-auto" />
+      <figcaption className="text-center text-sm text-[#B9B2A0]">Büyük daire sende çok olan unsur. Çizgiler kimin kimi beslediğini gösterir.</figcaption>
+    </Stage>
     </figure>
+  );
+};
+
+/** The feeding circle of the five elements, each as large as its share of the chart. */
+const PhaseWheel: React.FC<{ counts: Record<Phase, number>; self: Phase; className?: string }> = ({ counts, self, className }) => {
+  const most = Math.max(...Object.values(counts));
+  const nodes = PHASES.map((phase, i) => {
+    const [x, y] = polar(150, 140, 98, i / 5);
+    return { phase, x, y, r: 15 + (counts[phase] / most) * 17 };
+  });
+  return (
+    <svg viewBox="0 0 300 268" role="img" aria-label={`Unsurların: ${PHASES.map((p) => `${p} ${counts[p]}`).join(', ')}. Öz unsurun ${self}`} className={className}>
+      {nodes.map((n, i) => {
+        const to = nodes[(i + 1) % 5];
+        const [mx, my] = polar(150, 140, 112, (i + 0.5) / 5);
+        const d = `M${n.x} ${n.y}Q${mx} ${my} ${to.x} ${to.y}`;
+        return (
+          <g key={n.phase} fill="none" strokeLinecap="round">
+            <path d={d} pathLength="1" className="fx-draw" style={nth(i * 3)} stroke={PHASE_COLOR[n.phase]} strokeOpacity="0.4" strokeWidth="2" />
+            {counts[n.phase] > 0 && <path d={d} className="fx-flow" stroke={PHASE_COLOR[n.phase]} strokeWidth="2.6" />}
+          </g>
+        );
+      })}
+      {nodes.map(({ phase, x, y, r }, i) => (
+        <g key={phase} className="fx-pop" style={nth(i * 3)}>
+          {phase === self && <circle cx={x} cy={y} r={r + 7} fill="none" stroke="var(--accent)" strokeWidth="1.6" className="fx-breathe" />}
+          <circle cx={x} cy={y} r={r} fill={counts[phase] ? PHASE_COLOR[phase] : '#0A1319'} stroke={PHASE_COLOR[phase]} strokeWidth="1.6" strokeDasharray={counts[phase] ? undefined : '3 4'} />
+          <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize="16" fontWeight="700" fill={counts[phase] ? '#060A0E' : QUIET}>{counts[phase]}</text>
+          <text x={x} y={y + r + (phase === self ? 22 : 17)} textAnchor="middle" fontSize="13.5" fontWeight="600" fill={phase === self ? 'var(--accent)' : '#E5DFD0'}>{phase}</text>
+        </g>
+      ))}
+      <text x="150" y="134" textAnchor="middle" fontSize="12.5" fill={QUIET}>Öz unsurun</text>
+      <text x="150" y="157" textAnchor="middle" fontSize="22" fontWeight="600" fill="#FFF8E3" className="font-retro">{self}</text>
+    </svg>
+  );
+};
+
+/** Ten coming years, each with how its element meets the person. A year opens at a tap. */
+export const YearsAhead: React.FC<{ years: YearAhead[]; bondText: (y: YearAhead) => string }> = ({ years, bondText }) => {
+  const [open, setOpen] = useState(0);
+  const chosen = years[open];
+  const color = (y: YearAhead) => (y.bond === 'clash' || y.bond === 'same' ? '#F0B088' : y.bond === 'none' ? 'transparent' : '#7FD6CB');
+  return (
+    <Stage className="space-y-4">
+      <div className="grid grid-cols-5 gap-2">
+        {years.map((y, i) => (
+          <button
+            key={y.year}
+            type="button"
+            aria-pressed={i === open}
+            onClick={() => { hapticTick(); setOpen(i); }}
+            className={`fx-rise min-h-20 rounded-xl border px-0.5 py-2 text-center cursor-pointer ${i === open ? 'bg-[#D4AF37]/16 border-[var(--accent)]' : 'bg-[#0A1319]/70 border-[#D4AF37]/20'}`}
+            style={nth(i)}
+          >
+            <span className="block text-[13px] tabular-nums text-[#B9B2A0]">{y.year}</span>
+            <span className="block text-sm tracking-tight font-semibold text-[#FFF8E3]">{BRANCHES[y.pillar.branch].animal}</span>
+            <span className="block text-[11px] tracking-tight text-[#D8D2C2]">{YEAR_THEME[y.relation].word}</span>
+            <span aria-hidden="true" className="block mx-auto mt-1.5 w-6 h-1 rounded-full" style={{ background: color(y) }} />
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="text-[15px] leading-relaxed text-[#E5DFD0] max-w-prose">
+        <strong className="text-[#FFF8E3]">{chosen.year}, {STEMS[chosen.pillar.stem].phase} {BRANCHES[chosen.pillar.branch].animal}: {YEAR_THEME[chosen.relation].word}.</strong> {bondText(chosen)}
+      </p>
+      <p className="text-[13px] leading-relaxed text-[#9AA2A5]">Yeşil çizgi: hayvanınla uyumlu yıl. Turuncu çizgi: dikkat ve değişim yılı. Yıllar şubat başında değişir.</p>
+    </Stage>
+  );
+};
+
+/** Where each house sits in the North Indian square: the rising sign is always the diamond at the top. */
+const HOUSE_SHAPES: { points: string; at: [number, number] }[] = [
+  { points: '150,0 225,75 150,150 75,75', at: [150, 76] }, { points: '0,0 150,0 75,75', at: [75, 27] }, { points: '0,0 75,75 0,150', at: [27, 75] },
+  { points: '75,75 150,150 75,225 0,150', at: [75, 151] }, { points: '0,150 75,225 0,300', at: [27, 225] }, { points: '75,225 150,300 0,300', at: [75, 275] },
+  { points: '150,150 225,225 150,300 75,225', at: [150, 226] }, { points: '225,225 300,300 150,300', at: [225, 275] }, { points: '300,150 300,300 225,225', at: [273, 225] },
+  { points: '225,75 300,150 225,225 150,150', at: [225, 151] }, { points: '300,0 300,150 225,75', at: [273, 75] }, { points: '150,0 300,0 225,75', at: [225, 27] },
+];
+const SHORT: Record<string, string> = { sun: 'Gü', moon: 'Ay', mars: 'Ma', mercury: 'Me', jupiter: 'Jü', venus: 'Ve', saturn: 'Sa', rahu: 'KD', ketu: 'GD' };
+
+/** The birth chart as it is drawn in North India. A house tells what it is about when touched. */
+export const KundliFigure: React.FC<{ depth: JyotishDepth; className?: string }> = ({ depth, className }) => {
+  const [open, setOpen] = useState(1);
+  const chosen = depth.houses[open - 1];
+  const lord = depth.lordOf(open);
+  return (
+    <Stage className="space-y-3">
+      <p className="text-center text-sm text-[#B9B2A0]">Doğum haritan. Bir eve dokun, neyi anlattığını gör.</p>
+      <svg viewBox="-3 -3 306 306" role="img" aria-label="Kuzey Hindistan düzeninde doğum haritan" className={className}>
+        {HOUSE_SHAPES.map(({ points, at: [x, y] }, i) => {
+          const { house, sign, planets } = depth.houses[i];
+          const active = house === open;
+          const rows = planets.length > 2 ? [planets.slice(0, Math.ceil(planets.length / 2)), planets.slice(Math.ceil(planets.length / 2))] : [planets];
+          return (
+            <g key={house} onClick={() => { hapticTick(); setOpen(house); }} className="cursor-pointer">
+              <polygon points={points} fill={active ? 'var(--accent)' : '#0A1319'} fillOpacity={active ? 0.2 : 0.72} />
+              <polygon points={points} pathLength="1" className="fx-draw" style={nth(i)} fill="none" stroke={active ? 'var(--accent)' : GOLD} strokeOpacity={active ? 1 : 0.5} strokeWidth={active ? 1.8 : 1} />
+              <text x={x} y={y - (planets.length ? 14 : 0)} textAnchor="middle" dominantBaseline="central" fontSize="11" fill={QUIET}>{sign + 1}</text>
+              {rows.map((row, n) => (
+                <text key={n} x={x} y={y + 2 + n * 15} textAnchor="middle" dominantBaseline="central" fontSize="14" fontWeight="700" className="fx-pop" style={nth(i, { '--wait': '600ms' })} fill={active ? '#FFF8E3' : '#F2D680'}>
+                  {row.map((p) => SHORT[p]).join(' ')}
+                </text>
+              ))}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="flex justify-center gap-1.5" role="group" aria-label="Evler">
+        {depth.houses.map(({ house }) => (
+          <button key={house} type="button" aria-label={`${house}. ev`} aria-pressed={house === open} onClick={() => setOpen(house)} className="h-11 w-6 grid place-items-center cursor-pointer">
+            <span className={`rounded-full ${house === open ? 'w-2.5 h-2.5 bg-[var(--accent)]' : 'w-1.5 h-1.5 bg-[#F4EFE0]/35'}`} />
+          </button>
+        ))}
+      </div>
+      <p aria-live="polite" className="min-h-18 text-[15px] leading-relaxed text-[#E5DFD0] text-center max-w-prose mx-auto">
+        <strong className="text-[#FFF8E3]">{open}. ev, {HOUSE_AREA[open]}: {ZODIAC_SIGNS[chosen.sign].nameTr}.</strong>{' '}
+        {chosen.planets.length ? `İçinde ${chosen.planets.map((p) => LORDS[p].nameTr).join(', ')} var.` : 'Boş ev, konusuz demek değil.'}{' '}
+        Yöneticisi {LORDS[lord.lord].nameTr}{lord.house === open ? ', kendi evinde.' : `, ${lord.house}. evde.`}
+      </p>
+    </Stage>
   );
 };
 
@@ -184,13 +317,16 @@ const Numeral: React.FC<{ value: number; x: number; y: number }> = ({ value, x, 
 
 /** Twenty day signs outside, thirteen numbers inside, with the birth day at the top and today marked. */
 export const MayaWheel: React.FC<{ maya: MayaReport; className?: string }> = ({ maya: { birth, today }, className }) => (
-  <figure className="space-y-3">
+  <figure>
+  <Stage className="space-y-3">
     <svg
       viewBox="0 0 320 320"
       role="img"
       aria-label={`Doğum günün ${birth.number} ${MAYA_DAYS[birth.sign].name}, bugün ${today.number} ${MAYA_DAYS[today.sign].name}`}
       className={className}
     >
+      {/* The two wheels turn against each other and stop where they stood on the birth day. */}
+      <g className="fx-turn" style={{ '--from': '-216deg', '--time': '3s' } as React.CSSProperties}>
       {MAYA_DAYS.map((day, i) => {
         const place = (i - birth.sign + 20) % 20;
         const own = place === 0;
@@ -208,6 +344,8 @@ export const MayaWheel: React.FC<{ maya: MayaReport; className?: string }> = ({ 
           </g>
         );
       })}
+      </g>
+      <g className="fx-turn" style={{ '--from': '332deg', '--time': '3s' } as React.CSSProperties}>
       {Array.from({ length: 13 }, (_, i) => {
         const own = i + 1 === birth.number;
         const isToday = i + 1 === today.number;
@@ -219,9 +357,12 @@ export const MayaWheel: React.FC<{ maya: MayaReport; className?: string }> = ({ 
           </g>
         );
       })}
+      </g>
+      <circle cx="160" cy="160" r="66" fill="none" stroke="var(--accent)" strokeOpacity="0.5" className="fx-breathe" />
       <Numeral value={birth.number} x={160} y={150} />
       <text x="160" y="192" textAnchor="middle" fontSize="18" fontWeight="700" fill={INK} className="font-retro">{MAYA_DAYS[birth.sign].name}</text>
     </svg>
-    <figcaption className="text-center text-sm text-[#B9B2A0]">Altın renkli olan senin günün, beyaz olan bugün.</figcaption>
+    <figcaption className="text-center text-sm text-[#B9B2A0]">Renkli olan senin günün, beyaz olan bugün.</figcaption>
+  </Stage>
   </figure>
 );

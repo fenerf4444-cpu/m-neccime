@@ -2,10 +2,16 @@ import type { BirthInput, FortuneDossier } from '../../types';
 import {
   DAY_MASTER_GUIDE, HOUR_USE, MANSION_GUIDE, MAYA_DAYS, NAKSHATRA_GUIDE, PHASE_MEANING, RELATION_GUIDE, TARA_GUIDE, YEAR_BOND_GUIDE,
 } from '../../data/schoolGuides';
+import {
+  LAGNA_LORD_GUIDE, NAKSHATRA_SHADOW, PARTNER_PLANET_GUIDE, PHASE_FEED, PILLAR_AREA, SOUL_PLANET_GUIDE, STRENGTH_GUIDE, TEN_GODS, WORK_PLANET_GUIDE, YEAR_THEME, YOGA_GUIDE,
+} from '../../data/depthGuides';
 import { NAKSHATRAS, ZODIAC_SIGNS } from '../astronomyEngine';
 import { HOUSE_AREA } from '../personalSignalEngine';
+import type { SystemId } from '../../data/systemGuides';
 import type { SystemToday } from '../systemInsightEngine';
 import { BRANCHES, STEMS, animalBond, buildBazi, hanzi, pillarTr, relationOf } from './baziEngine';
+import { type YearAhead, buildBaziDepth } from './baziDepth';
+import { buildJyotishDepth } from './jyotishDepth';
 import { buildJyotish } from './jyotishReport';
 import { buildMaya } from './mayaEngine';
 import { clockTr, dayTr, untilTr } from './moment';
@@ -38,7 +44,10 @@ export interface SchoolReading {
 
 export interface SchoolReports {
   jyotish: ReturnType<typeof buildJyotish>;
+  /** Missing without a birth time: houses turn once a day. */
+  jyotishDepth: ReturnType<typeof buildJyotishDepth> | null;
   bazi: ReturnType<typeof buildBazi>;
+  baziDepth: ReturnType<typeof buildBaziDepth>;
   maya: ReturnType<typeof buildMaya>;
   nucum: ReturnType<typeof buildNucum>;
 }
@@ -53,28 +62,32 @@ const signName = (i: number) => ZODIAC_SIGNS[i].nameTr;
 
 export function buildSchoolReports(input: BirthInput, dossier: FortuneDossier, now = new Date()): SchoolReports {
   const unknown = dossier.isTimeApproximate;
+  const bazi = buildBazi(input, unknown, now);
   return {
     jyotish: buildJyotish(input, dossier.vedicChart, unknown, now),
-    bazi: buildBazi(input, unknown, now),
+    jyotishDepth: unknown ? null : buildJyotishDepth(dossier.vedicChart),
+    bazi,
+    baziDepth: buildBaziDepth(bazi),
     maya: buildMaya(input, now),
     nucum: buildNucum(input, dossier.westernChart, unknown, now),
   };
 }
 
-function readVedic({ jyotish: r }: SchoolReports, input: BirthInput, dossier: FortuneDossier, now: Date): SchoolReading {
+function readVedic({ jyotish: r, jyotishDepth: deep }: SchoolReports, input: BirthInput, dossier: FortuneDossier, now: Date): SchoolReading {
   const place = input.location;
   const span = (p: LifePeriod) => `${dayTr(p.start, place, true)} – ${dayTr(p.end, place, true)}`;
   const star = r.stars.length === 1 ? NAKSHATRA_GUIDE[r.stars[0]] : null;
   const moon = either(r.moonSigns.map(signName));
   const western = dossier.moonSignTr;
+  const lagnaLord = deep?.lordOf(1);
   const sections: SchoolReading['sections'] = [{
-    title: 'Doğduğun yıldız',
+    title: 'Sen kimsin?',
     facts: [
       {
         term: 'Ay yıldızın',
         value: either(r.stars.map(starName)),
         text: star
-          ? `Simgesi ${star.symbol}, koruyucusu ${star.deity}. ${star.trait}`
+          ? `Simgesi ${star.symbol}, koruyucusu ${star.deity}. ${star.trait} Dikkat etmen gereken: ${NAKSHATRA_SHADOW[r.stars[0]]}`
           : 'O gün Ay yıldız değiştirdi. Hangisi olduğunu doğum saatin belirler.',
       },
       {
@@ -84,11 +97,54 @@ function readVedic({ jyotish: r }: SchoolReports, input: BirthInput, dossier: Fo
           ? `Batı haritanda ${western} çıkar. Fark yanlışlık değil: Hint sistemi burçları yıldızlara göre, Batı sistemi mevsimlere göre ölçer.`
           : 'Hint sistemi burçları yıldızlara göre ölçer, Batı sistemi mevsimlere göre.',
       },
-      ...(r.lagnaSign === null ? [] : [{
-        term: 'Hint haritasında yükselenin', value: signName(r.lagnaSign), text: 'Evler bu burçtan sayılır ve dönemlerin hangi alanda yaşandığını gösterir.',
+      ...(r.lagnaSign === null || !lagnaLord ? [] : [{
+        term: 'Hint haritasında yükselenin', value: signName(r.lagnaSign),
+        text: `Yöneticisi ${LORDS[lagnaLord.lord].nameTr}, ${lagnaLord.house}. evinde. ${LAGNA_LORD_GUIDE[lagnaLord.house - 1]}`,
       }]),
+      ...(deep ? [{
+        term: 'Ruh gezegenin', value: LORDS[deep.ranking[0].planet].nameTr,
+        text: `Burcunda en çok ilerlemiş gezegen. ${SOUL_PLANET_GUIDE[deep.ranking[0].planet]}`,
+      }] : []),
     ],
   }];
+
+  if (deep) {
+    const [work, love, money] = [10, 7, 2].map(deep.lordOf);
+    const stands = (own: number, { lord, house }: typeof work) =>
+      house === own ? `Yöneticisi ${LORDS[lord].nameTr} kendi evinde, bu güçlü sayılır.` : `Yöneticisi ${LORDS[lord].nameTr}, ${HOUSE_AREA[house]} alanında duruyor.`;
+    sections.push({
+      title: 'İşte, aşkta ve parada',
+      facts: [
+        {
+          term: 'İşin, 10. ev', value: signName(deep.houses[9].sign),
+          text: `${stands(10, work)} ${work.house === 10 ? 'Mesleğin kimliğinin parçasıdır.' : 'Mesleğin en çok oradan beslenir.'} Sana uyan: ${WORK_PLANET_GUIDE[deep.ranking[1].planet]}.`,
+        },
+        {
+          term: 'Aşkın, 7. ev', value: signName(deep.houses[6].sign),
+          text: `${stands(7, love)} ${love.house === 7 ? 'İlişki hayatının merkezinde.' : 'İlişkin en çok orada kurulur ve orada sınanır.'} ${capital(PARTNER_PLANET_GUIDE[deep.ranking[6].planet]!)} biri seni çeker.`,
+        },
+        {
+          term: 'Paran, 2. ev', value: signName(deep.houses[1].sign),
+          text: `${stands(2, money)} ${money.house === 2 ? 'Biriktirmek sana kolay gelir.' : money.house === 12 ? 'Para kolay çıkar, önce birikimini ayır.' : 'Kazancın bu alandaki emeğine bağlı.'}`,
+        },
+      ],
+    });
+    if (deep.yogas.length || deep.steady.length) {
+      sections.push({
+        title: 'Haritandaki özel bağlar',
+        facts: [
+          ...deep.yogas.map(({ id, weak }) => ({
+            term: YOGA_GUIDE[id].name, color: weak ? undefined : GOOD,
+            text: `${YOGA_GUIDE[id].text} Kuralı: ${YOGA_GUIDE[id].rule}.${weak ? ' Sende zayıf sayılır, bu yüzden etkisini büyütme.' : ''}`,
+          })),
+          ...(deep.steady.length ? [{
+            term: 'Yeri sağlam gezegenin', value: deep.steady.map((id) => LORDS[id].nameTr).join(', '),
+            text: 'Doğum haritanda ve dokuzda bir haritanda aynı burçta duruyor. Gelenek bunu sözünü tutan güç sayar.',
+          }] : []),
+        ],
+      });
+    }
+  }
 
   if (r.dasha) {
     const { current, sub, next, house, subHouse } = r.dasha;
@@ -105,6 +161,10 @@ function readVedic({ jyotish: r }: SchoolReports, input: BirthInput, dossier: Fo
             ? `${span(sub)}. Ana dönemle aynı gezegen, bu yüzden konusu şimdi en belirgin hâlinde.`
             : `${span(sub)}. Şimdiki havayı bu verir: ${LORDS[sub.lord].theme}. Alanı ${HOUSE_AREA[subHouse]}.`,
         },
+        ...(r.dasha.nextSub ? [{
+          term: 'Sıradaki alt dönem', value: LORDS[r.dasha.nextSub.lord].nameTr,
+          text: `${dayTr(r.dasha.nextSub.start, place, true)} günü başlar. Hava ${LORDS[r.dasha.nextSub.lord].theme} yönüne döner.`,
+        }] : []),
         ...(next ? [{ term: 'Sıradaki ana dönem', value: LORDS[next.lord].nameTr, text: `${dayTr(next.start, place, true)} günü başlar. Konusu ${LORDS[next.lord].theme}.` }] : []),
       ],
     });
@@ -132,23 +192,28 @@ function readVedic({ jyotish: r }: SchoolReports, input: BirthInput, dossier: Fo
       basis: `Ay ${untilTr(r.tara.end, now, place)} saatine kadar ${starName(r.tara.star)} yıldızında. Senin yıldızından sayınca ${r.tara.count}. sıra: ${tara.name}.`,
     } : null,
     sections,
-    notes: dossier.isTimeApproximate ? ['Doğum saatin bilinmediği için dönemlerin ve yükselenin hesaplanmadı. Birkaç saatlik fark dönem tarihlerini yıllarca kaydırır.'] : [],
+    notes: dossier.isTimeApproximate ? ['Doğum saatin bilinmediği için dönemlerin, yükselenin ve evlerin hesaplanmadı. Birkaç saatlik fark dönem tarihlerini yıllarca kaydırır.'] : [],
     steps: [
       `Gökyüzündeki yerler ${dossier.vedicChart.ayanamsaLabel} ölçüsüyle ${dossier.vedicChart.ayanamsaDeg.toFixed(2).replace('.', ',')}° geri alındı.`,
       `Ay ${either(r.stars.map(starName))} yıldızında${r.pada ? `, ${r.pada}. çeyrekte` : ''}. Yıldızın yöneticisi ilk dönemi başlatır.`,
       ...(r.dasha ? ['Dönemler Vimshottari sırasıyla ilerler ve toplam 120 yıl eder: Ketu 7, Venüs 20, Güneş 6, Ay 10, Mars 7, Rahu 18, Jüpiter 16, Satürn 19, Merkür 17.'] : []),
+      ...(deep ? [
+        `Ruh gezegeni için yedi gezegenin burç içindeki dereceleri sıralandı: ${deep.ranking.map((x) => `${LORDS[x.planet].nameTr} ${Math.floor(x.degree)}°`).join(', ')}. İkinci sıradaki işi, sonuncu eşi anlatır. Bazı ustalar Rahu’yu da sayar, o zaman sıra değişebilir.`,
+        'Evler yükselen burçtan başlayarak burç burç sayıldı.',
+      ] : []),
       'Sade Sati, Satürn’ün Ay burcundan bir önceki, aynı ve bir sonraki burçtan geçtiği süredir. Kısa geri dönüşler aynı döneme sayıldı.',
     ],
     ai: [
       `Vedik: Ay yıldızı ${either(r.stars.map(starName))}${star ? ` (simge ${star.symbol})` : ' (doğum saati bilinmediği için kesin değil)'}, yıldızsal Ay burcu ${moon}`,
       r.dasha && `${lead}; ana dönem ${span(r.dasha.current)}, alan ${HOUSE_AREA[r.dasha.house]}; alt dönem ${span(r.dasha.sub)}, alan ${HOUSE_AREA[r.dasha.subHouse]}`,
+      deep && lagnaLord && `Yükselen ${signName(r.lagnaSign!)}, yöneticisi ${LORDS[lagnaLord.lord].nameTr} ${lagnaLord.house}. evde; ruh gezegeni ${LORDS[deep.ranking[0].planet].nameTr}; iş evi yöneticisi ${LORDS[deep.lordOf(10).lord].nameTr} ${deep.lordOf(10).house}. evde; aşk evi yöneticisi ${LORDS[deep.lordOf(7).lord].nameTr} ${deep.lordOf(7).house}. evde${deep.yogas.length ? `; bağlar ${deep.yogas.map((y) => YOGA_GUIDE[y.id].name + (y.weak ? ' (zayıf)' : '')).join(', ')}` : ''}`,
       r.saturn && `Sade Sati ${r.saturn.isNow ? 'sürüyor' : 'şu an yok'}: ${dayTr(r.saturn.start, place, true)} – ${dayTr(r.saturn.end, place, true)}`,
       dossier.isTimeApproximate && 'dönemler doğum saati olmadan hesaplanamadı, tahmin yürütme',
     ].filter(Boolean).join('. '),
   };
 }
 
-function readChinese({ bazi: r }: SchoolReports, input: BirthInput, now: Date): SchoolReading {
+function readChinese({ bazi: r, baziDepth: deep }: SchoolReports, input: BirthInput, now: Date): SchoolReading {
   const place = input.location;
   const master = `${r.dayMaster.yang ? 'Yang' : 'Yin'} ${r.dayMaster.phase}`;
   const guide = DAY_MASTER_GUIDE[r.day.stem];
@@ -158,8 +223,10 @@ function readChinese({ bazi: r }: SchoolReports, input: BirthInput, now: Date): 
   const ranked = Object.entries(r.phaseCounts).sort((a, b) => b[1] - a[1]);
   const most = ranked.filter(([, n]) => n === ranked[0][1]).map(([p]) => p);
   const pillars = [r.year, r.month, r.day, ...(r.hour ? [r.hour] : [])];
-  const bondYear = (branch: number) => YEAR_BOND_GUIDE[animalBond(branch, r.year.branch)];
   const starts = dayTr(r.now.nextYearStarts, place, true);
+  const strength = deep.strength && STRENGTH_GUIDE[deep.strength.level];
+  const [work, love] = [TEN_GODS[deep.work], TEN_GODS[deep.love]];
+  const yearText = ({ relation: rel, bond }: YearAhead) => `${YEAR_THEME[rel].text}${bond === 'none' ? '' : ` ${YEAR_BOND_GUIDE[bond]}`}`;
   return {
     result: `${master}, ${animal} yılı`,
     line: guide.text,
@@ -172,6 +239,14 @@ function readChinese({ bazi: r }: SchoolReports, input: BirthInput, now: Date): 
         title: 'Sen hangi unsursun?',
         facts: [
           { term: 'Öz unsurun', value: master, text: `Simgesi ${guide.image}. ${guide.text}` },
+          ...(strength && deep.strength ? [{
+            term: 'Unsurunun gücü', value: strength.name,
+            text: `${deep.strength.season ? 'Seni taşıyan bir mevsimde doğdun.' : 'Seni zorlayan bir mevsimde doğdun.'} ${strength.text}`,
+          }] : []),
+          ...(deep.needs.length ? [{
+            term: 'Sana iyi gelen', value: deep.needs.join(', '), color: GOOD,
+            text: deep.needs.slice(0, 2).map((p) => `${p} için: ${PHASE_FEED[p]}.`).join(' '),
+          }] : []),
           { term: 'Yıl hayvanın', value: pillarTr(r.year), text: 'Çevrenin seni nasıl gördüğünü anlatır. Asıl seni gün sütunun, yani öz unsurun gösterir.' },
           {
             term: 'En çok olan', value: most.join(', '), text: `Haritanda en çok ${most.map((p) => `${PHASE_MEANING[p]}`).join(', ')} var. Zorlanınca ilk buna yaslanırsın.`,
@@ -182,16 +257,41 @@ function readChinese({ bazi: r }: SchoolReports, input: BirthInput, now: Date): 
         ],
       },
       {
-        title: 'Yıllar sana nasıl davranır?',
+        title: 'İşte, aşkta ve parada',
         facts: [
-          { term: `${dayTr(r.now.nextYearStarts, place)} gününe kadar`, value: pillarTr(r.now.year), text: bondYear(r.now.year.branch) },
-          { term: `${starts} sonrası`, value: pillarTr(r.now.nextYear), text: bondYear(r.now.nextYear.branch) },
+          { term: 'İşin, ay sütunun', value: work.name, text: `${work.gift} ${work.work}` },
+          { term: 'Aşkın, gün sütunun', value: love.name, text: love.love },
+          {
+            term: 'Paran', value: deep.wealth.visible ? 'Görünür' : deep.wealth.hidden ? 'Gizli' : 'Emekle gelir',
+            text: deep.wealth.visible
+              ? 'Para işareti haritanda açıkta. Fırsatı kolay görürsün, başkaları da görür; birikimini ortada bırakma.'
+              : deep.wealth.hidden
+                ? 'Para işareti sütunlarının içinde saklı. Sessizce biriktirdiğin, gösterdiğinden iyi büyür.'
+                : 'Haritanda para işareti yok. Bu parasızlık demek değil: kazancın doğrudan para peşinden değil, ustalığından gelir.',
+          },
+          { term: 'Dikkat etmen gereken', color: HARD, text: love === work ? work.risk : `İşte: ${work.risk} Yakınlıkta: ${love.risk}` },
+        ],
+      },
+      ...(deep.bonds.length ? [{
+        title: 'Hayatının parçaları anlaşıyor mu?',
+        facts: deep.bonds.slice(0, 3).map(({ a, b, bond }) => ({
+          term: `${BRANCHES[r[a]!.branch].animal} ve ${BRANCHES[r[b]!.branch].animal}`, value: bond === 'clash' ? 'Karşıt' : 'Uyumlu', color: bond === 'clash' ? HARD : GOOD,
+          text: bond === 'clash'
+            ? `Bir yanda ${PILLAR_AREA[a]}, bir yanda ${PILLAR_AREA[b]}: seni ayrı yönlere çekerler. İkisine ayrı zaman ayırınca gerilim azalır.`
+            : `Bir yanda ${PILLAR_AREA[a]}, bir yanda ${PILLAR_AREA[b]}: birbirini desteklerler. Birinde attığın adım ötekine de yarar.`,
+        })),
+      }] : []),
+      {
+        title: 'Bu yıl ve gelecek yıl',
+        facts: [
+          { term: `${dayTr(r.now.nextYearStarts, place)} gününe kadar, ${YEAR_THEME[deep.years[0].relation].word}`, value: pillarTr(r.now.year), text: yearText(deep.years[0]) },
+          { term: `${starts} sonrası, ${YEAR_THEME[deep.years[1].relation].word}`, value: pillarTr(r.now.nextYear), text: yearText(deep.years[1]) },
         ],
       },
     ],
     notes: [
       ...r.notes,
-      ...(r.hour ? [] : ['Doğum saatin bilinmediği için saat sütunu boş bırakıldı. Gece yarısına yakın doğduysan gün sütunu da değişebilir.']),
+      ...(r.hour ? [] : ['Doğum saatin bilinmediği için saat sütunu boş bırakıldı. Gece yarısına yakın doğduysan gün sütunu da değişebilir.', ...(strength ? [] : ['Unsurunun gücü de doğum saatine göre değişiyor, bu yüzden söylenmedi.'])]),
     ],
     steps: [
       `Sütunların: yıl ${hanzi(r.year)} ${pillarTr(r.year)}, ay ${hanzi(r.month)} ${pillarTr(r.month)}, gün ${hanzi(r.day)} ${pillarTr(r.day)}${r.hour ? `, saat ${hanzi(r.hour)} ${pillarTr(r.hour)}` : ''}.`,
@@ -199,10 +299,12 @@ function readChinese({ bazi: r }: SchoolReports, input: BirthInput, now: Date): 
       ...(r.solarClock ? [
         `Saat sütunu güneş saatine göredir. Doğduğun yerde güneş saati ${r.solarClock} idi.${r.clockWouldDiffer ? ' Duvar saatini kullanan hesaplayıcılarda bu sütun farklı çıkar.' : ''}`,
       ] : []),
-      `Görünen ${pillars.length * 2} işaretin unsurları sayıldı: ${Object.entries(r.phaseCounts).map(([p, n]) => `${p} ${n}`).join(', ')}. Dalların içindeki gizli unsurlar sayılmadı.`,
+      `Görünen ${pillars.length * 2} işaretin unsurları sayıldı: ${Object.entries(r.phaseCounts).map(([p, n]) => `${p} ${n}`).join(', ')}.`,
+      `İş ve aşk, ay ve gün hayvanının içindeki ana işaretin öz unsurunla bağından okundu: iş ${work.hanzi}, aşk ${love.hanzi}.`,
+      'Unsurun gücü üç şeye bakar: doğduğun mevsim, sütunlarda kendi unsurunun kökü ve görünen destek. Mevsim iki kat sayıldı. Ustalar bu ölçüyü farklı tartabilir.',
       'On yıllık şans dönemleri cinsiyete göre ileri ya da geri sayılır. Uygulama cinsiyet sormadığı için gösterilmez.',
     ],
-    ai: `Çin (BaZi): öz unsur ${master} (${guide.image}), sütunlar ${pillars.map(pillarTr).join(' / ')}${r.hour ? '' : ' (saat bilinmiyor)'}, eksik unsur ${r.missing.join(', ') || 'yok'}. İçinde bulunulan yıl ${pillarTr(r.now.year)}: ${bondYear(r.now.year.branch)} ${starts} günü ${pillarTr(r.now.nextYear)} yılı başlar: ${bondYear(r.now.nextYear.branch)}`,
+    ai: `Çin (BaZi): öz unsur ${master} (${guide.image}), sütunlar ${pillars.map(pillarTr).join(' / ')}${r.hour ? '' : ' (saat bilinmiyor)'}, eksik unsur ${r.missing.join(', ') || 'yok'}. İçinde bulunulan yıl ${pillarTr(r.now.year)}: ${yearText(deep.years[0])} ${starts} günü ${pillarTr(r.now.nextYear)} yılı başlar: ${yearText(deep.years[1])}${strength ? ` Unsur gücü ${strength.name}.` : ''}${deep.needs.length ? ` İyi gelen unsurlar ${deep.needs.join(', ')}.` : ''} İş işareti ${work.name}: ${work.work} Aşk işareti ${love.name}: ${love.love}`,
   };
 }
 
@@ -371,4 +473,38 @@ export function readRulersNow({ jyotish, nucum }: SchoolReports, dossier: Fortun
       ? `${rows.filter((r) => r.lord === shared).length} gelenek aynı gezegeni gösteriyor: ${shared}. Bu dönemin konusu ${theme.theme}. ${theme.advice}`
       : 'Üç gelenek üç ayrı gezegen gösteriyor. Tek bir büyük konu yok; her biri hayatının başka bir yanını anlatıyor.',
   };
+}
+
+/** The person in a few sentences, each from the system that says it best. */
+export interface PortraitLine {
+  id: SystemId;
+  label: string;
+  text: string;
+  /** The result the sentence rests on. */
+  source: string;
+}
+
+export function readPortrait({ jyotish, bazi, nucum }: SchoolReports, dossier: FortuneDossier, input: BirthInput): PortraitLine[] {
+  const { enneagram: en, numerology: num, humanDesign: hd } = dossier;
+  const place = input.location;
+  const star = jyotish.stars.length === 1 ? jyotish.stars[0] : null;
+  const lines: PortraitLine[] = [
+    { id: 'chinese', label: 'Özün', text: DAY_MASTER_GUIDE[bazi.day.stem].text, source: `Çin, ${bazi.dayMaster.yang ? 'Yang' : 'Yin'} ${bazi.dayMaster.phase}` },
+  ];
+  if (star !== null) {
+    lines.push(
+      { id: 'vedic', label: 'Güçlü yanın', text: NAKSHATRA_GUIDE[star].trait, source: `Hint, ${starName(star)} yıldızı` },
+    );
+  } else lines.push({ id: 'numerology', label: 'Güçlü yanın', text: num.lifePathStory, source: `Numeroloji, yaşam yolu ${num.numbers.lifePath}` });
+  if (en.source === 'test') lines.push({ id: 'enneagram', label: 'Kör noktan', text: en.info.blindSpot, source: `Enneagram, Tip ${en.type}` });
+  else if (star !== null) lines.push({ id: 'vedic', label: 'Zorlandığın yer', text: NAKSHATRA_SHADOW[star], source: `Hint, ${starName(star)} yıldızı` });
+  if (!dossier.isTimeApproximate) lines.push({ id: 'hd', label: 'Karar verirken', text: hd.authorityRuleTr, source: `Human Design, ${hd.innerAuthorityTr}` });
+  if (nucum.firdaria) {
+    const { lord, end } = nucum.firdaria.current;
+    lines.push({
+      id: 'nucum', label: 'Şu anki dönemin', source: `Müneccim geleneği, ${LORDS[lord].nameTr} dönemi`,
+      text: `${dayTr(end, place, true)} gününe kadar konun ${LORDS[lord].theme}. ${LORDS[lord].advice}`,
+    });
+  }
+  return lines;
 }
