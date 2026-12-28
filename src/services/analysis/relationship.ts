@@ -2,6 +2,7 @@ import type { BirthInput, PlanetId, WesternChartResult } from '../../types';
 import { buildChartAt, generateWesternChart, getHouseForLongitude, normalizeDegrees, ZODIAC_SIGNS } from '../astronomyEngine';
 import { HOUSE_AREA } from '../personalSignalEngine';
 import { separation } from './skyContacts';
+import { BOND_SENTENCES } from './bondSentences';
 
 /**
  * Two charts side by side. The result is six separate subjects, each with what helps and what
@@ -111,28 +112,28 @@ const PRESSING: PointId[] = ['mars', 'saturn', 'uranus', 'pluto'];
 const TEXT: Record<BondId, { label: string } & Record<BondTone, { headline: string; plain: string; tip: string }>> = {
   emotion: {
     label: 'Duygusal yakınlık',
-    easy: { headline: 'Birbirinizi sözsüz anlayabiliyorsunuz', plain: 'Yan yana olunca rahatlamak ikinize de kolay gelebilir.', tip: 'Rahatlığa güvenip teşekkür etmeyi unutmayın.' },
+    easy: { headline: 'Birbirinizi sözsüz anlayabiliyorsunuz', plain: 'Zor bir günün sonunda birbirinizin yanında gevşeyebilirsiniz. Uzun uzun açıklamak gerekmeyebilir.', tip: 'Rahatlığa güvenip teşekkür etmeyi unutmayın.' },
     mixed: { headline: 'Yakınsınız ama ritminiz farklı', plain: 'Biriniz konuşmak isterken öbürünüz sessizlik isteyebilir. İkisi de sevgisizlik değildir.', tip: 'Üzgünken neye ihtiyacınız olduğunu sakin bir günde birbirinize anlatın.' },
     effort: { headline: 'Duyguyu farklı dilde söylüyorsunuz', plain: 'Birinin küçük bulduğu şey öbürünü kırabilir. Tahmin etmek yerine sormak işe yarar.', tip: '“Şu an beni dinlemeni mi istersin, çözüm mü?” diye sorun.' },
     faint: { headline: 'Duygu tarafında öne çıkan bir bağ yok', plain: 'Haritalar burada az şey söylüyor. Yakınlığı birlikte geçirdiğiniz zaman kurar.', tip: 'Küçük ve düzenli bir alışkanlık edinin.' },
   },
   talk: {
     label: 'İletişim',
-    easy: { headline: 'Sohbetiniz kolay akıyor', plain: 'Aynı konuyu benzer hızda düşünmeniz daha kolay.', tip: 'Zor konuları da bu rahatlığın olduğu bir anda açın.' },
+    easy: { headline: 'Sohbetiniz kolay akıyor', plain: 'Sıradan bir konu bile saatlerce konuşulabilir. Derdini anlatmak için doğru kelimeyi aramak gerekmeyebilir.', tip: 'Zor konuları da bu rahatlığın olduğu bir anda açın.' },
     mixed: { headline: 'Çok konuşup az anlaşabilirsiniz', plain: 'Sohbet var, ama önemli konuda biriniz yanlış anlayabilir.', tip: 'Önemli bir kararı konuştuktan sonra birer cümleyle tekrar edin.' },
     effort: { headline: 'Söz kolay yanlış anlaşılıyor', plain: 'Ses tonu ya da kısa bir mesaj gereksiz tartışma başlatabilir.', tip: 'Kırıcı konuyu mesajla değil yüz yüze konuşun.' },
     faint: { headline: 'İletişimde belirgin bir işaret yok', plain: 'Nasıl konuşacağınızı haritadan çok alışkanlıklarınız belirler.', tip: 'Birbirinize günde bir gerçek soru sorun.' },
   },
   attraction: {
     label: 'Çekim ve romantizm',
-    easy: { headline: 'Aranızda doğal bir çekim teması var', plain: 'Birbirinizi beğenmek ve bunu göstermek kolay olabilir.', tip: 'İlgiyi alışkanlığa bırakmayın, küçük sürprizleri sürdürün.' },
+    easy: { headline: 'Aranızda doğal bir çekim teması var', plain: 'Bakışmak, şakalaşmak ve ilgi göstermek kendiliğinden gelebilir.', tip: 'İlgiyi alışkanlığa bırakmayın, küçük sürprizleri sürdürün.' },
     mixed: { headline: 'Çekim var, temposu inişli çıkışlı', plain: 'Bir gün çok yakın, bir gün uzak hissedebilirsiniz.', tip: 'Uzak hissettiğinizde hemen anlam yüklemeyin, bir gün bekleyip konuşun.' },
     effort: { headline: 'Kıvılcım da var, inat da', plain: 'Çekim ve gurur aynı yerden gelebilir. Yarış başlarsa ikiniz de yorulursunuz.', tip: 'Kimin haklı olduğunu değil, neye üzüldüğünüzü konuşun.' },
     faint: { headline: 'Çekim haritalarda öne çıkmıyor', plain: 'Bu, çekim olmadığı anlamına gelmez. Bağınız başka bir yerden kurulmuş olabilir.', tip: 'Sizi yakınlaştıran ortak ilgiyi büyütün.' },
   },
   trust: {
     label: 'Güven ve uzun yol',
-    easy: { headline: 'Birbirinize dayanak olabilirsiniz', plain: 'Söz vermek ve sözü tutmak ikinizi de rahatlatır.', tip: 'Ortak bir hedefi yazıya dökün.' },
+    easy: { headline: 'Birbirinize dayanak olabilirsiniz', plain: 'Para, ev ya da zor bir dönem gibi konularda birbirinize güvenebilirsiniz.', tip: 'Ortak bir hedefi yazıya dökün.' },
     mixed: { headline: 'Bağlılık var, yükü eşit değil', plain: 'Biriniz daha çok sorumluluk alıyor gibi hissedebilir.', tip: 'Kimin neyi üstlendiğini açıkça paylaşın.' },
     effort: { headline: 'Güven zamanla ve emekle kuruluyor', plain: 'Eleştiri ya da mesafe kolay incitebilir. Sabır ve açık sınırlar gerekir.', tip: 'Eleştirmeden önce iyi giden bir şeyi söyleyin.' },
     faint: { headline: 'Uzun yol için belirgin bir işaret yok', plain: 'Kalıcılık haritadan değil, ikinizin seçiminden gelir.', tip: 'Beklentinizi acele etmeden konuşun.' },
@@ -146,17 +147,11 @@ const TEXT: Record<BondId, { label: string } & Record<BondTone, { headline: stri
   },
   growth: {
     label: 'Birlikte gelişim',
-    easy: { headline: 'Birbirinizin ufkunu açıyorsunuz', plain: 'Birlikte plan yapmak ve öğrenmek ikinize de iyi gelir.', tip: 'Birlikte öğreneceğiniz bir şey seçin.' },
+    easy: { headline: 'Birbirinizin ufkunu açıyorsunuz', plain: 'Biriniz bir hayal anlattığında öbürünüz “hadi deneyelim” diyebilir.', tip: 'Birlikte öğreneceğiniz bir şey seçin.' },
     mixed: { headline: 'Birlikte büyürken değişiyorsunuz', plain: 'Biriniz hızlı değişirken öbürünüz alıştığı düzeni arayabilir.', tip: 'Yeni kararları birbirinize erkenden haber verin.' },
     effort: { headline: 'Hedefleriniz farklı yöne çekiyor', plain: 'Aynı şeyi istemek zorunda değilsiniz, ama ortak bir nokta seçmek gerekir.', tip: 'Birer hedef yazın, kesişeni bulun.' },
     faint: { headline: 'Ortak hedef haritada öne çıkmıyor', plain: 'Birlikte nereye gideceğinizi siz belirlersiniz.', tip: 'Üç ay sonrası için küçük bir plan yapın.' },
   },
-};
-
-const SIDE: Record<string, string> = {
-  sun: 'özgüveni', moon: 'duyguları', mercury: 'konuşma biçimi', venus: 'sevgi dili', mars: 'isteği ve öfkesi', jupiter: 'iyimserliği',
-  saturn: 'sorumluluk duygusu', uranus: 'özgürlük ihtiyacı', neptune: 'hayalleri', pluto: 'kontrol isteği', rahu: 'gitmek istediği yön',
-  asc: 'duruşu', mc: 'hedefleri',
 };
 
 /** "Ayşe’nin", "Can’ın": the ending follows the last vowel, and a final vowel takes an n. */
@@ -166,6 +161,17 @@ export function possessive(name: string): string {
   const vowel = lower.match(/[aıoueiöü](?=[^aıoueiöü]*$)/)?.[0] ?? 'e';
   const ending = 'aı'.includes(vowel) ? 'ın' : 'ei'.includes(vowel) ? 'in' : 'ou'.includes(vowel) ? 'un' : 'ün';
   return `${name}’${/[aıoueiöü]$/.test(lower) ? 'n' : ''}${ending}`;
+}
+
+/** The sentence for one contact, told with both names. `first` owns the point `p`, `second` owns `q`. */
+export function bondSentence(p: string, q: string, first: string, second: string, isGood: boolean): string {
+  const straight = BOND_SENTENCES[`${p} ${q}`];
+  const found = straight ?? BOND_SENTENCES[`${q} ${p}`];
+  const [a, b] = straight ? [first, second] : [second, first];
+  if (!found) return isGood ? `${a} ve ${b} burada birbirine iyi gelebilir.` : `${a} ve ${b} burada zaman zaman çekişebilir.`;
+  return found[isGood ? 0 : 1].replace(/\{([abAB])\}/g, (_, k: string) =>
+    k === 'a' ? a : k === 'b' ? b : possessive(k === 'A' ? a : b)
+  );
 }
 
 const firstName = (name: string, fallback: string) => name.trim().split(/\s+/)[0] || fallback;
@@ -198,6 +204,15 @@ export const circularMidpoint = (a: number, b: number): number =>
 
 const signName = (longitude: number) => ZODIAC_SIGNS[Math.floor(longitude / 30) % 12].nameTr;
 
+const HOUSE_EFFECT: Partial<Record<PlanetId, string>> = {
+  sun: 'öne çıkarabilir',
+  moon: 'duygusal hale getirebilir',
+  venus: 'güzelleştirebilir',
+  mars: 'hareketlendirebilir',
+  jupiter: 'büyütebilir',
+  saturn: 'ciddiye aldırabilir',
+};
+
 const ELEMENT_BOND: Record<string, string> = {
   Ateş: 'Birlikte harekete geçtiğinizde canlanan bir ilişki. Durağanlık sizi sıkar.',
   Toprak: 'Birlikte bir şey kurduğunuzda güçlenen bir ilişki. Söz ve düzen önemlidir.',
@@ -225,9 +240,7 @@ export function buildRelationship(a: BirthInput, b: BirthInput): RelationshipRep
       const weight = aspect.weight * (1 - orb / aspect.orb) * axis;
       const entry = (relevance: number, itsTone = tone): BondEvidence => ({
         text: `${nameA} ${pa.nameTr} ile ${nameB} ${pb.nameTr}`,
-        plain: `${possessive(nameA)} ${SIDE[pa.id]} ile ${possessive(nameB)} ${SIDE[pb.id]} ${
-          itsTone > 0 ? 'birbirine iyi geliyor' : aspect.angle === 0 ? 'aynı yerde buluşuyor, yoğunluğu yüksek' : 'zaman zaman çekişiyor'
-        }.`,
+        plain: bondSentence(pa.id, pb.id, nameA, nameB, itsTone > 0),
         aspectTr: aspect.nameTr,
         orb,
         tone: itsTone,
@@ -263,7 +276,8 @@ export function buildRelationship(a: BirthInput, b: BirthInput): RelationshipRep
       .filter((p) => ['sun', 'moon', 'venus', 'mars', 'jupiter', 'saturn'].includes(p.id) && !(guestUnknown && p.id === 'moon'))
       .map<HouseOverlay>((p) => {
         const house = getHouseForLongitude(p.tropicalLongitude, home.houses);
-        return { planetTr: p.nameTr, owner, host, house, text: `${owner} ${p.nameTr}, ${host} haritasında ${house}. evde: ${HOUSE_AREA[house]}` };
+        const text = `${owner}, ${possessive(host)} “${HOUSE_AREA[house]}” tarafını ${HOUSE_EFFECT[p.id]} (${p.nameTr}, ${house}. ev).`;
+        return { planetTr: p.nameTr, owner, host, house, text };
       });
 
   const notes: string[] = [];

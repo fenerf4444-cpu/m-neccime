@@ -11,7 +11,7 @@ import { buildChildReport } from '../src/services/analysis/childChart';
 import { HORARY_TOPICS, castHorary, readQuestions } from '../src/services/analysis/horary';
 import { buildLifeCycles } from '../src/services/analysis/lifeCycles';
 import { type LifeEvent, rectify } from '../src/services/analysis/rectification';
-import { buildRelationship, circularMidpoint, describeRelationshipForAi, possessive } from '../src/services/analysis/relationship';
+import { bondSentence, buildRelationship, circularMidpoint, describeRelationshipForAi, possessive } from '../src/services/analysis/relationship';
 import { DAY_MS, findContacts, findSolarReturn, jdOf, longitudeOf, msOf, progressedJd, separation, transitMovers } from '../src/services/analysis/skyContacts';
 import { buildYearMap, yearHighlights } from '../src/services/analysis/yearMap';
 import { buildYearSky } from '../src/services/analysis/yearSky';
@@ -290,4 +290,20 @@ it('draws the same easiest and hardest month that the text names', () => {
   expect(stars.findIndex((s) => s.role === 'easiest')).toBe(easiest ? map.months.indexOf(easiest) : -1);
   expect(stars.findIndex((s) => s.role === 'hardest')).toBe(hardest ? map.months.indexOf(hardest) : -1);
   expect(Math.max(...stars.map((s) => Math.abs(s.height)))).toBeCloseTo(1);
+});
+
+describe('Relationship sentences', () => {
+  it('tells every contact a report can show in its own words, with both names', () => {
+    for (let n = 0; n < 40; n++) {
+      const other = { ...PARTNER, birthDate: `${1960 + n}-${String((n % 12) + 1).padStart(2, '0')}-${String((n % 27) + 1).padStart(2, '0')}` };
+      for (const e of buildRelationship(SAMPLE_INPUT, other).themes.flatMap((t) => t.evidence)) {
+        expect(e.plain, e.text).not.toMatch(/burada birbirine|burada zaman zaman|[{}]|undefined|(\S+), \1’/);
+      }
+    }
+  });
+
+  it('keeps the sides straight whichever chart the planet is in', () => {
+    expect(bondSentence('moon', 'saturn', 'Ayşe', 'Can', false)).toBe('Can ciddileşince Ayşe kendini yargılanmış hissedebilir.');
+    expect(bondSentence('saturn', 'moon', 'Ayşe', 'Can', false)).toBe('Ayşe mesafeli davranınca Can sevilmediğini düşünebilir.');
+  });
 });
