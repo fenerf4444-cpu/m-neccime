@@ -128,7 +128,7 @@ export default defineConfig(() => {
         workbox: {
           importScripts: ['/push-sw.js'],
           globPatterns: ['**/*.{js,css,html,ico,png,webp,svg,woff,woff2}'],
-          globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*'],
+          globIgnores: ['push-sw.js', 'assets/aistudio/**', 'tarot/**', 'unluler/**', 'assets/system-*', 'assets/planet-*', 'assets/sky-*-share-*'],
           navigateFallbackDenylist: [/^\/api\//],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           runtimeCaching: [
@@ -158,12 +158,12 @@ export default defineConfig(() => {
               },
             },
             {
-              // The moving sky, fetched whole once the app is on screen.
-              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/vortex-'),
+              // The skies, each fetched when its turn comes.
+              urlPattern: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/sky-'),
               handler: 'CacheFirst',
               options: {
-                cacheName: 'moving-sky',
-                expiration: { maxEntries: 1 },
+                cacheName: 'skies',
+                expiration: { maxEntries: 20 },
               },
             },
             {

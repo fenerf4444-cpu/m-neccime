@@ -9,8 +9,9 @@ import {
   VideoSampleSink,
 } from 'mediabunny';
 import { loadMovingSky } from './movingSky';
+import type { Sky } from './skies';
 
-/** The sky plays forward for this long, then back again; one direction is enough for a post. */
+/** Long enough for a post, and shorter than every sky. */
 const SECONDS = 8;
 const FRAME_RATE = 24;
 const BITRATE = 6_000_000;
@@ -18,11 +19,12 @@ const BITRATE = 6_000_000;
 /** Lays a finished page over every frame of the moving sky. */
 export async function encodeOverSky(
   page: HTMLCanvasElement,
-  sky: { top: number; height: number },
+  sky: Sky,
+  place: { top: number; height: number },
   signal: AbortSignal,
   onProgress: (share: number) => void,
 ): Promise<Blob> {
-  const input = new Input({ formats: [MP4], source: new BlobSource(await loadMovingSky()) });
+  const input = new Input({ formats: [MP4], source: new BlobSource(await loadMovingSky(sky)) });
   const track = await input.getPrimaryVideoTrack();
   if (!track) throw new Error('Hareketli gökyüzü okunamadı.');
 
@@ -41,7 +43,7 @@ export async function encodeOverSky(
     for await (const sample of new VideoSampleSink(track).samples(0, SECONDS)) {
       try {
         signal.throwIfAborted();
-        sample.draw(ctx, 0, sky.top, frame.width, sky.height);
+        sample.draw(ctx, 0, place.top, frame.width, place.height);
         ctx.drawImage(page, 0, 0);
         await source.add(sample.timestamp, sample.duration);
         onProgress(Math.min(1, sample.timestamp / SECONDS));

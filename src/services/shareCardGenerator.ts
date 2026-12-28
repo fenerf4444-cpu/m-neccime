@@ -1,8 +1,8 @@
 import type { FortuneDossier, PlanetId } from '../types';
 import { SITE_LABEL, SITE_URL } from '../config/site';
-import skyImage from '../assets/sky/share-sky.webp';
 import { LIFE_SPAN, lifeArcPoint, type MonthStar } from './analysis/yearSky';
 import { ZODIAC_SIGNS } from './astronomyEngine';
+import { currentSky } from './skies';
 
 export type ShareCardKind = 'mirror' | 'daily_card' | 'celebrity_twin' | 'synastry' | 'analysis';
 export type ShareCardFormat = 'story' | 'post' | 'square';
@@ -623,7 +623,7 @@ function createPage(format: ShareCardFormat): [HTMLCanvasElement, CanvasRenderin
 
 export async function renderShareCardBlob(payload: ShareCardPayload, format: ShareCardFormat): Promise<Blob> {
   const [canvas, ctx] = createPage(format);
-  const sky = await loadImage(skyImage).catch(() => null);
+  const sky = await loadImage(currentSky().share).catch(() => null);
   ctx.fillStyle = '#060A14';
   ctx.fillRect(0, 0, WIDTH, canvas.height);
   if (sky) ctx.drawImage(sky, 0, SKY_TOP[format], WIDTH, SKY_HEIGHT);
@@ -649,7 +649,7 @@ export async function renderShareCardVideo(
   onProgress: (share: number) => void,
 ): Promise<Blob> {
   const [page, pageCtx] = createPage(format);
-  const sky = await loadImage(skyImage).catch(() => null);
+  const sky = await loadImage(currentSky().share).catch(() => null);
   const [{ encodeOverSky }] = await Promise.all([import('./shareVideo'), drawPage(pageCtx, sky, payload, format)]);
-  return encodeOverSky(page, { top: SKY_TOP[format], height: SKY_HEIGHT }, signal, onProgress);
+  return encodeOverSky(page, currentSky(), { top: SKY_TOP[format], height: SKY_HEIGHT }, signal, onProgress);
 }

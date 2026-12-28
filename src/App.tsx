@@ -1359,7 +1359,7 @@ export const App: React.FC = () => {
       className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip"
       style={{ '--accent': accent } as React.CSSProperties}
     >
-      <SkyBackdrop still={shareCardPayload !== null} />
+      <SkyBackdrop still={shareCardPayload !== null} dim={activeTab !== 'today'} />
       <AnimatePresence>
         {isRevealing && <ChartReveal dossier={dossier} onDone={endReveal} />}
       </AnimatePresence>

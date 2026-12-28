@@ -1,6 +1,9 @@
-A lone figure in front of a turning galaxy: cut from a screen recording the owner of the app sent on
-28 December 2026. Its maker and licence are not known yet; ask the owner before using it anywhere else.
+Five moving skies that take turns behind the app and in shared cards (see `src/services/skies.ts`).
 
-- `vortex.mp4`: 16 s, no sound, plays forward and then back so the loop has no jump. Behind the app and shared videos.
-- `app-sky.webp`: its first frame, shown until the video plays, or instead of it.
-- `share-sky.webp`: one sharp frame, behind the pictures people share (loaded only when one is made).
+- `sky-girdap`: a lone figure in front of a turning galaxy, cut from a video the owner of the app sent on
+  28 December 2026 and confirmed on the same day as free to use here. 16 s, forward and then back.
+- `sky-aurora`, `sky-karadelik`, `sky-dolunay`, `sky-bulutsu`: made for this app, drawn by the shaders in
+  `scripts/sky`. 10 s (aurora 20 s), the end meets the start. The Moon is the NASA photograph in `../moon`.
+
+Each has `.mp4` (no sound), `-still.webp` (the first frame, shown until the video plays, or instead of it)
+and `-share.webp` (one sharp frame for shared pictures, loaded only when one is made).
