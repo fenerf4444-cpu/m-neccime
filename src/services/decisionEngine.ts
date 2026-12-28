@@ -64,7 +64,7 @@ export function topicOf(question: string): DecisionTopic {
 /** Questions a chart must not decide. The person is told who can. */
 const NOT_FOR_A_CHART: [RegExp, string][] = [
   [
-    /intihar|canıma kıy|kendimi öldür|kendime zarar|yaşamak istemi|ölmek isti|ölsem/,
+    /intihar|canıma kıy|kendimi (öldür|as(mak|ıca|sam)|kes(mek|ece|iyor))|kendime zarar|hayatıma son|yaşamak istem|ölmek ist|ölsem/,
     'Bunu haritana sormayalım, çünkü sen bundan çok daha önemlisin. Şu an tehlikedeysen ya da kendine zarar vermekten korkuyorsan 112\'yi ara ve güvendiğin birine hemen "yanımda kal" de. Yalnız taşımak zorunda değilsin.',
   ],
   [

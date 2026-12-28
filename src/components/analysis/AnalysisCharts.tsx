@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { SEASONS } from '../../services/analysis/cycleGuides';
 import type { LifeCycle } from '../../services/analysis/lifeCycles';
+import type { MoodDay } from '../../services/analysis/periodReading';
 import type { YearMap } from '../../services/analysis/yearMap';
 import { LIFE_SPAN, buildYearSky, lifeArcPoint } from '../../services/analysis/yearSky';
 import { hapticTick } from '../../services/hapticService';
@@ -221,3 +223,80 @@ export const TimeCurve: React.FC<{
     </figure>
   );
 };
+
+/** Seven days around one line: up is easy, down is tender. The length is the calculated weight. */
+export const MoodWeek: React.FC<{ days: MoodDay[]; selected: number; onSelect: (i: number) => void }> = ({ days, selected, onSelect }) => {
+  const still = useReducedMotion();
+  const top = Math.max(2, ...days.flatMap((d) => [d.support, d.effort]));
+  const x = (i: number) => 30 + i * 50;
+  const today = new Date().toDateString();
+  return (
+    <figure className="relative">
+      <svg viewBox="0 0 360 208" aria-hidden="true" className="w-full block overflow-visible">
+        <rect x={x(selected) - 22} y="4" width="44" height="200" rx="18" fill="#F4EFE0" fillOpacity="0.09" />
+        <line x1="6" x2="354" y1="86" y2="86" stroke="#F4EFE0" strokeOpacity="0.3" />
+        {days.map((d, i) => {
+          const [up, down] = [(d.support / top) * 70, (d.effort / top) * 70];
+          return (
+            <g key={d.date.getTime()}>
+              <motion.g initial={still ? false : { scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.6, delay: i * 0.05 }} style={{ transformOrigin: `${x(i)}px 86px` }}>
+                {up > 0 && <rect x={x(i) - 8} y={84 - up} width="16" height={up} rx="4" fill={SUPPORT} />}
+                {down > 0 && <rect x={x(i) - 8} y="88" width="16" height={down} rx="4" fill={EFFORT} />}
+              </motion.g>
+              {up + down === 0 && <circle cx={x(i)} cy="86" r="4" fill="#9AA2A5" />}
+              <text x={x(i)} y="180" textAnchor="middle" fontSize="14" fontWeight={selected === i ? 700 : 500} fill={selected === i ? '#FFF8E3' : '#B9B2A0'}>
+                {d.date.toLocaleDateString('tr-TR', { weekday: 'short' })}
+              </text>
+              <text x={x(i)} y="197" textAnchor="middle" fontSize="12" fill="#B9B2A0">{d.date.toDateString() === today ? 'bugün' : d.date.getDate()}</text>
+            </g>
+          );
+        })}
+      </svg>
+      <div role="group" aria-label="Haftanın günleri" className="absolute inset-x-0 top-0 grid grid-cols-7 aspect-[360/208] px-[1.4%]">
+        {days.map((d, i) => (
+          <button
+            key={d.date.getTime()}
+            type="button"
+            aria-pressed={selected === i}
+            aria-label={`${d.date.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}: ${d.word}`}
+            onClick={() => {
+              hapticTick();
+              onSelect(i);
+            }}
+            className="cursor-pointer rounded-2xl"
+          />
+        ))}
+      </div>
+      <figcaption className="pt-2"><Legend support="rahatlık" effort="hassasiyet" /></figcaption>
+    </figure>
+  );
+};
+
+/** The eight shapes of the Moon in a ring, one for each season of the long inner cycle. */
+export const SeasonWheel: React.FC<{ index: number }> = ({ index }) => (
+  <figure>
+    <svg viewBox="0 0 320 260" role="img" aria-label={`Sekiz yaşam mevsiminden ${index + 1}. sıradakindesin: ${SEASONS[index].name}`} className="w-full max-w-md mx-auto block overflow-visible">
+      <defs><Glow id="season-now" color={GOLD} /></defs>
+      <circle cx="160" cy="130" r="86" fill="none" stroke="#F4EFE0" strokeOpacity="0.18" />
+      {SEASONS.map((s, i) => {
+        const turn = ((i * 45 - 90) * Math.PI) / 180;
+        const [cx, cy] = [160 + Math.cos(turn) * 86, 130 + Math.sin(turn) * 86];
+        const r = i === index ? 17 : 11;
+        const gap = i * 45 + 22.5;
+        const bend = Math.cos((gap * Math.PI) / 180) * r;
+        const waxing = gap < 180;
+        const [lx, ly] = [160 + Math.cos(turn) * 122, 130 + Math.sin(turn) * 114];
+        return (
+          <g key={s.name}>
+            {i === index && <circle cx={cx} cy={cy} r="36" fill="url(#season-now)" />}
+            <circle cx={cx} cy={cy} r={r} fill="#111B34" stroke={i === index ? GOLD : '#F4EFE0'} strokeOpacity={i === index ? 1 : 0.4} />
+            <path d={`M${cx} ${cy - r}A${r} ${r} 0 0 ${waxing ? 1 : 0} ${cx} ${cy + r}A${Math.abs(bend)} ${r} 0 0 ${bend > 0 === waxing ? 0 : 1} ${cx} ${cy - r}Z`} fill={i === index ? GOLD : '#D8D2C2'} fillOpacity={i === index ? 1 : 0.7} />
+            <text x={lx} y={ly + 5} textAnchor="middle" fontSize="13" fontWeight={i === index ? 700 : 500} fill={i === index ? '#FFF8E3' : '#B9B2A0'}>{s.name}</text>
+          </g>
+        );
+      })}
+      <text x="160" y="125" textAnchor="middle" fontSize="14" fill="#B9B2A0">Şimdi</text>
+      <text x="160" y="152" textAnchor="middle" fontSize="25" fontWeight="600" fontFamily="Fraunces, Georgia, serif" fill="#FFF8E3">{SEASONS[index].name}</text>
+    </svg>
+  </figure>
+);

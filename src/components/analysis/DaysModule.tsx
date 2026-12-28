@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { DECISION_TOPICS, buildDayCalendar, describeCalendarForAi, pickDays, type CalendarDay, type DecisionTopic, type Verdict } from '../../services/decisionEngine';
-import { hapticTick } from '../../services/hapticService';
+import { DECISION_TOPICS, buildDayCalendar, describeCalendarForAi, pickDays, type DecisionTopic, type Verdict } from '../../services/decisionEngine';
 import { More, Section } from '../ReadingParts';
 import { EFFORT, SUPPORT } from './AnalysisCharts';
+import { Mark, MonthGrid } from './MonthGrid';
 import { AskRow, Chips, GoOn, Lead, Note, RemindButton, ShareButton, type ModuleProps } from './shared';
 
 const TONE: Record<Verdict, { word: string; ink: string }> = {
@@ -10,62 +10,10 @@ const TONE: Record<Verdict, { word: string; ink: string }> = {
   careful: { word: 'Sıradan', ink: '#F2D680' },
   wait: { word: 'Zorlayıcı', ink: EFFORT },
 };
-const WEEKDAYS = ['Pt', 'Sa', 'Ça', 'Pe', 'Cu', 'Ct', 'Pz'];
+const WORDS = { go: TONE.go.word, careful: TONE.careful.word, wait: TONE.wait.word };
 
 const longDay = (d: Date) => d.toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' });
 const shortDay = (d: Date) => d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
-
-/** Shape and colour both carry the rating, so it reads without telling colours apart. */
-const Mark: React.FC<{ verdict: Verdict }> = ({ verdict }) => (
-  <svg viewBox="0 0 12 12" aria-hidden="true" className="w-3 h-3">
-    {verdict === 'go' && <circle cx="6" cy="6" r="5" fill={SUPPORT} />}
-    {verdict === 'careful' && <circle cx="6" cy="6" r="2" fill="#F2D680" fillOpacity="0.55" />}
-    {verdict === 'wait' && <path d="M2 2L10 10M10 2L2 10" stroke={EFFORT} strokeWidth="2.2" strokeLinecap="round" />}
-  </svg>
-);
-
-const MonthGrid: React.FC<{ days: CalendarDay[]; selected: number; onSelect: (index: number) => void }> = ({ days, selected, onSelect }) => {
-  const lead = (days[0].date.getDay() + 6) % 7;
-  return (
-    <div className="space-y-2">
-      <div aria-hidden="true" className="grid grid-cols-7 text-center text-[13px] text-[#9AA2A5]">
-        {WEEKDAYS.map((d) => <span key={d}>{d}</span>)}
-      </div>
-      <div role="group" aria-label="Önündeki ay" className="grid grid-cols-7 gap-1">
-        {days.map((d, i) => {
-          const newMonth = i === 0 || d.date.getDate() === 1;
-          return (
-            <button
-              key={d.date.toDateString()}
-              type="button"
-              aria-pressed={i === selected}
-              aria-label={`${longDay(d.date)}: ${TONE[d.verdict].word}`}
-              onClick={() => {
-                hapticTick();
-                onSelect(i);
-              }}
-              style={i === 0 ? { gridColumnStart: lead + 1 } : undefined}
-              className={`h-16 rounded-2xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                i === selected ? 'bg-[#F4EFE0]/16 ring-2 ring-[#F2D680]' : 'bg-[#F4EFE0]/5 hover:bg-[#F4EFE0]/10'
-              }`}
-            >
-              <span className="h-3.5 text-[11px] leading-none text-[#B9B2A0]">
-                {i === 0 ? 'bugün' : newMonth ? d.date.toLocaleDateString('tr-TR', { month: 'short' }) : ''}
-              </span>
-              <span className="text-base leading-none font-semibold text-[#FFF8E3]">{d.date.getDate()}</span>
-              <Mark verdict={d.verdict} />
-            </button>
-          );
-        })}
-      </div>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-sm text-[#D8D2C2]">
-        {(['go', 'careful', 'wait'] as const).map((v) => (
-          <span key={v} className="inline-flex items-center gap-1.5"><Mark verdict={v} /> {TONE[v].word}</span>
-        ))}
-      </p>
-    </div>
-  );
-};
 
 export const DaysModule: React.FC<ModuleProps & { topic: DecisionTopic; onTopic: (topic: DecisionTopic) => void }> = ({ dossier, actions, topic, onTopic }) => {
   const days = useMemo(() => buildDayCalendar(dossier, topic), [dossier, topic]);
@@ -93,7 +41,7 @@ export const DaysModule: React.FC<ModuleProps & { topic: DecisionTopic; onTopic:
           onTopic(id);
         }}
       />
-      <MonthGrid days={days} selected={index} onSelect={setPicked} />
+      <MonthGrid days={days} words={WORDS} selected={index} onSelect={setPicked} />
 
       <section aria-live="polite" className="border-l-2 pl-5 space-y-2" style={{ borderColor: TONE[day.verdict].ink }}>
         <p className="text-sm font-semibold" style={{ color: TONE[day.verdict].ink }}>{TONE[day.verdict].word} bir gün</p>

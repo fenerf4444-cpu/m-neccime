@@ -1,5 +1,8 @@
 import { areaOfHouse } from './analysis/lifeAreas';
+import { buildLifeCycles, describeCyclesForAi } from './analysis/lifeCycles';
+import { describePeriodForAi, getPeriodReading, type PeriodAreaId } from './analysis/periodReading';
 import { describeYearForAi, getYearMap } from './analysis/yearMap';
+import { DECISION_TOPICS, buildDayCalendar, describeCalendarForAi, type DecisionTopic } from './decisionEngine';
 import type { BirthInput, DrawnCardState, FortuneDossier, PlanetId, PlanetPosition } from '../types';
 import { analyzeTarotResonance } from './deepSynthesisEngine';
 import { readQuestion, signalsAbout, spanForecast, type Topic } from './localQuestionEngine';
@@ -172,6 +175,38 @@ function yearFacts(dossier: FortuneDossier, input: BirthInput, question: string,
   return describeYearForAi(getYearMap(input, dossier), areas);
 }
 
+const PERIOD_AREAS_OF: Record<Topic['id'], PeriodAreaId[]> = {
+  love: ['love'], money: ['money'], career: ['work'], friends: ['circle'], family: ['circle', 'mood'], health: ['mood', 'body'], study: ['work', 'circle'],
+};
+
+/** The week or month the person sees in the Analiz tab, when the question is about one. */
+function periodFacts(dossier: FortuneDossier, question: string, { topic, span }: ReturnType<typeof readQuestion>): string {
+  // A question about how someone feels is about now, even when it names no time.
+  const kind = span === 'week' || span === 'month' ? span : topic?.id === 'health' && !span ? 'week' : null;
+  if (!kind) return '';
+  const next = /(gelecek|önümüzdeki|haftaya|öbür)/.test(question.toLocaleLowerCase('tr-TR')) ? 1 : 0;
+  return describePeriodForAi(getPeriodReading(dossier, kind, next), topic && PERIOD_AREAS_OF[topic.id]);
+}
+
+function cycleFacts(dossier: FortuneDossier, input: BirthInput, question: string): string {
+  const asks = /dönemimde|dönemim|dönemde(yim| mi)|yaşam döngü|mevsim|hayatımın|dönüşü|orta yaş|yaş kriz|dönüm nokta/.test(question.toLocaleLowerCase('tr-TR'));
+  return asks ? describeCyclesForAi(buildLifeCycles(input, dossier.westernChart)) : '';
+}
+
+const DAY_WORDS: [DecisionTopic, RegExp][] = [
+  ['sign', /imza|sözleşme|anlaşma/], ['move', /taşın|ev değiş/], ['travel', /yola|seyahat|tatil|uçuş/], ['message', /mesaj|yazsam|yazayım/],
+  ['meet', /buluş|görüş|randevu/], ['talk', /konuş|söyle/], ['work', /iş |iş[ei]|başvur|görev|proje/], ['money', /para|alışveriş|satın|harca/],
+];
+
+/** "Hangi gün?" is answered from the calculated calendar, never from a guess. */
+function dayFacts(dossier: FortuneDossier, question: string): string {
+  const text = question.toLocaleLowerCase('tr-TR');
+  if (!/hangi gün|uygun gün|en iyi gün|ne gün|hangi tarih/.test(text)) return '';
+  const topic = DAY_WORDS.find(([, words]) => words.test(text))?.[0] ?? 'general';
+  const label = DECISION_TOPICS.find((t) => t.id === topic)?.label ?? 'genel';
+  return describeCalendarForAi(label.toLocaleLowerCase('tr-TR'), buildDayCalendar(dossier, topic));
+}
+
 /** The part that depends on the question: which facts of the chart answer it. */
 export function buildReadingFocus(
   dossier: FortuneDossier,
@@ -179,10 +214,13 @@ export function buildReadingFocus(
   question: string,
   cards: DrawnCardState[] = []
 ): string {
-  const { topic, span } = readQuestion(question);
+  const asked = readQuestion(question);
+  const { topic, span } = asked;
+  const period = periodFacts(dossier, question, asked);
   const about = signalsAbout(dossier, topic, span);
   const dated = about.filter((s) => s.window);
-  const forecast = spanForecast(dossier, input, span);
+  // One calculation for one period: two would let the answer differ from the screen.
+  const forecast = period ? null : spanForecast(dossier, input, span);
   const links = cards.length > 0 ? analyzeTarotResonance(cards, dossier).cards : [];
 
   const parts = [
@@ -193,12 +231,15 @@ export function buildReadingFocus(
     about.length > 0
       ? `BU SORU İÇİN ÖNCELİKLİ SİNYALLER: ${about.slice(0, 5).map((s) => `[${s.id}]${s.window ? (isHelping(s.window) ? ' (lehine, adım atmaya uygun)' : ' (dikkat ister)') : ''}`).join(', ')}`
       : '',
-    topic && dated.length === 0
+    topic && dated.length === 0 && !period
       ? 'Bu konuda sorulan dönem için tarihli güçlü bir etki hesaplanmadı. Bunu açıkça söyle, tarih verme.'
       : '',
     forecast
       ? `SORULAN DÖNEM (${forecast.label}, ${forecast.dateRangeLabel}):\n${forecast.basis.map((b) => `- ${b}`).join('\n')}`
       : '',
+    period,
+    dayFacts(dossier, question),
+    cycleFacts(dossier, input, question),
     yearFacts(dossier, input, question, topic),
     links.length > 0
       ? `KARTLARIN HARİTADAKİ KARŞILIĞI:\n${cards
