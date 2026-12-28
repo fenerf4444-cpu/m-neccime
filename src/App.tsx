@@ -135,7 +135,7 @@ import {
   skipLifeQuestion,
   type LifeProfile,
 } from './services/lifeProfileService';
-import type { DecisionResult } from './services/decisionEngine';
+import { crisisNote, type DecisionResult } from './services/decisionEngine';
 import {
   loadPredictionLog,
   logPredictions,
@@ -750,6 +750,15 @@ export const App: React.FC = () => {
     async (payload: OracleCallPayload) => {
       lastPayloadRef.current = payload;
       handleStopSpeaking();
+      const crisis = crisisNote(payload.userMessage ?? '');
+      if (crisis) {
+        setOracleMood('listening');
+        setMessages((prev) => [
+          ...prev.filter((m) => !m.isError),
+          { id: `care_${Date.now()}`, sender: 'oracle', text: crisis, mood: 'listening', isCare: true },
+        ]);
+        return;
+      }
       setIsThinking(true);
       setOracleMood('gazing');
       if (payload.attachedCards && payload.attachedCards.length > 0) {

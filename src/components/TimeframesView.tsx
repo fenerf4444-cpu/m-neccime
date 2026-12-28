@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { buildReadingFocus } from '../services/readingBriefEngine';
+import { crisisNote } from '../services/decisionEngine';
 import { buildLocalMirror } from '../services/localQuestionEngine';
 import { motion } from 'motion/react';
 import { BirthInput, FortuneDossier } from '../types';
@@ -132,6 +133,12 @@ export const TimeframesView: React.FC<TimeframesViewProps> = ({
   const handleInvokeMirror = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (mirrorLoading) return;
+    const crisis = crisisNote(mirrorQuestion);
+    if (crisis) {
+      setMirrorResult(null);
+      setMirrorError(crisis);
+      return;
+    }
     hapticSelect();
     playOrbChime();
     setMirrorLoading(true);

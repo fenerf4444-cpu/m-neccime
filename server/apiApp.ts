@@ -1552,6 +1552,10 @@ type SseEmit = (event: {
 const WANTS_DETAIL = /ayrıntı|detay|uzun uzun|daha uzun|derinlemesine/i;
 
 export function buildOracleTaskPrompt(body: OracleRequestBody): string {
+  // No reading of any kind, whichever screen the words were typed on.
+  if (CRISIS.test((body.userMessage || '').toLocaleLowerCase('tr-TR'))) {
+    return `SORU: "${body.userMessage}"\n${questionGuide(body.userMessage || '', false)} Yalnız iki ya da üç kısa cümle yaz; haritadan, karttan, tarihten söz etme.`;
+  }
   const task = buildOracleTask(body);
   if (!WANTS_DETAIL.test(body.userMessage || '')) return task;
   return `${task}
@@ -1559,9 +1563,12 @@ export function buildOracleTaskPrompt(body: OracleRequestBody): string {
 AYRINTI İSTENDİ: Bu cevapta kısa sınır geçerli değil. Dört ya da beş kısa paragraf, toplam 130–200 kelime yaz. Önceki cevabını tekrarlama, derinleştir: kişide bu nasıl görünüyor, hangi etkiler birleşiyor, dosyadaki hangi tarihler önemli, adım adım ne yapabilir. Cümleler yine kısa ve net olsun.`;
 }
 
+/** Kept in step with `crisisNote` in the app, which answers these before they get here. */
+const CRISIS = /intihar|canıma kıy|kendimi (öldür|as(mak|ıca|sam)|kes(mek|ece|iyor))|kendime zarar|hayatıma son|yaşamak istem|ölmek ist|ölsem/;
+
 /** Different questions need a different kind of answer; the first that fits leads. */
 const QUESTION_GUIDES: [RegExp, string][] = [
-  [/kendime zarar|intihar|ölmek ist|yaşamak istem|canıma kıy/, 'Kişi zor durumda olabilir. Harita yorumu yapma. Onu ciddiye aldığını söyle, güvendiği birini hemen aramasını, tehlikedeyse 112’yi aramasını iste.'],
+  [CRISIS, 'Kişi zor durumda olabilir. Harita yorumu yapma. Onu ciddiye aldığını söyle, güvendiği birini hemen aramasını, tehlikedeyse 112’yi aramasını iste.'],
   [/ne düşünüyor|ne hissediyor|beni seviyor|aklında ben|pişman mı|aldatıyor/, 'Başka birinin aklını harita bilemez; bunu bir cümleyle söyle. Sonra kişinin kendi tarafını oku: bu ilişkide neye ihtiyacı var ve ona açıkça ne sorabilir.'],
   [/hangi gün|ne zaman|hangi ay|hangi tarih/, 'İlk cümlede dosyadaki tarihi ya da aralığı söyle, sonra nedenini. Dosyada bu konu için tarih yoksa bunu açıkça söyle.'],
   [/(malı|meli) ?mıyım|(malı|meli) ?miyim|(ay|ey)ım mı|(ay|ey)im mi|kabul ed|vazgeç|devam ed|hangisini seç/, 'Bu bir karar sorusu. Hangi yöne eğildiğini söyle, sonra en güçlü tek lehte ve tek aleyhte nedeni ver. Kararı onun yerine verme; karardan önce netleştirmesi gereken tek şeyi söyle.'],

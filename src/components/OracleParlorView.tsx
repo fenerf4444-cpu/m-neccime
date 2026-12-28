@@ -1461,9 +1461,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                         )}
                       </div>
 
-                      {isLastOracle && !msg.isStreaming && !msg.isError && !isThinking && renderLifeQuestion(msg)}
+                      {isLastOracle && !msg.isCare && !msg.isStreaming && !msg.isError && !isThinking && renderLifeQuestion(msg)}
 
-                      {isLastOracle && !msg.isStreaming && !msg.isError && !isThinking && (
+                      {isLastOracle && !msg.isCare && !msg.isStreaming && !msg.isError && !isThinking && (
                         <div className="flex flex-wrap gap-2">
                           {!msg.isLocal && !wasDetailed && (
                             <button
