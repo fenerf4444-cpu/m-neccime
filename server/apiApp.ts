@@ -4,6 +4,7 @@ import {
   AI_ROUTES,
   asRecord,
   cleanText,
+  corsHeaders,
   isCrossSite,
   resolveClientId,
   routeGroupFor,
@@ -1837,8 +1838,10 @@ export async function handleWebApiRequest(
   req: Request,
   clientAddress?: string
 ): Promise<Response> {
+  const cors = corsHeaders(req.headers.get('origin'));
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
   const url = new URL(req.url);
-  return toWebResponse(
+  const response = toWebResponse(
     await runApi({
       method: req.method.toUpperCase(),
       pathname: normalizeApiPath(url.pathname),
@@ -1852,4 +1855,6 @@ export async function handleWebApiRequest(
       },
     })
   );
+  for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+  return response;
 }

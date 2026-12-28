@@ -1,4 +1,5 @@
 import { LocationCoordinates } from '../types';
+import { apiUrl } from './platform';
 
 export const PRESET_LOCATIONS: LocationCoordinates[] = [
   { district: 'Fatih / Merkez', city: 'İstanbul', country: 'Türkiye', latitude: 41.0082, longitude: 28.9784, timezone: 3 },
@@ -66,7 +67,7 @@ export async function searchLocations(
       : trimmed;
 
   try {
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(apiQuery)}`);
+    const res = await fetch(apiUrl(`/api/geocode?q=${encodeURIComponent(apiQuery)}`));
     if (!res.ok) return localMatches;
     const data = (await res.json()) as { results?: LocationCoordinates[] };
     if (Array.isArray(data.results) && data.results.length > 0) {

@@ -1,4 +1,6 @@
 import React, { lazy, Suspense, useState, useRef, useEffect, useMemo } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
+import { ReportAnswer } from './ReportAnswer';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BirthInput,
@@ -248,6 +250,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   const [shuffledDeck, setShuffledDeck] = useState<TarotCard[]>([]);
   const [pickedCards, setPickedCards] = useState<DrawnCardState[]>([]);
   const [inspectedChatCard, setInspectedChatCard] = useState<DrawnCardState | null>(null);
+  useBackToClose(inspectedChatCard !== null, () => setInspectedChatCard(null));
   const [savedOracleMsgIds, setSavedOracleMsgIds] = useState<Record<string, boolean>>({});
 
   const questionDeck = useMemo(
@@ -1278,6 +1281,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
                                   </>
                                 )}
                               </button>
+                              {!msg.isLocal && !msg.isStreaming && <ReportAnswer answer={msg.text} />}
                             </div>
                           )}
                         </div>

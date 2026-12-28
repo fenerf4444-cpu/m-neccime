@@ -151,3 +151,11 @@ export function declineGuestRecords(): void {
     // asked again next time
   }
 }
+
+/** Every record of one account on this device. */
+export function eraseAccountFromDevice(uid: string): void {
+  for (const key of Object.keys(localStorage)) {
+    if (key.endsWith(`::${uid}`)) localStorage.removeItem(key);
+  }
+  if (activeAccount === uid) setActiveAccount(null);
+}

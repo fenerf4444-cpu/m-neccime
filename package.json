@@ -7,12 +7,19 @@
     "dev": "tsx server.ts",
     "start": "node server.ts --prod",
     "build": "vite build",
+    "build:android": "vite build --mode android && cap sync android",
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
     "@google/genai": "^3.9.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/three": "^0.187.0",
@@ -29,6 +36,7 @@
     "vite": "^6.2.3"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",

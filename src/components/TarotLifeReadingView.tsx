@@ -1,4 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
+import { ReportAnswer } from './ReportAnswer';
 import { buildReadingFocus } from '../services/readingBriefEngine';
 import { buildLocalTarotReading } from '../services/localQuestionEngine';
 import { motion, AnimatePresence } from 'motion/react';
@@ -109,6 +111,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
   const [readingResult, setReadingResult] = useState<TarotLifeReadingResult | null>(null);
   const [streamVerdict, setStreamVerdict] = useState<string>('');
   const [inspectedCard, setInspectedCard] = useState<DrawnCardState | null>(null);
+  useBackToClose(inspectedCard !== null, () => setInspectedCard(null));
 
   const fanRef = useRef<HTMLDivElement | null>(null);
   const lastHapticRef = useRef<number | null>(null);
@@ -647,6 +650,7 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
                 <span>Fal Odasında Sor</span>
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
+              <ReportAnswer answer={[readingResult.headline, readingResult.overallVerdict].join('\n')} />
             </div>
           </div>
 

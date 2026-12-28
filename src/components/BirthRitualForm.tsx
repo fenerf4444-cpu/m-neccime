@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { PRIVACY_URL } from '../config/site';
 import type { GuestRecordCounts } from '../services/accountStorage';
 import {
   BirthInput,
@@ -925,7 +926,12 @@ export const BirthRitualForm: React.FC<BirthRitualFormProps> = ({
           Yorumlar eğlence ve kişisel farkındalık içindir; sağlık, hukuk veya yatırım tavsiyesi
           değildir. Haritanı açtığında adın, doğum yerin ve harita verilerin yorum için Google
           Gemini&apos;ye gönderilir. Profillerin ve arşivin bu
-          cihazda saklanır; Google ile giriş yaparsan bulut hesabına da kaydedilir.
+          cihazda saklanır; Google ile giriş yaparsan bulut hesabına da kaydedilir. Uygulama 18 yaş ve
+          üzeri içindir. Haritanı açarak{' '}
+          <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="underline underline-offset-2 text-[#D8D2C2]">
+            gizlilik politikasını
+          </a>{' '}
+          kabul edersin.
         </p>
       </form>
     </div>

@@ -14,7 +14,7 @@ export const AI_ROUTES = new Set([
   '/api/daily',
 ]);
 
-type RouteGroup = 'ai' | 'tts' | 'lookup';
+type RouteGroup = 'ai' | 'tts' | 'lookup' | 'report';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -29,6 +29,7 @@ const LIMITS: Record<RouteGroup, { windowMs: number; max: number }[]> = {
     { windowMs: HOUR, max: 120 },
   ],
   lookup: [{ windowMs: MINUTE, max: 120 }],
+  report: [{ windowMs: HOUR, max: 10 }],
 };
 
 const MAX_TRACKED_CLIENTS = 5000;
@@ -79,9 +80,25 @@ export function resolveClientId(
   return forwarded || socketAddress || 'unknown';
 }
 
+/** The Android app shows its own files at this address; no website can have it. */
+const ANDROID_APP_ORIGIN = 'https://localhost';
+
 /** Browsers set Sec-Fetch-Site themselves, so another website cannot spend our Gemini quota. */
 export function isCrossSite(getHeader: (name: string) => string | undefined | null): boolean {
-  return getHeader('sec-fetch-site') === 'cross-site';
+  return getHeader('sec-fetch-site') === 'cross-site' && getHeader('origin') !== ANDROID_APP_ORIGIN;
+}
+
+/** Lets the Android app, and nobody else, read our answers from another address. */
+export function corsHeaders(origin: string | undefined | null): Record<string, string> {
+  if (origin !== ANDROID_APP_ORIGIN) return { Vary: 'Origin' };
+  return {
+    'Access-Control-Allow-Origin': ANDROID_APP_ORIGIN,
+    'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Expose-Headers': 'Retry-After',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
 }
 
 export function cleanText(value: unknown, maxLength: number): string {

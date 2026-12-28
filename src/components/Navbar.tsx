@@ -7,10 +7,12 @@ import {
   LucideIcon,
   Music2,
   SlidersHorizontal,
+  ShieldCheck,
   UserCog,
   Volume2,
 } from 'lucide-react';
 import { hapticTick } from '../services/hapticService';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
@@ -28,6 +30,7 @@ interface NavbarProps {
   cloudUserName?: string | null;
   isCloudSyncing?: boolean;
   onCloudAction?: () => void;
+  onOpenPrivacy: () => void;
 }
 
 /** One line in the settings sheet: what it is, and whether it is on. */
@@ -67,9 +70,11 @@ export const Navbar: React.FC<NavbarProps> = ({
   cloudUserName,
   isCloudSyncing = false,
   onCloudAction,
+  onOpenPrivacy,
 }) => {
   const [open, setOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  useBackToClose(open, () => setOpen(false));
 
   useEffect(() => {
     if (!open) return;
@@ -163,6 +168,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </button>
               )}
+              <button type="button" onClick={go(onOpenPrivacy)} className={row}>
+                <ShieldCheck className="w-5 h-5 text-[#F2D680] shrink-0" strokeWidth={1.8} />
+                Gizlilik ve verilerim
+              </button>
             </div>
           )}
         </div>

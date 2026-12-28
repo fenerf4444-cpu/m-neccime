@@ -84,6 +84,7 @@ import { fetchSseStream } from './services/streamingClient';
 import {
   GuestRecordCounts,
   declineGuestRecords,
+  eraseAccountFromDevice,
   getActiveAccount,
   getPendingGuestRecords,
   moveGuestRecordsToAccount,
@@ -93,6 +94,7 @@ import { ShareCardPayload } from './services/shareCardGenerator';
 import {
   createCloudArchiveRecord,
   createCloudReminder,
+  deleteCloudAccount,
   deleteCloudArchiveRecord,
   deleteCloudProfile,
   deleteCloudReminder,
@@ -107,6 +109,9 @@ import {
   watchAccount,
 } from './services/cloudClient';
 import { AnimatePresence, useReducedMotion } from 'motion/react';
+import { DELETE_ACCOUNT_QUERY } from './config/site';
+import { closeTopLayer } from './hooks/useBackToClose';
+import { connectNativeApp } from './services/platform';
 import { SkyBackdrop } from './components/SkyBackdrop';
 import { Navbar } from './components/Navbar';
 import { BottomNavBar, WorkspaceTabId } from './components/BottomNavBar';
@@ -142,6 +147,7 @@ const importParlor = () => import('./components/OracleParlorView');
 void (opensDirectly ? importParlor() : importForm()).catch(() => undefined);
 
 const BirthRitualForm = lazy(() => importForm().then((m) => ({ default: m.BirthRitualForm })));
+const PrivacySheet = lazy(() => import('./components/PrivacySheet').then((m) => ({ default: m.PrivacySheet })));
 const FortuneTellerStage = lazy(() =>
   import('./components/FortuneTellerStage').then((m) => ({ default: m.FortuneTellerStage }))
 );
@@ -243,6 +249,9 @@ export const App: React.FC = () => {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [isCloudSyncing, setIsCloudSyncing] = useState<boolean>(false);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [showPrivacy, setShowPrivacy] = useState<boolean>(() =>
+    new URLSearchParams(window.location.search).has(DELETE_ACCOUNT_QUERY)
+  );
   const [pendingGuest, setPendingGuest] = useState<GuestRecordCounts | null>(null);
 
   /** Changes with the date, so everything calculated from today's sky is calculated again. */
@@ -601,6 +610,26 @@ export const App: React.FC = () => {
     } catch {
       setCloudError('Çıkış yapılırken sorun oluştu.');
     }
+  }, []);
+
+  const handleDeleteAccount = useCallback(async () => {
+    const uid = latestContextRef.current.cloudUser?.uid;
+    if (!uid) return;
+    try {
+      await deleteCloudAccount();
+    } catch (err) {
+      console.error('Account could not be deleted:', err);
+      throw new Error('Hesap silinemedi. İnternet bağlantını kontrol edip tekrar dene; giriş penceresi açılırsa aynı hesabı seç.');
+    }
+    // Signing out has already moved the app to the guest area.
+    eraseAccountFromDevice(uid);
+  }, []);
+
+  const handleDeleteDevice = useCallback(async () => {
+    if (latestContextRef.current.cloudUser) await signOutOfCloud();
+    localStorage.clear();
+    // The next start begins as on a new phone.
+    window.location.replace('/');
   }, []);
 
   const handleStopSpeaking = useCallback(() => {
@@ -1261,6 +1290,14 @@ export const App: React.FC = () => {
   const showingWorkspace = hasStartedReading && !isEditingBirth;
   const canGoBack = hasStartedReading && (isEditingBirth || tabHistory.length > 0);
 
+  const phoneBackRef = useRef<() => boolean>(() => false);
+  phoneBackRef.current = () => {
+    if (closeTopLayer()) return true;
+    if (canGoBack) handleGoBack();
+    return canGoBack;
+  };
+  useEffect(() => connectNativeApp(() => phoneBackRef.current()), []);
+
   return (
     <div
       className="min-h-screen text-[#F4EFE0] flex flex-col relative overflow-x-clip"
@@ -1285,6 +1322,7 @@ export const App: React.FC = () => {
           dueRemindersCount={dueReminders.length}
           canGoBack={canGoBack}
           onGoBack={handleGoBack}
+          onOpenPrivacy={() => setShowPrivacy(true)}
           cloudUserName={cloudUser?.displayName || cloudUser?.email || null}
           isCloudSyncing={isCloudSyncing}
           onCloudAction={() => {
@@ -1490,6 +1528,18 @@ export const App: React.FC = () => {
             </Suspense>
           )}
         </main>
+
+        {showPrivacy && (
+          <Suspense fallback={null}>
+            <PrivacySheet
+              accountName={cloudUser?.email || cloudUser?.displayName || null}
+              onClose={() => setShowPrivacy(false)}
+              onSignIn={() => void handleSignInCloud()}
+              onDeleteAccount={handleDeleteAccount}
+              onDeleteDevice={handleDeleteDevice}
+            />
+          </Suspense>
+        )}
 
         <ShareCardModal
           payload={shareCardPayload}

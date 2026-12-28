@@ -1,3 +1,5 @@
+import { apiUrl } from './platform';
+
 /** Adds the local time at which a used-up daily AI quota starts again. */
 function describeFailure(failure: { error?: string; retryAt?: string }, fallback: string): string {
   const message = failure.error || fallback;
@@ -14,7 +16,7 @@ const RETRY_DELAYS_MS = [1_000, 3_000];
 async function postWithRetry(url: string, payload: unknown, signal?: AbortSignal): Promise<Response> {
   for (let attempt = 0; ; attempt++) {
     try {
-      return await fetch(url, {
+      return await fetch(apiUrl(url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
         body: JSON.stringify(payload),
