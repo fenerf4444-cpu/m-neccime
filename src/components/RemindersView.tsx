@@ -70,7 +70,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
     if (!cleaned) return;
     playOrbChime();
     onAddReminder({
-      title: titleInput.trim() || 'Kişisel Fal Notu',
+      title: titleInput.trim() || 'Kişisel Not',
       predictionText: cleaned,
       dueDate: dueDateInput || computeDueDateIso(7),
       timeframeLabel: 'Kişisel Takip',
@@ -297,7 +297,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           </span>
           {upcoming.length === 0 ? (
             <div className="glass-card p-4 rounded-xl text-[13px] text-[#9AA2A5]">
-              İleri tarihli bekleyen bir tahmin yok. Fal veya Zamanlar sekmesinden “Hatırlat” diyerek ekleyebilirsin.
+              İleri tarihli bekleyen bir tahmin yok. Sor veya Zamanlar sekmesinden “Hatırlat” diyerek ekleyebilirsin.
             </div>
           ) : (
             <div className="divide-y divide-[#D4AF37]/12 border border-[#D4AF37]/16 rounded-xl overflow-hidden bg-[#060C12]/60">

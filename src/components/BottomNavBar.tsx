@@ -40,7 +40,7 @@ export interface WorkspaceTabDef {
 export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
   { id: 'today', desktopLabel: 'Bugün', mobileLabel: 'Bugün', imgSrc: iconTodayImg },
   { id: 'analysis', desktopLabel: 'Analiz', mobileLabel: 'Analiz', imgSrc: iconAnalysisImg },
-  { id: 'chat', desktopLabel: 'Fal Odası', mobileLabel: 'Fal', imgSrc: iconOracleImg },
+  { id: 'chat', desktopLabel: 'Müneccime’ye Sor', mobileLabel: 'Sor', imgSrc: iconOracleImg },
   { id: 'stage', desktopLabel: 'Harita', mobileLabel: 'Harita', imgSrc: iconChartImg },
   { id: 'tarot', desktopLabel: 'Tarot', mobileLabel: 'Tarot', imgSrc: iconTarotImg, line: 'Kart seç, cevabını gör' },
   { id: 'timeline', desktopLabel: 'Zamanlar', mobileLabel: 'Zaman', imgSrc: iconTimelineImg, line: 'Bugün, bu hafta, bu yıl' },
@@ -54,7 +54,7 @@ export const PRIMARY_WORKSPACE_TABS: WorkspaceTabDef[] = [
 const MAIN_TABS: { id: WorkspaceTabId; label: string; Icon: LucideIcon }[] = [
   { id: 'today', label: 'Bugün', Icon: Sun },
   { id: 'analysis', label: 'Analiz', Icon: ChartSpline },
-  { id: 'chat', label: 'Fal', Icon: MessageCircle },
+  { id: 'chat', label: 'Sor', Icon: MessageCircle },
   { id: 'stage', label: 'Harita', Icon: Orbit },
 ];
 const MORE_TABS = PRIMARY_WORKSPACE_TABS.filter((t) => !MAIN_TABS.some((m) => m.id === t.id));
