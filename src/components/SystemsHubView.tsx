@@ -39,7 +39,7 @@ import { FIELD, Facts, More, PRIMARY, Section } from './ReadingParts';
 import { LifeBands, MayaWheel, MoonRing, PillarsFigure } from './schools/SchoolDiagrams';
 import { AgreementFigure, BodyGraph, EnneagramFigure, HexagramFigure } from './SystemDiagrams';
 
-type SubTab = 'overview' | SystemId;
+export type SubTab = 'overview' | SystemId;
 
 /** Pictures appear as soon as their file is in the folder; without one the screen simply starts with text. */
 const PICTURES = import.meta.glob<string>('../assets/systems/system-*.webp', {
@@ -68,6 +68,8 @@ const SourceList: React.FC<{ sources: Source[] }> = ({ sources }) => (
 );
 
 interface SystemsHubViewProps {
+  view: SubTab;
+  onView: (view: SubTab) => void;
   birthInput: BirthInput;
   dossier: FortuneDossier;
   pulse: DailyPulse;
@@ -94,6 +96,8 @@ const Picture: React.FC<{ id: SubTab }> = ({ id }) => {
 };
 
 export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
+  view: subTab,
+  onView,
   birthInput,
   dossier,
   pulse,
@@ -102,7 +106,6 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   onEditBirth,
   onAskOracle,
 }) => {
-  const [subTab, setSubTab] = useState<SubTab>('overview');
   const [word, setWord] = useState('');
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
   const [quizOpen, setQuizOpen] = useState(false);
@@ -151,7 +154,7 @@ export const SystemsHubView: React.FC<SystemsHubViewProps> = ({
   const open = (id: SubTab) => {
     hapticTick();
     playAstrolabeTick('house');
-    setSubTab(id);
+    onView(id);
     const top = topRef.current?.getBoundingClientRect().top ?? 0;
     if (top < 0) window.scrollBy({ top: top - 72, behavior: 'instant' });
   };

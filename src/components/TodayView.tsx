@@ -15,6 +15,7 @@ import { DailyCard } from '../services/dailyCardService';
 import type { ShareCardPayload } from '../services/shareCardGenerator';
 import { getTarotCardImageUrl } from '../services/tarotEngine';
 import { strongestElement } from '../services/chartElement';
+import { type DailyOpening, OPENING_SCOPE } from '../services/dailyOpening';
 import { DailyPulse, linkCardToDay } from '../services/dailyPulseEngine';
 import { moonLight } from '../services/moonPhase';
 import { DecisionResult } from '../services/decisionEngine';
@@ -46,7 +47,8 @@ export interface TodayViewProps {
   dossier: FortuneDossier;
   pulse: DailyPulse;
   surprises: ChartSurprise[];
-  surpriseIndex: number;
+  /** The greeting of this day; it changes every day. */
+  opening: DailyOpening | null;
   reading: DayReading | null;
   isReadingLoading: boolean;
   onRetryReading: () => void;
@@ -112,7 +114,7 @@ export const TodayView: React.FC<TodayViewProps> = ({
   dossier,
   pulse,
   surprises,
-  surpriseIndex,
+  opening,
   reading,
   isReadingLoading,
   onRetryReading,
@@ -138,8 +140,6 @@ export const TodayView: React.FC<TodayViewProps> = ({
 }) => {
   const still = useReducedMotion();
   const [dayIndex, setDayIndex] = useState(0);
-  const surprise = surprises[surpriseIndex] ?? surprises[0];
-  const others = surprises.filter((s) => s !== surprise);
   const told = useMemo(() => listKnownFacts(life, records), [life, records]);
   const interest = useMemo(() => readInterests(records)[0], [records]);
   const answeredToday = countAnswersToday(life);
@@ -166,40 +166,33 @@ export const TodayView: React.FC<TodayViewProps> = ({
           {dossier.personName} · {today}
         </p>
         <ChartSigil
-          key={`${dossier.personName}-${surprise.key}`}
+          key={`${dossier.personName}-${opening?.headline}`}
           dossier={dossier}
-          highlight={surprise.planetIds}
+          highlight={opening?.planetIds}
           className="w-[min(78vw,340px)] mx-auto"
         />
-        <h1 className="font-retro text-[32px] sm:text-[38px] leading-[1.14] font-semibold text-[#FFF8E3]">
-          {surprise.headline.split(' ').map((word, i) => (
-            <motion.span
-              key={`${surprise.key}-${i}`}
-              className="inline-block mr-[0.26em]"
-              initial={still ? false : { opacity: 0, y: 18, filter: 'blur(8px)' }}
-              animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-              transition={{ delay: 0.5 + i * 0.09, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {word}
-            </motion.span>
-          ))}
-        </h1>
-        <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{surprise.story}</p>
-        {surprise.percent !== undefined && surprise.percent <= 20 && (
-          <p className="text-sm font-semibold text-[var(--accent)]">
-            Bu durumun sıklığı {describeRarity(surprise.percent)}.
-          </p>
+        {opening && (
+          <>
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-[var(--accent)]">{OPENING_SCOPE[opening.scope]}</p>
+              <h1 className="font-retro text-[32px] sm:text-[38px] leading-[1.14] font-semibold text-[#FFF8E3]">
+                {opening.headline.split(' ').map((word, i) => (
+                  <motion.span
+                    key={`${opening.headline}-${i}`}
+                    className="inline-block mr-[0.26em]"
+                    initial={still ? false : { opacity: 0, y: 18, filter: 'blur(8px)' }}
+                    animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                    transition={{ delay: 0.5 + i * 0.09, duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {word}
+                  </motion.span>
+                ))}
+              </h1>
+            </div>
+            <p className="text-base leading-[1.7] text-[#EDE7D8] max-w-prose">{opening.story}</p>
+            <Basis lines={[opening.basis]} />
+          </>
         )}
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <Basis
-            lines={[
-              surprise.basis,
-              ...(surprise.percent === undefined
-                ? []
-                : ['Sıklık, aynı hesapla çıkarılmış 6.000 rastgele doğum haritasında sayıldı.']),
-            ]}
-          />
-        </div>
       </header>
 
       <div className="lg:col-span-7 mt-10 lg:mt-0 space-y-14">
@@ -402,11 +395,11 @@ export const TodayView: React.FC<TodayViewProps> = ({
           </p>
         </Rise>
 
-        {others.length > 0 && (
+        {surprises.length > 0 && (
           <Rise className="space-y-2">
-            <Title>Haritanda başka ne var?</Title>
+            <Title>Haritanda ne var?</Title>
             <div className="divide-y divide-[#D4AF37]/16">
-              {others.map((s) => (
+              {surprises.map((s) => (
                 <details key={s.key} className="group py-1">
                   <summary className="min-h-14 flex items-center justify-between gap-4 cursor-pointer list-none font-retro text-lg text-[#F4EFE0]">
                     {s.headline}

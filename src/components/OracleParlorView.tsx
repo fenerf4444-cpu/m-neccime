@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useRef, useEffect, useMemo } from 'react';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   BirthInput,
@@ -16,6 +17,7 @@ import { TarotCardVisual } from './TarotCardVisual';
 import { ErrorBoundary } from './ErrorBoundary';
 import { InteractiveTarotFan } from './InteractiveTarotFan';
 import { CosmicBentoWidgets } from './CosmicBentoWidgets';
+import type { SubTab as SystemsSubTab } from './SystemsHubView';
 import { PRIMARY_WORKSPACE_TABS, WorkspaceTabId } from './BottomNavBar';
 import { ASK_AGAIN, LifeQuestion } from '../services/lifeProfileService';
 import { AskAboutYou } from './AskAboutYou';
@@ -49,6 +51,12 @@ const AnalysisView = lazy(() =>
 const AnalysisLink = lazy(() =>
   import('./analysis/AnalysisLink').then((m) => ({ default: m.AnalysisLink }))
 );
+/** Which page is open inside the two tabs that have pages of their own. */
+export interface SubViews {
+  analysis: 'overview' | AnalysisModuleId;
+  systems: SystemsSubTab;
+}
+
 const SystemsHubView = lazy(() =>
   import('./SystemsHubView').then((m) => ({ default: m.SystemsHubView }))
 );
@@ -126,6 +134,9 @@ interface OracleParlorViewProps {
   onSkipLife: (question: LifeQuestion) => void;
   activeTab: WorkspaceTabId;
   onChangeTab: (tab: WorkspaceTabId) => void;
+  /** The page open inside Analiz and inside Sistem. */
+  subViews: SubViews;
+  onOpenView: (next: Partial<SubViews>) => void;
   birthInput: BirthInput;
   dossier: FortuneDossier;
   messages: OracleMessage[];
@@ -199,6 +210,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   onSkipLife,
   activeTab,
   onChangeTab,
+  subViews,
+  onOpenView,
   birthInput,
   dossier,
   messages,
@@ -231,11 +244,9 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   people,
   onRememberReading,
 }) => {
-  const [analysisView, setAnalysisView] = useState<'overview' | AnalysisModuleId>('overview');
   const openAnalysis = (module: AnalysisModuleId) => {
     hapticTick();
-    setAnalysisView(module);
-    onChangeTab('analysis');
+    onOpenView({ analysis: module });
     window.scrollTo({ top: 0, behavior: 'instant' });
   };
   const [activeQuestionCat, setActiveQuestionCat] = useState<QuestionCategoryId>('chart_hooks');
@@ -248,6 +259,7 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
   const [shuffledDeck, setShuffledDeck] = useState<TarotCard[]>([]);
   const [pickedCards, setPickedCards] = useState<DrawnCardState[]>([]);
   const [inspectedChatCard, setInspectedChatCard] = useState<DrawnCardState | null>(null);
+  useBackToClose(inspectedChatCard !== null, () => setInspectedChatCard(null));
   const [savedOracleMsgIds, setSavedOracleMsgIds] = useState<Record<string, boolean>>({});
 
   const questionDeck = useMemo(
@@ -855,8 +867,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
             input={birthInput}
             dossier={dossier}
             people={people}
-            view={analysisView}
-            onView={setAnalysisView}
+            view={subViews.analysis}
+            onView={(analysis) => onOpenView({ analysis })}
             actions={{
               isThinking,
               onAsk: (question, facts, askHorizon) => {
@@ -883,6 +895,8 @@ export const OracleParlorView: React.FC<OracleParlorViewProps> = ({
       {activeTab === 'systems' && (
         <Suspense fallback={<TabLoadingFallback />}>
           <SystemsHubView
+            view={subViews.systems}
+            onView={(systems) => onOpenView({ systems })}
             birthInput={birthInput}
             dossier={dossier}
             pulse={todayProps.pulse}

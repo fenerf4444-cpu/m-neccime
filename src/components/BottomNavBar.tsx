@@ -11,6 +11,7 @@ import iconSystemsImg from '../assets/optimized/nav_icon_systems.webp';
 import iconCelebrityImg from '../assets/optimized/nav_icon_celebrity.webp';
 import iconArchiveImg from '../assets/optimized/nav_icon_archive.webp';
 import { playAstrolabeTick } from '../services/ambientAudioService';
+import { useBackToClose } from '../hooks/useBackToClose';
 import { hapticTick } from '../services/hapticService';
 
 export type WorkspaceTabId =
@@ -69,6 +70,7 @@ export const BottomNavBar: React.FC<BottomNavBarProps> = ({
   onSelectTab,
 }) => {
   const [showMore, setShowMore] = useState(false);
+  useBackToClose(showMore, () => setShowMore(false));
   const isMoreActive = !isEditingBirth && MORE_TABS.some((t) => t.id === activeTab);
 
   const select = (id: WorkspaceTabId) => {
