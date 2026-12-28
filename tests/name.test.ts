@@ -4,6 +4,7 @@ import { loadArchiveForProfile } from '../src/services/archiveMemoryService';
 import { calculateEbced } from '../src/services/ebcedEngine';
 import { loadSavedEnneagram, saveEnneagram } from '../src/services/enneagramEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
+import { formatLocationDisplay } from '../src/services/locationService';
 import { checkNamePart, isEarlierName, readName, tidyName } from '../src/services/nameService';
 import { buildNumerologyDossier } from '../src/services/numerologyEngine';
 import { adoptStrayAnswers } from '../src/services/nameChangeService';
@@ -212,10 +213,12 @@ describe('completing a name', () => {
 
     it('gives a cloud answer without a chart to the only person born at that time', () => {
       const [chart] = saveBirthProfile(right);
-      const answer = { birthDate: '1995-05-15', birthTime: '14:30' };
+      const answer = { birthDate: '1995-05-15', birthTime: '14:30', locationLabel: formatLocationDisplay(right.location) };
       const list = [
         { ...answer, id: 'mine', profileKey: 'aşye kaya|1995-05-15' },
         { ...answer, id: 'elsewhere', birthTime: '03:00', profileKey: 'ali|1995-05-15' },
+        { ...answer, id: 'far', locationLabel: 'İzmir', profileKey: 'can|1995-05-15' },
+        { ...answer, id: 'untimed', birthTime: 'Saat belirsiz', profileKey: 'su|1995-05-15' },
       ];
       store('muneccime_archive_v1', list);
       adoptStrayAnswers([chart]);
@@ -223,6 +226,9 @@ describe('completing a name', () => {
       store('muneccime_archive_v1', list);
       adoptStrayAnswers([chart, { ...chart, id: 'twin', input: person({ name: 'Elif Kaya' }) }]);
       expect(loadArchiveForProfile(right)).toEqual([]);
+      const untimed = person({ ...names, timeUnknown: true });
+      adoptStrayAnswers([{ ...chart, input: untimed }]);
+      expect(loadArchiveForProfile(untimed)).toEqual([]);
     });
   });
 });

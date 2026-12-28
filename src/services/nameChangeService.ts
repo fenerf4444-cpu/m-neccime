@@ -3,6 +3,7 @@ import { ARCHIVE_KEY, DAILY_CARD_KEY, ENNEAGRAM_KEY, INVITES_KEY, OPENING_KEY, a
 import { buildProfileKey, type ArchiveRecord } from './archiveMemoryService';
 import { renameNotesOwner } from './dailyNotes';
 import { LIFE_KEY, type LifeProfile } from './lifeProfileService';
+import { formatLocationDisplay } from './locationService';
 import { isEarlierName } from './nameService';
 import { LOG_KEY } from './predictionLogService';
 
@@ -95,7 +96,8 @@ export function moveRecordsToCorrectedName(from: BirthInput, to: BirthInput): vo
 
 /**
  * The cloud never changes an archived answer, so on another device it arrives under the name it
- * was made with. When no chart has that name, it belongs to the only one born at the same time.
+ * was made with. When no chart has that name, it belongs to the only one
+ * born at the same minute in the same place. A chart without a birth time never proves that.
  */
 export function adoptStrayAnswers(profiles: SavedBirthProfile[]): void {
   const list = read<ArchiveRecord[]>(ARCHIVE_KEY);
@@ -105,7 +107,11 @@ export function adoptStrayAnswers(profiles: SavedBirthProfile[]): void {
   const next = list.map((r) => {
     if (taken.has(r.profileKey)) return r;
     const born = profiles.filter(
-      ({ input }) => input.birthDate === r.birthDate && (input.timeUnknown ? 'Saat belirsiz' : input.birthTime) === r.birthTime
+      ({ input }) =>
+        !input.timeUnknown &&
+        input.birthDate === r.birthDate &&
+        input.birthTime === r.birthTime &&
+        formatLocationDisplay(input.location) === r.locationLabel
     );
     if (born.length !== 1) return r;
     changed = true;
