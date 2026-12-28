@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useBackToClose } from '../hooks/useBackToClose';
 import { ReportAnswer } from './ReportAnswer';
 import { buildReadingFocus } from '../services/readingBriefEngine';
+import { crisisNote } from '../services/decisionEngine';
 import { buildLocalTarotReading } from '../services/localQuestionEngine';
 import { motion, AnimatePresence } from 'motion/react';
 import { BirthInput, DrawnCardState, FortuneDossier, TarotCard, TarotSpreadConfig } from '../types';
@@ -151,6 +152,12 @@ export const TarotLifeReadingView: React.FC<TarotLifeReadingViewProps> = ({
   };
 
   const runAiLifeReading = async (drawn: DrawnCardState[]) => {
+    const crisis = crisisNote(question);
+    if (crisis) {
+      setReadingResult(null);
+      setAiError(crisis);
+      return;
+    }
     setAiLoading(true);
     setAiError(null);
     setReadingResult(null);

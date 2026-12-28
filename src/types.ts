@@ -562,5 +562,7 @@ export interface OracleMessage {
   /** Calculated data the reading rests on, shown under the message. */
   basis?: string;
   isStreaming?: boolean;
+  /** Points to help instead of reading the chart; nothing else is asked or offered below it. */
+  isCare?: boolean;
 }
 

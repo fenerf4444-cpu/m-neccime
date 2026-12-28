@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildOracleTaskPrompt, softenCertainty } from '../server/apiApp';
+import { buildOracleTaskPrompt, questionGuide, softenCertainty } from '../server/apiApp';
+import { crisisNote } from '../src/services/decisionEngine';
 import { buildDailyPulse } from '../src/services/dailyPulseEngine';
 import { buildFortuneDossier } from '../src/services/fortuneNarrativeEngine';
 import { readQuestion } from '../src/services/localQuestionEngine';
@@ -16,6 +17,28 @@ describe('answers', () => {
     expect(ask('Ayrıntılı anlat: Bu hafta beni ne bekliyor?')).toContain('AYRINTI İSTENDİ');
     expect(ask('bunu detaylı anlatır mısın')).toContain('AYRINTI İSTENDİ');
   });
+});
+
+it('answers each kind of question in its own way', () => {
+  expect(questionGuide('Bu işi kabul etmeli miyim?', false)).toContain('karar sorusu');
+  expect(questionGuide('Ona mesaj atayım mı?', false)).toContain('karar sorusu');
+  expect(questionGuide('O beni seviyor mu?', false)).toContain('harita bilemez');
+  expect(questionGuide('Ne zaman iş bulurum?', false)).toContain('tarihi');
+  expect(questionGuide('Neden hep aynı hatayı yapıyorum?', false)).toContain('"neden"');
+  expect(questionGuide('Yaşamak istemiyorum', false)).toContain('112');
+  for (const words of ['Kendimi öldürmek istiyorum', 'İntihar etmeyi düşünüyorum', 'Hayatıma son vermek istiyorum', 'Artık yaşamak istemiyorum']) {
+    expect(crisisNote(words), words).toContain('112');
+    for (const mode of ['chat', 'tarot', 'love'] as const) {
+      const task = buildOracleTaskPrompt({ mode, userMessage: words, dossierText: '' });
+      expect(task, words).toContain('112');
+      expect(task).not.toContain('SİNYALLER');
+      expect(task).not.toContain('Kişi tarot kartı çekti');
+    }
+  }
+  expect(crisisNote('Saçımı keseyim mi?')).toBeNull();
+  expect(questionGuide('Aşk var mı? Para gelir mi?', false)).toContain('Birden çok soru');
+  expect(questionGuide('Peki ne yapayım', true)).toContain('devamı');
+  expect(questionGuide('Beni anlat', false)).toBe('');
 });
 
 it('tells the coming days as possibilities, never as certain events', () => {

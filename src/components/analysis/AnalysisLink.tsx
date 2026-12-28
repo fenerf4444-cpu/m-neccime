@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import type { BirthInput, FortuneDossier } from '../../types';
 import { buildLifeCycles } from '../../services/analysis/lifeCycles';
 import { areaOf } from '../../services/analysis/lifeAreas';
+import { getPeriodReading } from '../../services/analysis/periodReading';
 import { getYearMap } from '../../services/analysis/yearMap';
 import { formatDayTr } from '../../services/personalSignalEngine';
 import type { WorkspaceTabId } from '../BottomNavBar';
@@ -17,9 +18,10 @@ interface LinkFact {
 /** One calculated fact that belongs to the tab it is shown in. */
 function factFor(tab: WorkspaceTabId, input: BirthInput, dossier: FortuneDossier): LinkFact | null {
   if (tab === 'stage' || tab === 'systems') {
-    const { current, next } = buildLifeCycles(input, dossier.westernChart);
-    const cycle = current ?? next;
-    return cycle && { title: `${current ? 'Şu anki dönemin' : 'Sıradaki dönemin'}: ${cycle.title}`, text: cycle.plain, module: 'cycles' };
+    const { current, season } = buildLifeCycles(input, dossier.westernChart);
+    return current
+      ? { title: `Şu anki dönemin: ${current.title}`, text: current.plain, module: 'cycles' }
+      : { title: `Yaşam mevsimin: ${season.name}`, text: season.plain, module: 'cycles' };
   }
   const map = getYearMap(input, dossier);
   const top = map.themes[0];
@@ -33,7 +35,11 @@ function factFor(tab: WorkspaceTabId, input: BirthInput, dossier: FortuneDossier
     const month = map.months[0];
     return { title: `${month.label}${month.area ? `: ${areaOf(month.area).label}` : ''}`, text: `${month.text} Eski cevaplarını şimdi bir daha oku.`, module: 'year' };
   }
-  if (tab === 'today' || tab === 'reminders') {
+  if (tab === 'today') {
+    const week = getPeriodReading(dossier, 'week');
+    return { title: `Bu hafta: ${week.headline}`, text: `${week.advice} ${week.plain}`, module: 'week' };
+  }
+  if (tab === 'reminders') {
     const next = map.months.flatMap((m) => m.events)[0];
     return next ? { title: `${formatDayTr(next.date)}: ${next.what}`, text: `${next.topic}. ${next.act}`, module: 'year' } : null;
   }

@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import type { FortuneDossier } from '../../types';
 import { getPlanetLongitude, calculateJulianDay } from '../../services/astronomyEngine';
+import { getPeriodReading } from '../../services/analysis/periodReading';
 import type { YearMap } from '../../services/analysis/yearMap';
 import { buildYearSky, lifeArcPoint } from '../../services/analysis/yearSky';
 import { EFFORT, SUPPORT } from './AnalysisCharts';
@@ -29,6 +30,33 @@ export const ModuleArt: React.FC<ModuleArtProps> = ({ id, dossier, map, age, bir
           {stars.map((s) => (
             <circle key={s.x} cx={s.x} cy={s.y} r={s.role ? 3.6 : 1.7} fill={s.role === 'easiest' ? GOLD : s.role === 'hardest' ? EFFORT : INK} />
           ))}
+        </>
+      );
+    }
+    if (id === 'week') {
+      const { days } = getPeriodReading(dossier, 'week');
+      const top = Math.max(1, ...days.flatMap((d) => [d.support, d.effort]));
+      return (
+        <>
+          <line x1="12" x2="68" y1="40" y2="40" stroke={INK} strokeOpacity="0.35" />
+          {days.map((d, i) => {
+            const lean = ((d.support - d.effort) / top) * 22;
+            return <line key={i} x1={16 + i * 8} x2={16 + i * 8} y1="40" y2={40 - (Math.abs(lean) < 3 ? 3 : lean)} stroke={lean < 0 ? EFFORT : lean > 0 ? '#7FD6CB' : INK} strokeWidth="4.5" strokeLinecap="round" />;
+          })}
+        </>
+      );
+    }
+    if (id === 'month') {
+      // The Moon as it stands today: the lit part grows from the right and shrinks to the left.
+      const now = new Date();
+      const jd = calculateJulianDay(now.getUTCFullYear(), now.getUTCMonth() + 1, now.getUTCDate(), now.getUTCHours());
+      const gap = (((getPlanetLongitude('moon', jd) - getPlanetLongitude('sun', jd)) % 360) + 360) % 360;
+      const waxing = gap < 180;
+      const bend = Math.cos((gap * Math.PI) / 180) * 21;
+      return (
+        <>
+          <circle cx="40" cy="40" r="21" fill={INK} fillOpacity="0.1" stroke={GOLD} strokeOpacity="0.5" />
+          <path d={`M40 19A21 21 0 0 ${waxing ? 1 : 0} 40 61A${Math.abs(bend).toFixed(2)} 21 0 0 ${bend > 0 === waxing ? 0 : 1} 40 19Z`} fill={GOLD} />
         </>
       );
     }

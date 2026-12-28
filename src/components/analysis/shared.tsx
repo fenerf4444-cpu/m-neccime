@@ -14,7 +14,7 @@ import type { AreaTheme, YearMonth } from '../../services/analysis/yearMap';
 import type { WorkspaceTabId } from '../BottomNavBar';
 import { FIELD } from '../ReadingParts';
 
-export type AnalysisModuleId = 'year' | 'relationship' | 'horary' | 'child' | 'time' | 'cycles' | 'days';
+export type AnalysisModuleId = 'week' | 'month' | 'year' | 'relationship' | 'horary' | 'child' | 'time' | 'cycles' | 'days';
 
 export interface AnalysisActions {
   isThinking: boolean;
